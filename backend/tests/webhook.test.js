@@ -34,6 +34,8 @@ beforeAll(async () => {
    WebhookEvent = require('../src/models/webhookEvent.model');
    Plan = require('../src/models/plan.model');
    ({ loadPlanCache } = require('../src/services/planCache.service'));
+   // Wait for the index builds: they lock a new collection, and the first transaction can then fail.
+   await Promise.all([User, Payment, Notification, WebhookEvent, Plan].map((model) => model.init()));
 });
 
 afterEach(async () => {

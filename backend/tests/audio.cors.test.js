@@ -1,21 +1,16 @@
 const request = require('supertest');
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
+const testDb = require('./testDb');
 
 let app;
 
 beforeAll(async () => {
-  if (mongoose.connection.readyState !== 1) {
-    await connectDB();
-  }
+  await testDb.connect();
 
   app = require('../src/app');
 });
 
 afterAll(async () => {
-  if (mongoose.connection.readyState !== 0) {
-    await mongoose.connection.close();
-  }
+  await testDb.closeDatabase();
 });
 
 describe('CORS for audio streaming', () => {
