@@ -12,7 +12,7 @@ const mockHistoryUpdateOne = jest.fn();
 const mockHistoryFind = jest.fn();
 const mockUserFind = jest.fn();
 const mockUploadFile = jest.fn();
-const mockAlbumFindById = jest.fn();
+const mockAlbumFindOne = jest.fn();
 
 const buildQuery = () => ({
    populate: jest.fn().mockReturnThis(),
@@ -33,7 +33,7 @@ jest.mock('../src/models/album.model', () => ({
    find: mockAlbumFind,
    countDocuments: mockAlbumCountDocuments,
    create: mockAlbumCreate,
-   findById: mockAlbumFindById
+   findOne: mockAlbumFindOne
 }));
 
 jest.mock('../src/models/history.model', () => ({
@@ -239,22 +239,16 @@ describe('music.service', () => {
       await expect(getAlbumByIdService('bad-id')).rejects.toMatchObject({ statusCode: 400, message: 'Invalid albumId' });
 
       jest.spyOn(mongoose.Types.ObjectId, 'isValid').mockReturnValue(true);
-      const albumChain = {
-         populate: jest.fn().mockImplementation(() => ({
-            populate: jest.fn().mockResolvedValue({ title: 'Album' })
-         }))
-      };
-      const missingAlbumChain = {
-         populate: jest.fn().mockImplementation(() => ({
-            populate: jest.fn().mockResolvedValue(null)
-         }))
-      };
-      mockAlbumFindById
-         .mockReturnValueOnce(albumChain)
-         .mockReturnValueOnce(missingAlbumChain);
+      const storedAlbum = { title: 'Album', artist: { _id: 'artist-1' }, populate: jest.fn().mockReturnThis() };
+      mockAlbumFindOne
+         .mockReturnValueOnce({ populate: jest.fn().mockResolvedValue(storedAlbum) })
+         .mockReturnValueOnce({ populate: jest.fn().mockResolvedValue(null) });
 
       const album = await getAlbumByIdService('507f1f77bcf86cd799439011');
       expect(album.title).toBe('Album');
+      expect(mockAlbumFindOne).toHaveBeenCalledWith({
+         _id: '507f1f77bcf86cd799439011', status: 'active', deletedAt: null
+      });
       await expect(getAlbumByIdService('507f1f77bcf86cd799439011')).rejects.toMatchObject({ statusCode: 404, message: 'Album not found' });
 
       const trendingQuery = buildQuery();

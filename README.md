@@ -20,6 +20,7 @@ Stripe-powered plan management.
 - [Routes Summary](#routes-summary)
 - [Stripe & Plan Sync](#stripe--plan-sync)
 - [Google OAuth](#google-oauth)
+- [Security](#security)
 - [Admin & Webhook Notes](#admin--webhook-notes)
 - [Useful Files](#useful-files)
 
@@ -33,7 +34,7 @@ Stripe-powered plan management.
 - Likes, history, notifications, and user profiles
 - Stripe subscription billing and plan catalog sync
 - ImageKit avatar uploads
-- Rate limiting, CORS, Helmet security headers
+- Rate limiting, CORS, Helmet security headers, cross-site request (CSRF) checks
 - Swagger/OpenAPI documentation
 - Graceful shutdown and MongoDB connection observability
 
@@ -382,6 +383,19 @@ node src/scripts/syncPlans.js
 - The callback URL must match the `GOOGLE_CALLBACK_URL` env var.
 - The app uses a short-lived `oauth_state` cookie to protect against
   CSRF during OAuth flow.
+
+## Security
+
+- The login cookies are `HttpOnly` and `SameSite=None`, so every request that
+  can change something is also checked for the page it comes from
+  (`src/middlewares/crossSite.middleware.js`).
+- When Google is linked to an account whose email was never confirmed, the old
+  password and all old sessions are removed. Nobody can prepare an account and
+  wait for the real owner.
+- The path of an audio file is not part of any list or search result. The file
+  is only streamed after the plan check.
+- Private songs and albums are only returned to their artist and to admins.
+- `tests/security.test.js` replays these attacks against the real app.
 
 ## Admin & Webhook Notes
 

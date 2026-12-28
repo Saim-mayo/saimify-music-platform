@@ -112,14 +112,17 @@ const loginService = async ({ email, username, password, userAgent, ipAddress })
    .select('+password');
 
   if (!user) throw createAuthError('Invalid credentials', 401, 'AUTH_INVALID_CREDENTIALS');
-  if (user.isBanned) {
-    const details = user.banReason ? { reason: user.banReason } : {};
-    throw createAuthError('Account is banned', 403, 'AUTH_ACCOUNT_BANNED', details);
-  }
   if (!user.password) throw createAuthError('Please login using Google', 400, 'AUTH_USE_GOOGLE');
 
   const match = await bcrypt.compare(password, user.password);
   if (!match) throw createAuthError('Invalid credentials', 401, 'AUTH_INVALID_CREDENTIALS');
+
+  // Checked after the password, so a stranger with only an email address does
+  // not learn that the account is banned, or why.
+  if (user.isBanned) {
+    const details = user.banReason ? { reason: user.banReason } : {};
+    throw createAuthError('Account is banned', 403, 'AUTH_ACCOUNT_BANNED', details);
+  }
 
   // Google-authenticated users are pre-verified by Google; only local
   // (password) accounts are gated on our own email verification.

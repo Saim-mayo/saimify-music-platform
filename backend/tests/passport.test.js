@@ -4,6 +4,7 @@ describe('passport Google strategy', () => {
    const mockFindOne = jest.fn();
    const mockCreate = jest.fn();
    const mockLoggerError = jest.fn();
+   const mockRevokeAllSessions = jest.fn();
 
    const loadPassportModule = () => {
       jest.resetModules();
@@ -25,6 +26,9 @@ describe('passport Google strategy', () => {
       jest.doMock('../src/models/user.model', () => ({
          findOne: mockFindOne,
          create: mockCreate
+      }));
+      jest.doMock('../src/utils/tokenStore', () => ({
+         revokeAllSessions: mockRevokeAllSessions
       }));
 
       const passport = require('../src/config/passport');
@@ -95,6 +99,36 @@ describe('passport Google strategy', () => {
       expect(user.isEmailVerified).toBe(true);
       expect(user.avatar).toBe('https://avatar');
       expect(user.save).toHaveBeenCalledTimes(1);
+      expect(mockDone).toHaveBeenCalledWith(null, user);
+   });
+
+   it.each([
+      ['drops the password of an account that was never confirmed', { isEmailVerified: false }, null, 5, 1],
+      ['keeps the password of a confirmed account', { isEmailVerified: true }, 'hash', 4, 0],
+      ['keeps the password of an admin from the seed script', { isEmailVerified: false, role: 'admin' }, 'hash', 4, 0]
+   ])('%s when Google is linked', async (name, account, password, tokenVersion, revoked) => {
+      const { callback } = loadPassportModule();
+      const user = {
+         _id: 'user-1',
+         email: 'user@example.com',
+         role: 'user',
+         password: 'hash',
+         tokenVersion: 4,
+         save: jest.fn().mockResolvedValue(true),
+         ...account
+      };
+      mockFindOne.mockResolvedValue(user);
+
+      await callback('token', 'refresh', {
+         id: 'google-123',
+         emails: [{ value: 'user@example.com' }],
+         _json: { email_verified: true }
+      }, mockDone);
+
+      expect(user.password).toBe(password);
+      expect(user.tokenVersion).toBe(tokenVersion);
+      expect(user.isEmailVerified).toBe(true);
+      expect(mockRevokeAllSessions).toHaveBeenCalledTimes(revoked);
       expect(mockDone).toHaveBeenCalledWith(null, user);
    });
 

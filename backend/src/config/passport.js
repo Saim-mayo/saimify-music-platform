@@ -3,6 +3,7 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const env = require('../config/env');
 const logger = require('./logger');
 const User = require('../models/user.model');
+const { revokeAllSessions } = require('../utils/tokenStore');
 
 passport.use(
    new GoogleStrategy(
@@ -68,6 +69,18 @@ passport.use(
                // existing local account linking Google no longer needs
                // to go through our own verification flow either.
                if (!user.isEmailVerified) {
+                  // 🔒 SECURITY: up to now nobody had proved that this email
+                  // is theirs. The account may have been registered by
+                  // somebody who waits for the real owner to show up, so the
+                  // password and the sessions from that time must not survive.
+                  // Admin accounts cannot be registered, their password was
+                  // set by the seed script.
+                  if (user.role !== 'admin') {
+                     await revokeAllSessions(user._id);
+                     user.password = null;
+                     user.tokenVersion = (user.tokenVersion || 0) + 1;
+                  }
+
                   user.isEmailVerified = true;
                }
 

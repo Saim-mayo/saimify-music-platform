@@ -8,6 +8,7 @@ const musicController = require('../controllers/music.controller');
 
 // middleware
 const authMiddleware = require('../middlewares/auth.middleware');
+const optionalAuth = require('../middlewares/optionalAuth.middleware');
 const {
    streamLimiter,
    uploadLimiter,
@@ -133,6 +134,7 @@ router.get('/all-albums', musicController.getAllAlbums);
  */
 router.get(
    '/albums/:albumId',
+   optionalAuth,
    albumIdValidator,
    validate,
    musicController.getAlbumById
