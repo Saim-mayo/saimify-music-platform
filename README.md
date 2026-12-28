@@ -1,4 +1,4 @@
-# Spotify Clone Backend API
+# Saimify Backend API
 
 A production-quality backend API for a Spotify-like music streaming app.
 This service provides user authentication, streaming metadata, playlist
