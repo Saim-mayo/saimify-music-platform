@@ -4,9 +4,9 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node ../node_modules/jest/bin/jest.js --runInBand",
-    "test:watch": "node ../node_modules/jest/bin/jest.js --runInBand --watch",
-    "test:coverage": "node ../node_modules/jest/bin/jest.js --runInBand --coverage",
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand",
+    "test:watch": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --watch",
+    "test:coverage": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --coverage",
     "reconcile:subscriptions": "node src/scripts/reconcileSubscriptions.js",
     "lint": "eslint .",
     "dev": "npx nodemon server.js",
@@ -21,7 +21,7 @@
   "dependencies": {
     "@imagekit/nodejs": "^7.9.1",
     "ajv": "^8.20.0",
-    "axios": "^1.7.9",
+    "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

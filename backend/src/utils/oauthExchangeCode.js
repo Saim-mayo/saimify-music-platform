@@ -1,16 +1,12 @@
 const crypto = require('crypto');
+const env = require('../config/env');
 const OAuthExchangeCode = require('../models/oauthExchangeCode.model');
 
 const CODE_TTL_MS = 60 * 1000; // 60 seconds
-const HMAC_SECRET = process.env.OAUTH_EXCHANGE_SECRET || 'default_oauth_exchange_secret';
-
-if (!process.env.OAUTH_EXCHANGE_SECRET) {
-  console.warn('WARNING: OAUTH_EXCHANGE_SECRET is not configured. Use a strong secret in production.');
-}
 
 const hashCode = (raw) => {
   return crypto
-    .createHmac('sha256', HMAC_SECRET)
+    .createHmac('sha256', env.OAUTH_EXCHANGE_SECRET)
     .update(raw)
     .digest('hex');
 };
