@@ -27,6 +27,7 @@ const {
    getInternalFileUrl
 } = require('../services/storage.service');
 const { createNotification } = require('../services/notification.service');
+const { canSeePrivateContent } = require('../utils/accessControl');
 const {
    recordDownload,
    getUserDownloads
@@ -464,12 +465,17 @@ const deleteAlbum = asyncHandler(async (req, res) => {
 // =====================================
 const getSongsByArtist = asyncHandler(async (req, res) => {
 
+   const { artistId } = req.params;
+
    const songs = await musicModel
       .find({
-         artist: req.params.artistId,
+         artist: artistId,
          status: 'active',
          isDeleted: false,
-         deletedAt: null
+         deletedAt: null,
+         ...(canSeePrivateContent(req.user, artistId)
+            ? {}
+            : { visibility: { $nin: ['private', 'unlisted'] } })
       })
       .populate('artist', 'username avatar')
       .sort({ createdAt: -1 })
@@ -570,7 +576,7 @@ const getAllAlbums = asyncHandler(async (req, res) => {
 // =====================================
 const getAlbumById = asyncHandler(async (req, res) => {
 
-   const album = await getAlbumByIdService(req.params.albumId);
+   const album = await getAlbumByIdService(req.params.albumId, req.user);
 
    return res.status(200).json({
       message: 'Album fetched successfully',

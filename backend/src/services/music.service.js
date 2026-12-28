@@ -6,6 +6,7 @@ const HistoryModel = require('../models/history.model');
 const userModel = require('../models/user.model');
 const AppError = require('../utils/appError');
 const { uploadFile } = require('./storage.service');
+const { canSeePrivateContent } = require('../utils/accessControl');
 
 const getSongById = async (songId) => {
 
@@ -418,14 +419,19 @@ const getAllAlbumsService = async ({ page = 1, limit = 20 }) => {
    // === FIX START: Applied exact matching criteria filter to both find and count operations ===
    const filter = {
       status: 'active',
-      deletedAt: null
+      deletedAt: null,
+      visibility: { $ne: 'private' }
    };
 
    const [albums, total] = await Promise.all([
       albumModel
          .find(filter)
          .populate('artist', 'username avatar')
-         .populate('musics', 'title coverUrl')
+         .populate({
+            path: 'musics',
+            select: 'title coverUrl',
+            match: { status: 'active', deletedAt: null, visibility: { $ne: 'private' } }
+         })
          .sort({ createdAt: -1 })
          .skip((pageNum - 1) * limitNum)
          .limit(limitNum),
@@ -518,25 +524,34 @@ const getMyAlbumsService = async ({ userId, page = 1, limit = 20 }) => {
 // =====================================
 // 📀 GET ALBUM BY ID
 // =====================================
-const getAlbumByIdService = async (albumId) => {
+const getAlbumByIdService = async (albumId, viewer) => {
 
    if (!mongoose.Types.ObjectId.isValid(albumId)) {
       throw new AppError('Invalid albumId', 400);
    }
 
-   const album = await albumModel.findById(albumId)
-      .populate('artist', 'username avatar')
-      .populate({
-         path: 'musics',
-         select: 'title artist playCount coverUrl duration',
-         populate: { path: 'artist', select: 'username avatar' }
-      });
+   const album = await albumModel
+      .findOne({ _id: albumId, status: 'active', deletedAt: null })
+      .populate('artist', 'username avatar');
 
-   if (!album) {
+   const seesPrivate = canSeePrivateContent(viewer, album?.artist?._id);
+
+   // Same answer as for an album that does not exist, so the link does not
+   // tell a stranger that there is a private album.
+   if (!album || (album.visibility === 'private' && !seesPrivate)) {
       throw new AppError('Album not found', 404);
    }
 
-   return album;
+   return album.populate({
+      path: 'musics',
+      select: 'title artist playCount coverUrl duration',
+      match: {
+         status: 'active',
+         deletedAt: null,
+         ...(seesPrivate ? {} : { visibility: { $ne: 'private' } })
+      },
+      populate: { path: 'artist', select: 'username avatar' }
+   });
 };
 
 // =====================================

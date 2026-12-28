@@ -203,6 +203,20 @@ const canCreateContent = (user) => {
    return true;
 };
 
+/**
+ * 🙈 CAN SEE PRIVATE CONTENT
+ * Private songs and albums are only for their artist and for admins.
+ */
+const canSeePrivateContent = (viewer, artistId) => {
+
+   if (!viewer?.userId || !artistId) return false;
+
+   return (
+      viewer.role === 'admin' ||
+      viewer.userId.toString() === artistId.toString()
+   );
+};
+
 module.exports = {
    isEntitled,
    getEffectiveLevel,
@@ -211,5 +225,6 @@ module.exports = {
    canPlaySong,
    canDownloadSong,
    canUpload,
-   canCreateContent
+   canCreateContent,
+   canSeePrivateContent
 };

@@ -182,9 +182,10 @@ describe('music.controller', () => {
       mockGetUserHistoryService.mockResolvedValue([{ title: 'History' }]);
 
       const albumRes = createResponse();
-      controller.getAlbumById({ params: { albumId: 'album_1' } }, albumRes, jest.fn());
+      const viewer = { userId: 'u1', role: 'user' };
+      controller.getAlbumById({ params: { albumId: 'album_1' }, user: viewer }, albumRes, jest.fn());
       await flush();
-      expect(mockGetAlbumByIdService).toHaveBeenCalledWith('album_1');
+      expect(mockGetAlbumByIdService).toHaveBeenCalledWith('album_1', viewer);
       expect(albumRes.statusCode).toBe(200);
       expect(albumRes.body).toEqual({ message: 'Album fetched successfully', album: { title: 'Album' } });
 

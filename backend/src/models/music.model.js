@@ -4,14 +4,19 @@ const musicSchema = new mongoose.Schema({
 
   
 
+   // 🔒 Never part of a normal query: with filePath and the public ImageKit
+   // address anybody could load the audio file directly, also of a premium
+   // song. Only the streaming code asks for it with '+filePath'.
    fileId: {
       type: String,
-      required: true
+      required: true,
+      select: false
    },
 
    filePath: {
       type: String,
-      required: true
+      required: true,
+      select: false
    },
 
    // Cached byte size of the uploaded audio file, taken from ImageKit's

@@ -7,6 +7,7 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
 const requestId = require('./middlewares/requestId.middleware');
 const httpLogger = require('./middlewares/logger.middleware');
+const blockCrossSiteWrites = require('./middlewares/crossSite.middleware');
 const logger = require('./config/logger');
 const errorHandler = require('./middlewares/error.middleware');
 const routes = require('./routes/index.routes');
@@ -81,6 +82,9 @@ app.use(
       exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length']
    })
 );
+
+// The Stripe webhook is mounted above this and checks its own signature.
+app.use(blockCrossSiteWrites([...allowedOrigins, env.CLIENT_URL]));
 
 if (env.NODE_ENV === 'production') {
    app.use(

@@ -10,7 +10,7 @@ const verifyMediaAccess = (mode = 'stream') => {
       // ==========================================
       // Load Song
       // ==========================================
-      const song = await musicModel.findById(req.params.songId);
+      const song = await musicModel.findById(req.params.songId, '+filePath');
 
       if (!song) {
          return next(new AppError('Song not found', 404));
