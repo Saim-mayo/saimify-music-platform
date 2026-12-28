@@ -2,6 +2,7 @@ require('dotenv').config();
 const env = require('../config/env');
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
 
 const User = require('../models/user.model');
 const Album = require('../models/album.model');
@@ -18,7 +19,10 @@ async function seed() {
     const artistEmail = 'demo-artist@example.com';
     let artist = await User.findOne({ email: artistEmail });
     if (!artist) {
-      const hashed = await bcrypt.hash('Password123!', 10);
+      // This repository is public, so the password must not be in the code.
+      // Without DEMO_ARTIST_PASSWORD nobody can log in to this account.
+      const password = process.env.DEMO_ARTIST_PASSWORD || crypto.randomBytes(24).toString('hex');
+      const hashed = await bcrypt.hash(password, 12);
       artist = await User.create({
         username: 'demo_artist',
         email: artistEmail,

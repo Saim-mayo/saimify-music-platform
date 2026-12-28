@@ -24,7 +24,7 @@ jest.mock('passport-google-oauth20', () => ({
    Strategy: jest.fn(() => ({}))
 }));
 
-const HMAC_SECRET = process.env.OAUTH_EXCHANGE_SECRET || 'default_oauth_exchange_secret';
+const HMAC_SECRET = process.env.OAUTH_EXCHANGE_SECRET;
 
 beforeAll(async () => {
    await connect();
