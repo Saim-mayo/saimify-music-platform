@@ -10,6 +10,7 @@ const durationMs = (envName, fallbackMinutes) => (
 const durationFromMs = (envName, fallbackMs) => positiveNumber(process.env[envName], fallbackMs);
 
 const limits = Object.freeze({
+   trustProxyHops: positiveNumber(process.env.TRUST_PROXY_HOPS, 1),
    jsonBodyLimit: process.env.JSON_BODY_LIMIT || '10mb',
    authCookieMaxAgeMs: durationFromMs('AUTH_COOKIE_MAX_AGE_MS', 7 * 24 * 60 * 60 * 1000),
    passwordResetTtlMs: durationFromMs('PASSWORD_RESET_TTL_MS', 15 * 60 * 1000),
@@ -19,7 +20,7 @@ const limits = Object.freeze({
    rateLimitStoreTtlMs: durationMs('RATE_LIMIT_STORE_TTL_MINUTES', 60),
    global: {
       windowMs: durationMs('GLOBAL_RATE_LIMIT_WINDOW_MINUTES', 15),
-      max: positiveNumber(process.env.GLOBAL_RATE_LIMIT_MAX, 100),
+      max: positiveNumber(process.env.GLOBAL_RATE_LIMIT_MAX, 1000),
    },
    auth: {
       windowMs: durationMs('AUTH_RATE_LIMIT_WINDOW_MINUTES', 15),

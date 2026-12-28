@@ -17,7 +17,9 @@ const env = require('./config/env');
 const limits = require('./config/limits');
 require('./config/passport');
 const app = express();
-app.set('trust proxy', 1);
+// How many proxies stand in front of the server. With a wrong number all
+// visitors look like one IP address and share one request limit.
+app.set('trust proxy', limits.trustProxyHops);
 app.use(requestId);
 app.use(httpLogger);
 app.use('/api/webhook', webhookRoutes);
@@ -86,18 +88,6 @@ app.use(
 // The Stripe webhook is mounted above this and checks its own signature.
 app.use(blockCrossSiteWrites([...allowedOrigins, env.CLIENT_URL]));
 
-if (env.NODE_ENV === 'production') {
-   app.use(
-      rateLimit({
-         ...limits.global,
-         message: 'Too many requests from this IP, please try again later.',
-         standardHeaders: true,
-         legacyHeaders: false
-      })
-   );
-}
-
-
 /**
  * @openapi
  * /health:
@@ -108,7 +98,10 @@ if (env.NODE_ENV === 'production') {
  *       200:
  *         description: Server is up
  */
-app.get('/health', (req, res) => {
+// Has to stay above the request limit: the hosting asks every few seconds and
+// takes the server down when the answer is 429. The front end can only reach
+// /api, so it uses the second path to see if the server is awake.
+app.get(['/health', '/api/health'], (req, res) => {
    const mongoose = require('mongoose');
    const dbUp = mongoose.connection.readyState === 1; // 1 = connected
    const memoryUsage = process.memoryUsage();
@@ -126,6 +119,20 @@ app.get('/health', (req, res) => {
       }
    });
 });
+
+if (env.NODE_ENV === 'production') {
+   app.use(
+      rateLimit({
+         ...limits.global,
+         // One song is many small requests. These routes have their own limit,
+         // see streamLimiter.
+         skip: (req) => /^\/api\/music\/(can-)?stream\//.test(req.path),
+         message: 'Too many requests from this IP, please try again later.',
+         standardHeaders: true,
+         legacyHeaders: false
+      })
+   );
+}
 
 
 app.use('/api', routes);

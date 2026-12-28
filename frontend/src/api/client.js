@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { runtime } from '@/config/runtime'
+import { waitForServer } from './wakeServer'
 
 // Use same-origin proxy during development to avoid third-party cookie issues.
 // In dev, Vite serves the app and proxies `/api` to the backend; the
@@ -9,7 +10,14 @@ import { runtime } from '@/config/runtime'
 const apiClient = axios.create({
   baseURL: runtime.apiBaseUrl,
   withCredentials: true,
-  timeout: 10000,
+  timeout: 20000,
+})
+
+// The free server sleeps when nobody uses it. Hold the first requests back until
+// it is awake, otherwise the first visitor only sees errors.
+apiClient.interceptors.request.use(async (config) => {
+  await waitForServer()
+  return config
 })
 
 let refreshPromise = null
