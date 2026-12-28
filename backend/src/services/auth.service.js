@@ -57,16 +57,21 @@ const trackDeviceLogin = async (user, userAgent, ipAddress) => {
 const createAuthError = (message, statusCode, code, details = {}) => new AppError(message, statusCode, { code, ...details });
 
 // Best-effort: generates + sets a verification token on the given user
-// doc (does NOT save it — caller saves) and emails it. Never throws.
+// doc (does NOT save it — caller saves) and emails it. Never throws, the
+// result says whether the email was sent.
 const issueVerificationEmail = async (user) => {
   const rawToken = crypto.randomBytes(32).toString('hex');
   user.emailVerificationTokenHash = hashToken(rawToken);
   user.emailVerificationExpires = new Date(Date.now() + VERIFY_TOKEN_TTL_MS);
 
   const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
-  await sendVerificationEmail(user.email, verifyUrl).catch((err) => {
+  try {
+    await sendVerificationEmail(user.email, verifyUrl);
+    return true;
+  } catch (err) {
     logger.warn({ err, email: user.email }, 'Failed to send verification email');
-  });
+    return false;
+  }
 };
 
 // ======================================================
@@ -84,7 +89,7 @@ const registerService = async ({ username, email, password }) => {
 
   // Local accounts start unverified — Google accounts are verified at
   // creation time in config/passport.js instead.
-  await issueVerificationEmail(user);
+  const emailSent = await issueVerificationEmail(user);
   await user.save();
 
   const { raw: refreshToken } = await createTokenFamily(user._id);
@@ -95,7 +100,7 @@ const registerService = async ({ username, email, password }) => {
     tokenVersion: user.tokenVersion,
   });
 
-  return { accessToken, refreshToken, user };
+  return { accessToken, refreshToken, user, emailSent };
 };
 
 // ======================================================

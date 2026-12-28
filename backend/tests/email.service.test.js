@@ -1,18 +1,15 @@
-const mockSendMail = jest.fn();
-const mockCreateTransport = jest.fn(() => ({ sendMail: mockSendMail }));
+const mockPost = jest.fn();
 
-jest.mock('nodemailer', () => ({
-   createTransport: mockCreateTransport
-}));
+jest.mock('axios', () => ({ post: mockPost }));
+
+const RESET_URL = 'https://reset.example/token';
+const VERIFY_URL = 'https://verify.example/token';
 
 const loadEmailService = (envOverrides = {}) => {
    jest.resetModules();
    jest.doMock('../src/config/env', () => ({
-      SMTP_HOST: 'smtp.example.com',
-      SMTP_PORT: '587',
-      SMTP_SECURE: 'false',
-      SMTP_USER: 'user',
-      SMTP_PASS: 'pass',
+      NODE_ENV: 'production',
+      BREVO_API_KEY: 'test_key',
       EMAIL_FROM: 'noreply@example.com',
       ...envOverrides
    }));
@@ -21,66 +18,68 @@ const loadEmailService = (envOverrides = {}) => {
 };
 
 describe('email.service', () => {
+   let consoleSpy;
+
    beforeEach(() => {
       jest.clearAllMocks();
-      mockSendMail.mockResolvedValue({ messageId: 'msg_1' });
+      mockPost.mockResolvedValue({ data: { messageId: 'msg_1' } });
+      consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
    });
 
-   it('logs the reset link when SMTP is not configured', async () => {
-      const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-      const { sendPasswordResetEmail } = loadEmailService({
-         SMTP_HOST: '',
-         SMTP_USER: '',
-         SMTP_PASS: ''
+   afterEach(() => consoleSpy.mockRestore());
+
+   it.each([
+      ['sendPasswordResetEmail', RESET_URL, 'Reset your Saimify password'],
+      ['sendVerificationEmail', VERIFY_URL, 'Verify your Saimify email']
+   ])('%s sends the link through the HTTPS API', async (method, url, subject) => {
+      await loadEmailService()[method]('user@example.com', url);
+
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      const [address, body, options] = mockPost.mock.calls[0];
+      expect(address).toBe('https://api.brevo.com/v3/smtp/email');
+      expect(body).toMatchObject({
+         sender: { name: 'Saimify', email: 'noreply@example.com' },
+         to: [{ email: 'user@example.com' }],
+         subject
       });
-
-      await sendPasswordResetEmail('user@example.com', 'https://reset.example/token');
-
-      expect(mockCreateTransport).not.toHaveBeenCalled();
-      expect(mockSendMail).not.toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Password reset link'));
-      consoleSpy.mockRestore();
+      expect(body.htmlContent).toContain(url);
+      expect(options.headers['api-key']).toBe('test_key');
+      expect(consoleSpy).not.toHaveBeenCalled();
    });
 
-   it('sends a password reset email through SMTP when configured', async () => {
-      const { sendPasswordResetEmail } = loadEmailService();
+   it.each([
+      ['sendPasswordResetEmail', RESET_URL],
+      ['sendVerificationEmail', VERIFY_URL]
+   ])('%s prints the link in development without a key', async (method, url) => {
+      const service = loadEmailService({ NODE_ENV: 'development', BREVO_API_KEY: undefined });
 
-      await sendPasswordResetEmail('user@example.com', 'https://reset.example/token');
+      await service[method]('user@example.com', url);
 
-      expect(mockCreateTransport).toHaveBeenCalledTimes(1);
-      expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({
-         to: 'user@example.com',
-         subject: 'Reset your password',
-         from: 'noreply@example.com'
-      }));
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining(url));
    });
 
-   it('logs the verification link when SMTP is not configured', async () => {
-      const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-      const { sendVerificationEmail } = loadEmailService({
-         SMTP_HOST: '',
-         SMTP_USER: '',
-         SMTP_PASS: ''
+   it('never prints the link in production, it fails instead', async () => {
+      const service = loadEmailService({ BREVO_API_KEY: undefined });
+
+      await expect(service.sendVerificationEmail('user@example.com', VERIFY_URL))
+         .rejects.toThrow('BREVO_API_KEY is not set');
+      expect(consoleSpy).not.toHaveBeenCalled();
+   });
+
+   it('reports the reason of the service without the API key', async () => {
+      const axiosError = Object.assign(new Error('Request failed'), {
+         config: { headers: { 'api-key': 'test_key' } },
+         response: { data: { message: 'Sender is not valid' } }
       });
+      mockPost.mockRejectedValue(axiosError);
 
-      await sendVerificationEmail('user@example.com', 'https://verify.example/token');
+      const error = await loadEmailService()
+         .sendVerificationEmail('user@example.com', VERIFY_URL)
+         .catch((err) => err);
 
-      expect(mockCreateTransport).not.toHaveBeenCalled();
-      expect(mockSendMail).not.toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Email verification link'));
-      consoleSpy.mockRestore();
-   });
-
-   it('sends a verification email through SMTP when configured', async () => {
-      const { sendVerificationEmail } = loadEmailService();
-
-      await sendVerificationEmail('user@example.com', 'https://verify.example/token');
-
-      expect(mockCreateTransport).toHaveBeenCalledTimes(1);
-      expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({
-         to: 'user@example.com',
-         subject: 'Verify your email',
-         from: 'noreply@example.com'
-      }));
+      expect(error.message).toContain('Sender is not valid');
+      expect(error.config).toBeUndefined();
+      expect(error.cause).toBeUndefined();
    });
 });

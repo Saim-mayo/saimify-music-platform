@@ -59,7 +59,7 @@ Stripe-powered plan management.
 - Stripe account with webhook endpoint configured
 - Google OAuth credentials
 - ImageKit account for avatar storage
-- SMTP credentials for email delivery (optional, but recommended)
+- A Brevo API key for email delivery (optional in development)
 
 ## Environment Variables
 
@@ -97,11 +97,7 @@ ADMIN_SEED_EMAIL=
 ADMIN_SEED_PASSWORD=
 
 EMAIL_FROM=
-SMTP_HOST=
-SMTP_PORT=
-SMTP_SECURE=
-SMTP_USER=
-SMTP_PASS=
+BREVO_API_KEY=
 ```
 
 ### Required at boot
@@ -128,13 +124,13 @@ The server will refuse to start if any of these are missing:
 ### Optional but recommended
 
 - `ALLOWED_ORIGINS` — comma-separated list of allowed origins for CORS
-- `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` — email delivery
+- `BREVO_API_KEY`, `EMAIL_FROM` — email delivery through the HTTPS API of Brevo
 
 ### Test environment
 
 A safe `.env.test` file is included and is used during test execution.
 It contains dummy values and does not require real Stripe, ImageKit, or
-SMTP credentials.
+email credentials.
 
 ## Installation
 

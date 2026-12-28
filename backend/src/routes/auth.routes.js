@@ -231,7 +231,7 @@ router.post(
  *     summary: Request a password reset email
  *     description: >
  *       Always returns 200 with a generic message, whether or not the
- *       email is registered — this prevents user enumeration. If SMTP
+ *       email is registered — this prevents user enumeration. If email
  *       isn't configured (local dev), the reset link is logged to the
  *       server console instead of emailed.
  *     tags: [Auth]
@@ -347,7 +347,7 @@ router.post(
  *     description: >
  *       Always returns 200 with a generic message, whether or not the
  *       email is registered or already verified — this prevents user
- *       enumeration. If SMTP isn't configured (local dev), the
+ *       enumeration. If email isn't configured (local dev), the
  *       verification link is logged to the server console instead of
  *       emailed.
  *     tags: [Auth]
