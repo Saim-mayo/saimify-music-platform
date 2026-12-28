@@ -31,8 +31,8 @@ export default function Register() {
     }
 
     try {
-      await register({ name: form.name.trim(), username: form.username.trim(), email: form.email.trim(), password: form.password })
-      setSuccess('Account created. Please check your email to verify before signing in.')
+      const data = await register({ name: form.name.trim(), username: form.username.trim(), email: form.email.trim(), password: form.password })
+      setSuccess(data?.message || 'Account created. Please check your email to verify before signing in.')
       setForm({ name: '', username: '', email: '', password: '', confirmPassword: '' })
     } catch (err) {
       const fieldErrors = extractFieldErrors(err)

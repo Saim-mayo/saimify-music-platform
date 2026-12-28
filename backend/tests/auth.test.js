@@ -1,7 +1,7 @@
 const request = require('supertest');
 const { connect, closeDatabase, clearDatabase } = require('./testDb');
 
-// email.service is mocked so no real SMTP call is ever attempted, and so
+// email.service is mocked so no real email call is ever attempted, and so
 // the test can recover the raw reset token the same way a real user
 // would receive it: via the emailed link.
 //
@@ -46,6 +46,18 @@ const register = (overrides = {}) =>
          password: 'password123',
          ...overrides
       });
+
+it('tells a new user when the verification email could not be sent', async () => {
+   sendVerificationEmail.mockRejectedValueOnce(new Error('email service is down'));
+
+   const failed = await register();
+   expect(failed.status).toBe(201);
+   expect(failed.body.emailSent).toBe(false);
+   expect(failed.body.message).toMatch(/could not send/);
+
+   const sent = await register({ username: 'seconduser', email: 'second@example.com' });
+   expect(sent.body.emailSent).toBe(true);
+});
 
 const login = (overrides = {}) =>
    request(app)

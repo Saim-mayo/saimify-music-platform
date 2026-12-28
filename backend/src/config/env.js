@@ -11,7 +11,7 @@ dotenv.config({ path: backendEnvPath, override: false });
 // runtime. NOTE: this list grew after an audit found that the *previous*
 // version of this file only whitelisted ~13 vars for export — every var
 // used elsewhere in the app that wasn't on that list (CLIENT_URL,
-// ADMIN_SEED_EMAIL, GOOGLE_CALLBACK_URL, ALLOWED_ORIGINS, SMTP_*, etc.)
+// ADMIN_SEED_EMAIL, GOOGLE_CALLBACK_URL, ALLOWED_ORIGINS, EMAIL_FROM, etc.)
 // was silently resolving to `undefined` at every call site, even though
 // it was correctly set in `.env`. That broke password-reset/verification
 // email links ("undefined/verify-email?token=..."), the admin seed
@@ -84,6 +84,10 @@ if (process.env.NODE_ENV === 'production') {
    }
 }
 
+if (process.env.NODE_ENV === 'production' && !(process.env.BREVO_API_KEY && process.env.EMAIL_FROM)) {
+   console.warn('WARNING: BREVO_API_KEY or EMAIL_FROM is missing. No email can be sent, new users can only use Google login.');
+}
+
 if (missing.length) {
    console.error('\n❌ CRITICAL BOOT FAILURE');
    console.error('Missing required environment variables:\n');
@@ -134,9 +138,5 @@ module.exports = Object.freeze({
    ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
 
    EMAIL_FROM: process.env.EMAIL_FROM,
-   SMTP_HOST: process.env.SMTP_HOST,
-   SMTP_PORT: process.env.SMTP_PORT,
-   SMTP_SECURE: process.env.SMTP_SECURE,
-   SMTP_USER: process.env.SMTP_USER,
-   SMTP_PASS: process.env.SMTP_PASS
+   BREVO_API_KEY: process.env.BREVO_API_KEY
 });
