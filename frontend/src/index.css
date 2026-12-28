@@ -2016,6 +2016,13 @@ p { color: var(--muted); }
 .page-state { min-height: 45vh; display: grid; place-items: center; gap: 12px; color: var(--muted); }
 .spinner { width: 28px; height: 28px; border: 3px solid var(--spinner-track); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.75s linear infinite; }
 
+.server-wake-notice {
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 10px 16px; border-radius: 14px; background: #1d1b2e; color: #fff; font-size: 0.9rem; box-shadow: 0 8px 30px rgb(0 0 0 / 0.35);
+}
+.server-wake-notice .spinner { width: 18px; height: 18px; flex: none; }
+
 /* Section: player controls and transport */
 .player-bar {
   position: fixed; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 24;

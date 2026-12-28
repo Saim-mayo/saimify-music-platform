@@ -25,6 +25,8 @@ import { useAuthStore } from '@/store'
 import useSessionRefresh from '@/hooks/useSessionRefresh'
 import { publicPaths } from '@/utils/navigation'
 import { runtime } from '@/config/runtime'
+import { waitForServer } from '@/api/wakeServer'
+import ServerWakeNotice from '@/components/common/ServerWakeNotice'
 
 function AppFrame() {
   const location = useLocation()
@@ -127,6 +129,11 @@ export default function App() {
   const initialized = useAuthStore((s) => s.initialized)
   const hasFetchedMe = useRef(false)
 
+  // Wake the server on every page, so it is ready when a visitor logs in.
+  useEffect(() => {
+    waitForServer()
+  }, [])
+
   const refreshDelayMs = Math.max(runtime.accessTokenExpiresMs - runtime.accessTokenRefreshLeadMs, runtime.minimumRefreshDelayMs)
 
   useEffect(() => {
@@ -143,8 +150,8 @@ export default function App() {
     !initialized &&
     !publicPaths.some((path) => window.location.pathname.startsWith(path))
   ) {
-    return <LoadingSpinner label="Preparing your listening space…" />
+    return <><ServerWakeNotice /><LoadingSpinner label="Preparing your listening space…" /></>
   }
 
-  return <BrowserRouter><AppFrame /></BrowserRouter>
+  return <><ServerWakeNotice /><BrowserRouter><AppFrame /></BrowserRouter></>
 }
