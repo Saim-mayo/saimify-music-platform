@@ -3,6 +3,8 @@ services:
     name: saimify-api
     runtime: docker
     plan: free
+    # Closest Render region to the database (Atlas, Mumbai). It cannot be changed later.
+    region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
