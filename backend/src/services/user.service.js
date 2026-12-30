@@ -164,7 +164,7 @@ const uploadAvatarService = async (
 
       file.originalname,
 
-      'ytmusic-clone/avatars'
+      'avatars'
 
    );
 

@@ -2541,7 +2541,7 @@ p { color: var(--muted); }
 @media (hover: none) {
   /* On touch devices, make primary action (play button) always subtly visible since
      it's the main interaction. Users shouldn't need two taps (reveal then play).
-     This matches Spotify/Apple Music mobile behavior. */
+     Other music apps do the same on phones. */
   .playlist-card-action,
   .home-media-card .playlist-card-action {
     opacity: 0.75;

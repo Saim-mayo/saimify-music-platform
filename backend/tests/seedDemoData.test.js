@@ -4,7 +4,7 @@ const path = require('path');
 
 let mockUploads = 0;
 jest.mock('../src/services/storage.service', () => ({
-   uploadFile: jest.fn(async (buffer, name, folder = 'ytmusic-clone') => {
+   uploadFile: jest.fn(async (buffer, name, folder) => {
       mockUploads += 1;
       return {
          fileId: `file-${mockUploads}`,

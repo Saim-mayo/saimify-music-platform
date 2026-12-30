@@ -17,10 +17,10 @@ const options = {
    definition: {
       openapi: '3.0.0',
       info: {
-         title: 'Spotify Clone API',
+         title: 'Saimify API',
          version: '1.0.0',
          description:
-            'Backend REST API for a Spotify-like music streaming SaaS: ' +
+            'REST API of the Saimify music streaming app: ' +
             'JWT + Google OAuth authentication, playlists, queue, likes, ' +
             'Stripe subscriptions, and artist upload/verification.'
       },
@@ -30,8 +30,8 @@ const options = {
             description: 'Local development'
          },
          {
-            url: 'https://your-api.onrender.com/api',
-            description: 'Production (replace with your Render URL)'
+            url: 'https://saimify-music-platform.vercel.app/api',
+            description: 'Live site'
          }
       ],
       components: {

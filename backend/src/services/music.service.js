@@ -66,7 +66,7 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
       throw new AppError('File upload failed', 500);
    }
 
-   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/covers') : null
+   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'covers') : null
 
    return await musicModel.create({
       fileId: result.fileId,
@@ -206,7 +206,7 @@ const createAlbumService = async ({ title, musics, userId, cover, status = 'acti
 
    let coverPayload = null;
    if (cover && cover.buffer) {
-      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/covers');
+      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
    } else if (cover && cover.url) {
       coverPayload = { url: cover.url, fileId: cover.fileId || '' };
    }
@@ -268,7 +268,7 @@ const updateSongService = async ({ songId, userId, role, title, visibility, prem
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
       song.coverUrl = coverPayload?.url || song.coverUrl;
       song.coverFileId = coverPayload?.fileId || song.coverFileId;
    }
@@ -337,7 +337,7 @@ const updateAlbumService = async ({ albumId, userId, role, title, visibility, ge
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
       album.coverUrl = coverPayload?.url || album.coverUrl;
       album.coverFileId = coverPayload?.fileId || album.coverFileId;
    }
