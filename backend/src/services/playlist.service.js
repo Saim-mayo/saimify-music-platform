@@ -37,7 +37,7 @@ const createPlaylistService = async ({
     // the frontend falls back to a generated placeholder (same as albums).
     let coverPayload = null;
     if (cover && cover.buffer) {
-        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/playlist-covers');
+        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
     } else if (cover && cover.url) {
         coverPayload = { url: cover.url, fileId: cover.fileId || '' };
     }
@@ -195,7 +195,7 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
     }
 
     if (cover && cover.buffer) {
-        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'ytmusic-clone/playlist-covers');
+        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
         playlist.coverUrl = coverPayload?.url || playlist.coverUrl;
         playlist.coverFileId = coverPayload?.fileId || playlist.coverFileId;
     }

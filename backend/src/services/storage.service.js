@@ -20,7 +20,7 @@ const imagekitClient = new ImageKit({
 async function uploadFile(
     fileBuffer,
     fileName,
-    folder = "ytmusic-clone",
+    folder,
     { isPrivate = false } = {}
 ) {
 

@@ -37,8 +37,8 @@ apiClient.interceptors.request.use(async (config) => {
 let refreshPromise = null
 let refreshChannel = null
 let sessionActive = false
-const refreshLockName = 'spotify-refresh-token'
-const refreshSignalKey = 'spotify-refresh-token-signal'
+const refreshLockName = 'saimify-refresh-token'
+const refreshSignalKey = 'saimify-refresh-token-signal'
 
 const isAuthRoute = (url = '') => /\/auth\/(login|register|demo|refresh-token|logout|forgot-password|reset-password|verify-email|resend-verification)/.test(url)
 

@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "a9f14d83-9618-4888-8c56-d8a7b646c430",
-    "name": "Spotify Clone API - Full Coverage",
-    "description": "Complete Spotify Clone Backend API Collection with full endpoint coverage, positive & negative test cases, auto token/id chaining, rate-limit aware auth, artist verification flow, admin moderation, payments/Stripe, and webhook reference. Generated to match current backend routes (auth, users, music, playlists, queue, likes, payment, admin, webhook).",
+    "name": "Saimify API",
+    "description": "All parts of the Saimify API, positive & negative test cases, auto token/id chaining, rate-limit aware auth, artist verification flow, admin moderation, payments/Stripe, and webhook reference. Generated to match current backend routes (auth, users, music, playlists, queue, likes, payment, admin, webhook).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "48958803",
     "_collection_link": "https://go.postman.co/collection/48958803-a9f14d83-9618-4888-8c56-d8a7b646c430?source=collection_link"

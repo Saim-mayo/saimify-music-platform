@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const env = require('./src/config/env');
 const logger = require('./src/config/logger');
 
-logger.info({ env: env.NODE_ENV, port: env.PORT }, 'Starting Spotify Clone API');
+logger.info({ env: env.NODE_ENV, port: env.PORT }, 'Starting Saimify API');
 
 let server;
 

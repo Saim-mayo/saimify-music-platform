@@ -14,7 +14,6 @@ const { MIN_PAID_LEVEL, getPlans } = require('../config/plans');
  * WHY:
  * - single source of truth for all permissions
  * - replaces scattered middleware logic
- * - scalable SaaS design (Spotify-level)
  */
 
 /**

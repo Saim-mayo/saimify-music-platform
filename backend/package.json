@@ -1,5 +1,5 @@
 {
-  "name": "spotify-clone",
+  "name": "saimify-backend",
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
@@ -9,14 +9,14 @@
     "test:coverage": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --coverage",
     "reconcile:subscriptions": "node src/scripts/reconcileSubscriptions.js",
     "lint": "eslint .",
-    "dev": "npx nodemon server.js",
+    "dev": "node --watch server.js",
     "start": "node server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@imagekit/nodejs": "^7.9.1",
