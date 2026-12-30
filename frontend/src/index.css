@@ -1986,9 +1986,13 @@ p { color: var(--muted); }
 .creator-signature-meta { color: var(--muted); font-size: 0.82rem; }
 .btn-ghost { background: var(--transparent); border: 1px solid var(--line); color: var(--text); }
 .auth-welcome-actions { display: flex; flex-direction: column; gap: 12px; width: min(100%, 390px); }
+.demo-start { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.demo-start small { color: var(--muted); }
+.demo-start .error-text { color: var(--danger); }
+.demo-notice { margin: 0; padding: 12px 15px; border-radius: 12px; border: 1px solid var(--line); background: var(--overlay-light-05); color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.demo-notice a { color: var(--brand); font-weight: 600; }
 .auth-welcome-actions .btn { width: 100%; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.auth-welcome-primary { box-shadow: 0 8px 22px rgba(30, 215, 96, 0.16); animation: welcome-action-in 500ms 120ms both cubic-bezier(0.22, 1, 0.36, 1); }
-.auth-welcome-primary:hover { filter: brightness(1.06); transform: translateY(-2px); }
+.auth-welcome-actions .btn-primary { box-shadow: 0 8px 22px rgba(30, 215, 96, 0.16); }
 .auth-welcome-secondary { color: var(--text); background: rgba(255, 255, 255, 0.045); border-color: var(--overlay-light-16); animation: welcome-action-in 500ms 190ms both cubic-bezier(0.22, 1, 0.36, 1); }
 .auth-welcome-secondary:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--overlay-light-28); transform: translateY(-2px); }
 @keyframes welcome-action-in {
@@ -2000,7 +2004,7 @@ p { color: var(--muted); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auth-card, .auth-welcome-card, .auth-welcome-primary, .auth-welcome-secondary, .auth-welcome-mark { animation: none; }
+  .auth-card, .auth-welcome-card, .auth-welcome-secondary, .auth-welcome-mark { animation: none; }
 }
 @keyframes float-bob {
   0%, 100% { transform: translateY(0px); }

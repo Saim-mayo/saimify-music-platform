@@ -53,7 +53,7 @@ const authMiddleware = async (req, res, next) => {
          // LOAD USER FROM DATABASE
          // ==========================
          user = await User.findById(decoded.userId).select(
-            'username email role subscription artistVerification isBanned dailyUsage tokenVersion'
+            'username email role subscription artistVerification isBanned isDemo dailyUsage tokenVersion'
          )
 
          if (!user) {
@@ -133,7 +133,8 @@ const authMiddleware = async (req, res, next) => {
          subscription: user.subscription,
          artistVerification: user.artistVerification,
          dailyUsage: user.dailyUsage,
-         isBanned: user.isBanned
+         isBanned: user.isBanned,
+         isDemo: user.isDemo
       };
 
       req.userDoc = user;

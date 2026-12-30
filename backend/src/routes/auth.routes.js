@@ -15,6 +15,7 @@ const {
 
 const {
    authLimiter,
+   demoLimiter,
    refreshLimiter
 } = require('../middlewares/rateLimit.middleware');
 
@@ -103,6 +104,28 @@ router.post(
    authLimiter,
    loginValidation,
    authController.loginUser
+);
+
+// =====================================
+// TRY THE DEMO
+// =====================================
+
+/**
+ * @openapi
+ * /auth/demo:
+ *   post:
+ *     summary: Start the demo with a temporary account, without signing up
+ *     tags: [Auth]
+ *     responses:
+ *       201:
+ *         description: Demo account created. Sets accessToken/refreshToken cookies.
+ *       429:
+ *         description: Demo started too often from this address
+ */
+router.post(
+   '/demo',
+   demoLimiter,
+   authController.startDemo
 );
 
 // =====================================

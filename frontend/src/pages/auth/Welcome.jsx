@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DemoButton } from '@/components/common'
 import SaimifyLogo from '@/components/SaimifyLogo'
 import { runtime } from '@/config/runtime'
 
@@ -23,9 +24,9 @@ export default function Welcome() {
         </div>
 
         <div className="auth-welcome-trust" aria-label="Highlights">
-          <span>Fresh releases</span>
-          <span>Smart playlists</span>
-          <span>Offline-ready</span>
+          <span>Free music</span>
+          <span>Your own playlists</span>
+          <span>Artist uploads</span>
         </div>
 
         <div className="creator-signature">
@@ -44,7 +45,8 @@ export default function Welcome() {
         </div>
 
         <div className="auth-welcome-actions">
-          <Link className="btn auth-welcome-primary" to="/register">Get Started</Link>
+          <DemoButton />
+          <Link className="btn btn-ghost auth-welcome-secondary" to="/register">Create account</Link>
           <Link className="btn btn-ghost auth-welcome-secondary" to="/login">Log in</Link>
         </div>
 

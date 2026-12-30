@@ -141,14 +141,6 @@ export default function Register() {
                 <span className="auth-social-icon">G</span>
                 <span>Sign up with Google</span>
               </button>
-              <button type="button" className="auth-social-btn" disabled title="Facebook sign-in is not yet supported by the backend">
-                <span className="auth-social-icon">f</span>
-                <span>Continue with Facebook</span>
-              </button>
-              <button type="button" className="auth-social-btn" disabled title="Apple sign-in is not yet supported by the backend">
-                <span className="auth-social-icon"></span>
-                <span>Continue with Apple</span>
-              </button>
             </div>
             <p className="auth-link-row">
               Already have an account? <Link to="/login">Log in</Link>

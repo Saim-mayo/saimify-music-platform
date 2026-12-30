@@ -40,7 +40,7 @@ let sessionActive = false
 const refreshLockName = 'spotify-refresh-token'
 const refreshSignalKey = 'spotify-refresh-token-signal'
 
-const isAuthRoute = (url = '') => /\/auth\/(login|register|refresh-token|logout|forgot-password|reset-password|verify-email|resend-verification)/.test(url)
+const isAuthRoute = (url = '') => /\/auth\/(login|register|demo|refresh-token|logout|forgot-password|reset-password|verify-email|resend-verification)/.test(url)
 
 export const refreshSession = () => {
   if (!sessionActive) {

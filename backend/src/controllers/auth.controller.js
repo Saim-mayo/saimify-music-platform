@@ -15,6 +15,8 @@ const {
    resetPasswordService
 } = require("../services/auth.service");
 
+const { startDemoService } = require('../services/demo.service');
+
 const {
    generateAccessToken
 } = require("../utils/token");
@@ -124,6 +126,29 @@ const loginUser = asyncHandler(async (req, res) => {
 
 });
 
+
+// ======================================================
+// TRY THE DEMO
+// ======================================================
+const startDemo = asyncHandler(async (req, res) => {
+
+   const { accessToken, refreshToken, user } = await startDemoService();
+
+   res.cookie('accessToken', accessToken, cookieOptions(req));
+   res.cookie('refreshToken', refreshToken, cookieOptions(req));
+
+   return res.status(201).json({
+      success: true,
+      message: 'Demo started',
+      user: {
+         id: user.id,
+         username: user.username,
+         role: user.role,
+         isDemo: user.isDemo
+      }
+   });
+
+});
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
    let rawRefreshToken = req.cookies?.refreshToken
@@ -352,6 +377,7 @@ const resendVerification = asyncHandler(async (req, res) => {
 module.exports = {
    registerUser,
    loginUser,
+   startDemo,
    refreshAccessToken,
    logoutUser,
    googleLogin,
