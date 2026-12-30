@@ -268,8 +268,10 @@ const userSchema = new mongoose.Schema({
       type: Date,
       default: null
    },
+   // The songs of today, for the limit of the plan (usage.middleware.js).
    dailyUsage: {
       date: { type: String },
+      songs: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Music' }],
       plays: { type: Number, default: 0 }
    },
    isBanned: {

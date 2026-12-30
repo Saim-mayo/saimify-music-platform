@@ -12,7 +12,7 @@ export const getPlanFeatures = ({ features } = {}) => {
   const downloads = maxDownloads === null ? 'Unlimited downloads' : `${maxDownloads} downloads`
 
   return [
-    dailyPlayLimit === null || dailyPlayLimit === undefined ? 'Unlimited plays' : `${dailyPlayLimit} plays a day`,
+    dailyPlayLimit === null || dailyPlayLimit === undefined ? 'Unlimited songs' : `${dailyPlayLimit} songs a day`,
     canDownload && maxDownloads !== 0 ? downloads : 'No downloads',
     adFree ? 'No ads' : null,
   ].filter(Boolean)

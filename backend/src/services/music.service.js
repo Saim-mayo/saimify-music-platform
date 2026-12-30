@@ -60,10 +60,7 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
    const normalizedGenre = normalizeGenre(genre);
 
    // Pass the raw Buffer.
-   const result = await uploadFile(
-      file.buffer,
-      file.originalname 
-   );
+   const result = await uploadFile(file.buffer, file.originalname, 'songs', { isPrivate: true });
 
    if (!result || !result.filePath) {
       throw new AppError('File upload failed', 500);

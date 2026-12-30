@@ -325,7 +325,7 @@ Public:
 Authenticated:
 
 - `POST /api/music/play/:songId` — register a play
-- `GET /api/music/stream/:songId` — stream audio
+- `GET /api/music/stream/:songId` — redirects to the audio file on the CDN
 - `GET /api/music/history` — get play history
 
 ### Users
@@ -431,8 +431,11 @@ node src/scripts/syncPlans.js
 - When Google is linked to an account whose email was never confirmed, the old
   password and all old sessions are removed. Nobody can prepare an account and
   wait for the real owner.
-- The path of an audio file is not part of any list or search result. The file
-  is only streamed after the plan check.
+- Audio files are private at the CDN. After the plan check the API gives a signed
+  link that works for one to two hours. The path of a file is not part of any
+  list or search result.
+- A plan limit counts different songs per day in the database, in one atomic
+  step. Repeated or faked requests for the same song change nothing.
 - Private songs and albums are only returned to their artist and to admins.
 - `tests/security.test.js` replays these attacks against the real app.
 

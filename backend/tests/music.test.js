@@ -1,5 +1,4 @@
 const request = require('supertest');
-const { Readable } = require('stream');
 const { connect, closeDatabase, clearDatabase } = require('./testDb');
 const { createAuthedUser } = require('./testAuth');
 const Music = require('../src/models/music.model');
@@ -10,17 +9,9 @@ const Album = require('../src/models/album.model');
 const Plan = require('../src/models/plan.model');
 const { loadPlanCache } = require('../src/services/planCache.service');
 
-jest.mock('axios', () => {
-   const axios = jest.fn();
-   axios.head = jest.fn();
-   return axios;
-});
-
 jest.mock('../src/services/storage.service', () => ({
-   getInternalFileUrl: jest.fn(() => 'https://ik.imagekit.io/test/song.mp3')
+   getSignedFileUrl: jest.fn((filePath) => `https://ik.imagekit.io/id${filePath}?ik-s=signature`)
 }));
-
-const axios = require('axios');
 
 let app;
 
@@ -154,21 +145,27 @@ describe('Music API - Phase 5', () => {
       expect(history).toBeTruthy();
    });
 
-   it('streams an audio range successfully for a public song', async () => {
+   it('sends a listener to the signed link of the song', async () => {
       const { cookie, user } = await createAuthedUser();
       const song = await createSong(user._id);
-      const streamData = Readable.from([Buffer.alloc(500)]);
-
-      axios.mockResolvedValueOnce({ data: streamData });
 
       const res = await request(app)
          .get(`/api/music/stream/${song._id}`)
-         .set('Cookie', [cookie])
-         .set('Range', 'bytes=0-499');
+         .set('Cookie', [cookie]);
 
-      expect(res.status).toBe(206);
-      expect(res.headers['content-type']).toBe('audio/mpeg');
-      expect(res.headers['content-range']).toMatch(/^bytes 0-499\/1024$/);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe('https://ik.imagekit.io/id/test/song.mp3?ik-s=signature');
+      expect(res.headers['cache-control']).toBe('no-store');
+   });
+
+   it('gives no link to somebody who is not logged in', async () => {
+      const { user } = await createAuthedUser();
+      const song = await createSong(user._id);
+
+      const res = await request(app).get(`/api/music/stream/${song._id}`);
+
+      expect(res.status).toBe(401);
+      expect(res.headers.location).toBeUndefined();
    });
 
    it('blocks streaming for a premium-only song on a free account', async () => {
@@ -177,11 +174,11 @@ describe('Music API - Phase 5', () => {
 
       const res = await request(app)
          .get(`/api/music/stream/${song._id}`)
-         .set('Cookie', [cookie])
-         .set('Range', 'bytes=0-499');
+         .set('Cookie', [cookie]);
 
       expect(res.status).toBe(403);
       expect(res.body.message).toMatch(/paid plan is required/i);
+      expect(res.headers.location).toBeUndefined();
    });
 
    it('downloads a song for a paid user and records the download', async () => {
@@ -197,16 +194,13 @@ describe('Music API - Phase 5', () => {
       });
 
       const song = await createSong(user._id);
-      const streamData = Readable.from([Buffer.alloc(16)]);
-      axios.mockResolvedValueOnce({ headers: { 'content-length': '16' }, data: streamData });
-
       const res = await request(app)
          .get(`/api/music/download/${song._id}`)
          .set('Cookie', [cookie])
          .set('User-Agent', 'jest-test');
 
       expect(res.status).toBe(200);
-      expect(res.headers['content-disposition']).toMatch(/attachment/);
+      expect(res.body.url).toBe('https://ik.imagekit.io/id/test/song.mp3?ik-s=signature');
 
       const download = await Download.findOne({ user: user._id, song: song._id });
       expect(download).toBeTruthy();

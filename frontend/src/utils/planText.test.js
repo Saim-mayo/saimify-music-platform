@@ -11,15 +11,15 @@ test('writes the plan name with a capital letter', () => {
 test('describes limited and unlimited plans', () => {
   assert.deepEqual(
     getPlanFeatures({ features: { dailyPlayLimit: 10, canDownload: false, maxDownloads: 0, adFree: false } }),
-    ['10 plays a day', 'No downloads']
+    ['10 songs a day', 'No downloads']
   )
   assert.deepEqual(
     getPlanFeatures({ features: { dailyPlayLimit: null, canDownload: true, maxDownloads: 50, adFree: true } }),
-    ['Unlimited plays', '50 downloads', 'No ads']
+    ['Unlimited songs', '50 downloads', 'No ads']
   )
   assert.deepEqual(
     getPlanFeatures({ features: { dailyPlayLimit: null, canDownload: true, maxDownloads: null, adFree: true } }),
-    ['Unlimited plays', 'Unlimited downloads', 'No ads']
+    ['Unlimited songs', 'Unlimited downloads', 'No ads']
   )
 })
 

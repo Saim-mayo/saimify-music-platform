@@ -1,5 +1,3 @@
-const { Readable, Writable } = require('stream');
-
 const mockCreateSongService = jest.fn();
 const mockPlaySongService = jest.fn();
 const mockSearchSongsService = jest.fn();
@@ -11,10 +9,9 @@ const mockGetAllAlbumsService = jest.fn();
 const mockGetAlbumByIdService = jest.fn();
 const mockGetTrendingSongsService = jest.fn();
 const mockGetUserHistoryService = jest.fn();
-const mockGetInternalFileUrl = jest.fn(() => 'https://ik.imagekit.io/test/song.mp3');
+const mockGetSignedFileUrl = jest.fn((filePath) => `https://ik.imagekit.io/test${filePath}?ik-s=signature`);
 const mockRecordDownload = jest.fn();
 const mockGetUserDownloads = jest.fn();
-const mockLoggerError = jest.fn();
 
 jest.mock('../src/models/music.model', () => ({
    find: mockMusicModelFind
@@ -34,7 +31,7 @@ jest.mock('../src/services/music.service', () => ({
 }));
 
 jest.mock('../src/services/storage.service', () => ({
-   getInternalFileUrl: mockGetInternalFileUrl
+   getSignedFileUrl: mockGetSignedFileUrl
 }));
 
 jest.mock('../src/services/download.service', () => ({
@@ -42,49 +39,19 @@ jest.mock('../src/services/download.service', () => ({
    getUserDownloads: mockGetUserDownloads
 }));
 
-jest.mock('axios', () => {
-   const axios = jest.fn();
-   axios.head = jest.fn();
-   return axios;
-});
-
-jest.mock('../src/config/env', () => ({
-   IMAGE_KIT_URL_ENDPOINT: 'https://ik.imagekit.io'
-}));
-
-jest.mock('../src/config/logger', () => ({
-   error: mockLoggerError
-}));
-
-const axios = require('axios');
 const controller = require('../src/controllers/music.controller');
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 const createResponse = () => {
-   const res = new Writable({
-      write(chunk, encoding, callback) {
-         callback();
-      }
+   const res = { statusCode: 200, headers: {}, body: undefined };
+   res.status = jest.fn((code) => Object.assign(res, { statusCode: code }));
+   res.json = jest.fn((payload) => Object.assign(res, { body: payload }));
+   res.set = jest.fn((name, value) => {
+      res.headers[name] = value;
+      return res;
    });
-
-   res.statusCode = 200;
-   res.headers = {};
-   res.body = undefined;
-   res.status = jest.fn(function status(code) {
-      this.statusCode = code;
-      return this;
-   });
-   res.json = jest.fn(function json(payload) {
-      this.body = payload;
-      return this;
-   });
-   res.writeHead = jest.fn(function writeHead(code, headers) {
-      this.statusCode = code;
-      this.headers = headers;
-      return this;
-   });
-   res.destroy = jest.fn();
+   res.redirect = jest.fn((code, url) => Object.assign(res, { statusCode: code, headers: { ...res.headers, Location: url } }));
 
    return res;
 };
@@ -92,9 +59,6 @@ const createResponse = () => {
 describe('music.controller', () => {
    beforeEach(() => {
       jest.clearAllMocks();
-      mockGetInternalFileUrl.mockReturnValue('https://ik.imagekit.io/test/song.mp3');
-      axios.head.mockResolvedValue({ headers: { 'content-length': '1024' } });
-      axios.mockResolvedValue({ data: Readable.from([Buffer.from('abc')]), headers: { 'content-length': '3' } });
    });
 
    it('creates a song and passes the upload result through the response body', async () => {
@@ -229,51 +193,43 @@ describe('music.controller', () => {
       ]);
    });
 
-   it('records download history and streams the downloadable file', async () => {
-      mockGetUserDownloads.mockResolvedValue([]);
-      mockRecordDownload.mockResolvedValue(undefined);
-      const song = { _id: 'song_1', title: 'Test Song', filePath: '/test/song.mp3', fileSize: 16 };
-
-      const req = { user: { userId: 'u1' }, ip: '127.0.0.1', get: jest.fn(() => 'jest-agent'), song };
+   it('sends the player to a signed link that nobody may cache', async () => {
       const res = createResponse();
-      const next = jest.fn();
 
-      const streamData = Readable.from([Buffer.from('abc')]);
-      axios.mockResolvedValueOnce({ headers: { 'content-length': '3' }, data: streamData });
-
-      controller.downloadSong(req, res, next);
+      controller.streamSong({ song: { _id: 'song_1', filePath: '/songs/one.mp3' } }, res, jest.fn());
       await flush();
 
-      expect(mockRecordDownload).toHaveBeenCalledWith({
-         user: req.user,
-         songId: 'song_1',
-         ipAddress: '127.0.0.1',
-         userAgent: 'jest-agent'
+      expect(res.statusCode).toBe(302);
+      expect(res.headers).toEqual({
+         'Cache-Control': 'no-store',
+         Location: 'https://ik.imagekit.io/test/songs/one.mp3?ik-s=signature'
       });
-      expect(res.writeHead).toHaveBeenCalled();
-      expect(next).not.toHaveBeenCalled();
    });
 
-   it('downloads with an empty user-agent fallback and rejects invalid host in download mode', async () => {
-      mockGetUserDownloads.mockResolvedValue([]);
-      mockRecordDownload.mockResolvedValue(undefined);
-      mockGetInternalFileUrl.mockReturnValue('https://bad.example.com/test/song.mp3');
+   it.each([['jest-agent', 'jest-agent'], [undefined, '']])('records a download (browser %s) and answers with a signed link', async (header, userAgent) => {
+      const req = { user: { userId: 'u1' }, ip: '127.0.0.1', get: jest.fn(() => header), song: { _id: 'song_1', filePath: '/songs/one.mp3' } };
+      const res = createResponse();
 
-      const song = { _id: 'song_1', title: 'Test Song', filePath: '/test/song.mp3', fileSize: 16 };
-      const req = { user: { userId: 'u1' }, ip: '127.0.0.1', get: jest.fn(() => undefined), song };
+      controller.downloadSong(req, res, jest.fn());
+      await flush();
+
+      expect(mockRecordDownload).toHaveBeenCalledWith({ user: req.user, songId: 'song_1', ipAddress: '127.0.0.1', userAgent });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ success: true, url: 'https://ik.imagekit.io/test/songs/one.mp3?ik-s=signature' });
+   });
+
+   it('gives no link when the download is not allowed', async () => {
+      mockRecordDownload.mockRejectedValueOnce(new Error('Download limit reached'));
+      const req = { user: { userId: 'u1' }, ip: '127.0.0.1', get: jest.fn(), song: { _id: 'song_1', filePath: '/songs/one.mp3' } };
       const res = createResponse();
       const next = jest.fn();
 
       controller.downloadSong(req, res, next);
       await flush();
 
-      expect(mockRecordDownload).toHaveBeenCalledWith({
-         user: req.user,
-         songId: 'song_1',
-         ipAddress: '127.0.0.1',
-         userAgent: ''
-      });
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, message: 'Invalid file source' }));
+      expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Download limit reached' }));
+      expect(res.json).not.toHaveBeenCalled();
+      expect(mockGetSignedFileUrl).not.toHaveBeenCalled();
    });
 
    it('defaults page and limit when no query params are provided', async () => {
@@ -291,41 +247,6 @@ describe('music.controller', () => {
       await flush();
       expect(albumsRes.statusCode).toBe(200);
       expect(albumsRes.body.albums.pagination.currentPage).toBe(1);
-   });
-
-   it('stream mode rejects invalid range and uses a HEAD fallback when fileSize is missing', async () => {
-      const song = { _id: 'song_1', title: 'Range Song', filePath: '/test/song.mp3', fileSize: null };
-
-      const validReq = { headers: { range: 'bytes=0-499' }, song };
-      const validRes = createResponse();
-      axios.head.mockImplementationOnce((url, options) => {
-         expect(typeof options.validateStatus).toBe('function');
-         expect(options.validateStatus(200)).toBe(true);
-         expect(options.validateStatus(500)).toBe(false);
-         return Promise.resolve({ headers: { 'content-length': '1024' } });
-      });
-      axios.mockResolvedValueOnce({ data: Readable.from([Buffer.from('abc')]) });
-      const validNext = jest.fn();
-
-      controller.streamSong(validReq, validRes, validNext);
-      await flush();
-      expect(validRes.writeHead).toHaveBeenCalled();
-      expect(validNext).not.toHaveBeenCalled();
-
-      const invalidReq = { headers: { range: 'bytes=invalid' }, song };
-      const invalidRes = createResponse();
-      const invalidNext = jest.fn();
-      controller.streamSong(invalidReq, invalidRes, invalidNext);
-      await flush();
-      expect(invalidNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-
-      const missingReq = { headers: {}, song };
-      const missingRes = createResponse();
-      const missingNext = jest.fn();
-      controller.streamSong(missingReq, missingRes, missingNext);
-      await flush();
-      expect(missingRes.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Accept-Ranges': 'bytes' }));
-      expect(missingNext).not.toHaveBeenCalled();
    });
 
    it('returns user download history and forwards missing song errors to next', async () => {
@@ -373,89 +294,4 @@ describe('music.controller', () => {
       expect(artistsNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, message: 'Search query required' }));
    });
 
-   it('rejects invalid file source for a protected download stream', async () => {
-      mockGetInternalFileUrl.mockReturnValue('https://bad.example.com/test.mp3');
-      const req = { headers: { range: 'bytes=0-10' }, song: { _id: 'song_1', title: 'Invalid Host', filePath: '/test/song.mp3', fileSize: 100 } };
-      const res = createResponse();
-      const next = jest.fn();
-
-      controller.streamSong(req, res, next);
-      await flush();
-
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, message: 'Invalid file source' }));
-   });
-
-   it('returns 416 when the requested range starts at or beyond file size', async () => {
-      const req = { headers: { range: 'bytes=100-200' }, song: { _id: 'song_1', title: 'Too Far', filePath: '/test/song.mp3', fileSize: 100 } };
-      const res = createResponse();
-      const next = jest.fn();
-
-      controller.streamSong(req, res, next);
-      await flush();
-
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 416, message: 'Requested range not satisfiable' }));
-   });
-
-   it('returns 500 when file size cannot be determined from HEAD fallback', async () => {
-      const req = { headers: { range: 'bytes=0-10' }, song: { _id: 'song_1', title: 'Missing Size', filePath: '/test/song.mp3', fileSize: null } };
-      const res = createResponse();
-      const next = jest.fn();
-      axios.head.mockResolvedValueOnce({ headers: {} });
-
-      controller.streamSong(req, res, next);
-      await flush();
-
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 500, message: 'Unable to determine file size' }));
-   });
-
-   it('logs and destroys the response when the audio stream errors', async () => {
-      const req = { headers: { range: 'bytes=0-10' }, song: { _id: 'song_1', title: 'Bad Stream', filePath: '/test/song.mp3', fileSize: 20 } };
-      const res = createResponse();
-      const next = jest.fn();
-      const EventEmitter = require('events');
-      const stream = new EventEmitter();
-      stream.pipe = jest.fn().mockReturnValue(res);
-      axios.mockResolvedValueOnce({ headers: { 'content-length': '20' }, data: stream });
-
-      controller.streamSong(req, res, next);
-      await flush();
-      stream.emit('error', new Error('stream failure'));
-
-      expect(mockLoggerError).toHaveBeenCalledWith(expect.objectContaining({ err: expect.any(Error) }), 'Audio stream error');
-      expect(res.destroy).toHaveBeenCalledWith(expect.any(Error));
-      expect(next).not.toHaveBeenCalled();
-   });
-
-   it('downloads without Content-Length when the remote response does not include it', async () => {
-      mockGetUserDownloads.mockResolvedValue([]);
-      mockRecordDownload.mockResolvedValue(undefined);
-      const song = { _id: 'song_1', title: 'Quote "Song" Test', filePath: '/test/song.mp3', fileSize: 16 };
-      const req = { user: { userId: 'u1' }, ip: '127.0.0.1', get: jest.fn(() => 'jest-agent'), song };
-      const res = createResponse();
-      const next = jest.fn();
-
-      axios.mockResolvedValueOnce({ headers: {}, data: Readable.from([Buffer.from('abc')]) });
-
-      controller.downloadSong(req, res, next);
-      await flush();
-
-      expect(mockRecordDownload).toHaveBeenCalledWith({
-         user: req.user,
-         songId: 'song_1',
-         ipAddress: '127.0.0.1',
-         userAgent: 'jest-agent'
-      });
-      expect(res.writeHead).toHaveBeenCalledWith(200, expect.not.objectContaining({ 'Content-Length': expect.anything() }));
-      expect(next).not.toHaveBeenCalled();
-   });
-
-   it('forwards missing song file path errors during streaming', async () => {
-      const req = { headers: { range: 'bytes=0-100' }, song: { _id: 'song_1', title: 'Song', filePath: null, fileSize: 32 } };
-      const res = createResponse();
-      const next = jest.fn();
-
-      controller.streamSong(req, res, next);
-      await flush();
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400, message: 'File path missing' }));
-   });
 });

@@ -19,11 +19,8 @@ const musicSchema = new mongoose.Schema({
       select: false
    },
 
-   // Cached byte size of the uploaded audio file, taken from ImageKit's
-   // upload response. Lets range-request streaming build Content-Range
-   // headers without an axios.head() call per chunk. Optional/nullable
-   // for songs uploaded before this field existed — the controller falls
-   // back to a HEAD request if it's missing.
+   // Size of the audio file in bytes, as ImageKit reports it after the
+   // upload. Empty for songs from before this field existed.
    fileSize: {
       type: Number,
       default: null

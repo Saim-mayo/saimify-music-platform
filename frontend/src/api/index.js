@@ -53,7 +53,6 @@ export {
 	recordPlay,
 	searchArtists,
 	searchSongs,
-	streamSong,
 	updateAlbum,
 	updateSong,
 	uploadSong,

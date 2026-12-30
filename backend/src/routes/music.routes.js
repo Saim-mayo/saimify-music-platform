@@ -241,7 +241,7 @@ router.get(
  * @openapi
  * /music/stream/{songId}:
  *   get:
- *     summary: Stream audio (HTTP range requests, 206 partial content)
+ *     summary: Play a song. Redirects to a signed link of the CDN that ends after one to two hours
  *     tags: [Music]
  *     security: [{ cookieAuth: [] }, { bearerAuth: [] }]
  *     parameters:
@@ -249,16 +249,10 @@ router.get(
  *         name: songId
  *         required: true
  *         schema: { type: string }
- *       - in: header
- *         name: Range
- *         required: false
- *         schema: { type: string, example: "bytes=0-" }
  *     responses:
- *       200: { description: Full audio stream or initial playback request }
- *       206: { description: Partial audio content }
- *       403: { description: A paid plan is required, or song unavailable }
+ *       302: { description: Redirect to the audio file }
+ *       403: { description: "A paid plan is required, the song is unavailable, or the daily limit of the plan is reached" }
  *       404: { description: Song not found }
- *       416: { description: Requested range not satisfiable }
  */
 router.get(
    '/stream/:songId',
@@ -428,7 +422,7 @@ router.delete(
  * @openapi
  * /music/download/{songId}:
  *   get:
- *     summary: Download a song as an attachment (requires a plan with download access)
+ *     summary: Get a signed link to download a song (requires a plan with download access)
  *     tags: [Music]
  *     security: [{ cookieAuth: [] }, { bearerAuth: [] }]
  *     parameters:
@@ -437,7 +431,7 @@ router.delete(
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       200: { description: Audio file stream (Content-Disposition attachment) }
+ *       200: { description: The link, valid for one to two hours }
  *       403: { description: Downloads require the Pro plan or higher, or are disabled for this song }
  *       404: { description: Song not found }
  */
