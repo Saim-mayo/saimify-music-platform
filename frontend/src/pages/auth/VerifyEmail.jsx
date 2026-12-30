@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, Skeleton } from '@/components/common'
 import { validateEmail } from '@/utils/authValidation'
@@ -13,6 +13,9 @@ export default function VerifyEmail() {
   const [email, setEmail] = useState('')
   const [resending, setResending] = useState(false)
   const [resendMessage, setResendMessage] = useState('')
+  // A link works only once, and in development React runs every effect twice.
+  // The second run waits for this answer instead of sending the link again.
+  const sent = useRef({ token: '', answer: null })
 
   useEffect(() => {
     if (!token) {
@@ -28,7 +31,8 @@ export default function VerifyEmail() {
       setMessage('')
 
       try {
-        const data = await verifyEmail(token)
+        if (sent.current.token !== token) sent.current = { token, answer: verifyEmail(token) }
+        const data = await sent.current.answer
         if (!cancelled) {
           setStatus('success')
           setMessage(data?.message || 'Email verified! You can now log in')
@@ -36,7 +40,9 @@ export default function VerifyEmail() {
       } catch (error) {
         if (!cancelled) {
           setStatus('error')
-          setMessage(error?.response?.data?.message || 'Unable to verify your email right now.')
+          setMessage(error?.response?.status === 400
+            ? 'This link was already used or is too old. If your address is confirmed, you can log in. If not, get a new link here.'
+            : 'Unable to verify your email right now.')
         }
       }
     }
