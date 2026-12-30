@@ -5,8 +5,7 @@ const User = require('../models/user.model');
 
 const AppError = require('../utils/appError');
 
-const { getPlans, resolvePriceId, resolvePlanFromPriceId, isDowngrade } =
-   require('../config/plans');
+const { getPlans, resolvePriceId, isDowngrade } = require('../config/plans');
 // NOTE: call getPlans() fresh at each use rather than destructuring PLANS
 // once — PLANS is a getter over live cache data, so destructuring it here
 // at require time would freeze a snapshot from server boot and never see
@@ -14,6 +13,7 @@ const { getPlans, resolvePriceId, resolvePlanFromPriceId, isDowngrade } =
 
 const { isEntitled } = require('../utils/accessControl');
 const { setUserPlan } = require('../services/payment.service');
+const { getPeriodEnd, toUserPlan } = require('../utils/stripeSubscription');
 
 const getSubscriptionIdForUser = async (user, userId) => {
    if (user?.subscription?.stripeSubscriptionId) {
@@ -94,7 +94,7 @@ const recoverActiveCustomerSubscription = async (user) => {
    const subscriptions = await getCustomerSubscriptions(customerId) || [];
    const activeSubscription = subscriptions
       .filter((subscription) => isActionableSubscriptionStatus(subscription?.status))
-      .sort((left, right) => Number(right?.current_period_end || 0) - Number(left?.current_period_end || 0))[0];
+      .sort((left, right) => getPeriodEnd(right) - getPeriodEnd(left))[0];
 
    return activeSubscription?.id ? getSubscription(activeSubscription.id) : null;
 };
@@ -297,25 +297,17 @@ const changePlan = asyncHandler(async (req, res) => {
       );
    }
 
-   const updatedSubscription = result.subscription;
-   const expiresAt = updatedSubscription?.current_period_end
-      ? new Date(updatedSubscription.current_period_end * 1000)
-      : null;
-
-   await setUserPlan(
-      {
-         userId: user._id,
-         stripeCustomerId: user.subscription?.stripeCustomerId || updatedSubscription?.customer,
-         stripeSubscriptionId: subscriptionId
-      },
-      {
-         plan: planKey,
-         billingInterval: interval,
-         stripePriceId: newPriceId,
-         status: updatedSubscription?.status || 'active',
-         expiresAt
-      }
-   );
+   const updatedPlan = toUserPlan(result.subscription);
+   if (updatedPlan) {
+      await setUserPlan(
+         {
+            userId: user._id,
+            stripeCustomerId: result.subscription.customer,
+            stripeSubscriptionId: subscriptionId
+         },
+         updatedPlan
+      );
+   }
 
    const message = direction === 'upgrade'
       ? 'Plan upgraded. You were charged a prorated amount immediately.'
@@ -345,35 +337,17 @@ const changePlan = asyncHandler(async (req, res) => {
       }
 
       const recoveredSubscription = await recoverActiveCustomerSubscription(user);
-      if (recoveredSubscription) {
-         const remotePriceId = recoveredSubscription.items?.data?.[0]?.price?.id;
-         const resolvedPlan = resolvePlanFromPriceId(remotePriceId);
-         const currentPeriodEnd = recoveredSubscription.current_period_end
-            ?? recoveredSubscription.items?.data?.[0]?.current_period_end
-            ?? null;
-
-         if (resolvedPlan && currentPeriodEnd) {
-            await setUserPlan(
-               {
-                  userId: user._id,
-                  stripeCustomerId: recoveredSubscription.customer,
-                  stripeSubscriptionId: recoveredSubscription.id
-               },
-               {
-                  plan: resolvedPlan.planKey,
-                  billingInterval: resolvedPlan.interval,
-                  stripePriceId: remotePriceId,
-                  status: recoveredSubscription.status,
-                  expiresAt: new Date(currentPeriodEnd * 1000)
-               }
-            );
-            user.subscription.plan = resolvedPlan.planKey;
-            user.subscription.billingInterval = resolvedPlan.interval;
-            user.subscription.stripeSubscriptionId = recoveredSubscription.id;
-            user.subscription.stripePriceId = remotePriceId;
-            user.subscription.status = recoveredSubscription.status;
-            user.subscription.expiresAt = new Date(currentPeriodEnd * 1000);
-         }
+      const recoveredPlan = toUserPlan(recoveredSubscription);
+      if (recoveredPlan) {
+         const recoveredUser = await setUserPlan(
+            {
+               userId: user._id,
+               stripeCustomerId: recoveredSubscription.customer,
+               stripeSubscriptionId: recoveredSubscription.id
+            },
+            recoveredPlan
+         );
+         user.subscription = recoveredUser.subscription;
       }
 
       const context = await getSubscriptionContext(user, req.user.userId);
@@ -400,30 +374,20 @@ const changePlan = asyncHandler(async (req, res) => {
       let subscription = user.subscription.toObject();
 
       if (context.remoteSubscription && isActionableSubscriptionStatus(context.remoteStatus)) {
-         const remotePriceId = context.remoteSubscription.items?.data?.[0]?.price?.id;
-         const resolvedPlan = resolvePlanFromPriceId(remotePriceId);
+         const remotePlan = toUserPlan(context.remoteSubscription);
 
-         if (resolvedPlan && (
-            subscription.plan !== resolvedPlan.planKey
-            || subscription.billingInterval !== resolvedPlan.interval
+         if (remotePlan && (
+            subscription.plan !== remotePlan.plan
+            || subscription.billingInterval !== remotePlan.billingInterval
             || subscription.stripeSubscriptionId !== context.subscriptionId
          )) {
-            const currentPeriodEnd = context.remoteSubscription.current_period_end
-               ?? context.remoteSubscription.items?.data?.[0]?.current_period_end
-               ?? null;
             const syncedUser = await setUserPlan(
                {
                   userId: user._id,
                   stripeCustomerId: context.remoteSubscription.customer || subscription.stripeCustomerId,
                   stripeSubscriptionId: context.subscriptionId
                },
-               {
-                  plan: resolvedPlan.planKey,
-                  billingInterval: resolvedPlan.interval,
-                  stripePriceId: remotePriceId,
-                  status: context.remoteStatus,
-                  expiresAt: currentPeriodEnd ? new Date(currentPeriodEnd * 1000) : null
-               }
+               remotePlan
             );
             subscription = syncedUser.subscription.toObject();
          }

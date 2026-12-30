@@ -94,12 +94,13 @@ const postWebhook = (event) => {
       .send(JSON.stringify({ id: event.id }));
 };
 
+const PERIOD_END = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
 const makeSubscription = (overrides = {}) => ({
    id: SUBSCRIPTION_ID,
    customer: CUSTOMER_ID,
    status: 'active',
-   current_period_end: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
-   items: { data: [{ price: { id: PRICE_ID } }] },
+   items: { data: [{ price: { id: PRICE_ID }, current_period_end: PERIOD_END }] },
    latest_invoice: 'in_test_123',
    ...overrides
 });
@@ -432,6 +433,7 @@ describe('POST /api/webhook — customer.subscription.updated', () => {
       const activeSubscription = makeSubscription({
          metadata: { internalUserId: user._id.toString() }
       });
+      stripe.subscriptions.retrieve.mockResolvedValue(activeSubscription);
 
       const res = await postWebhook({
          id: 'evt_sub_updated_reconcile_free',
@@ -464,10 +466,8 @@ describe('POST /api/webhook — customer.subscription.updated', () => {
          }
       });
 
-      const updatedSubscription = makeSubscription({
-         status: 'past_due',
-         current_period_end: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60
-      });
+      const updatedSubscription = makeSubscription({ status: 'past_due' });
+      stripe.subscriptions.retrieve.mockResolvedValue(updatedSubscription);
 
       const res = await postWebhook({
          id: 'evt_sub_updated_1',
@@ -483,6 +483,149 @@ describe('POST /api/webhook — customer.subscription.updated', () => {
       expect(updatedUser.subscription.status).toBe('past_due');
       expect(updatedUser.subscription.plan).toBe('pro');
       expect(updatedUser.subscription.billingInterval).toBe('monthly');
+      expect(updatedUser.subscription.expiresAt).toEqual(new Date(PERIOD_END * 1000));
+   });
+
+   it('gives the plan to nobody when the subscription belongs to no user', async () => {
+      await seedPlan();
+      // Has no customer id, so a search for an empty one would find this user.
+      const stranger = await createUser();
+      const unknown = makeSubscription({ id: 'sub_unknown', customer: null });
+      stripe.subscriptions.retrieve.mockResolvedValue(unknown);
+
+      const res = await postWebhook({
+         id: 'evt_sub_unknown',
+         type: 'customer.subscription.updated',
+         data: { object: unknown }
+      });
+
+      expect(res.status).toBe(500);
+      expect((await User.findById(stranger._id)).subscription.plan).toBe('free');
+   });
+
+   it('saves nothing when the end date is missing, because the plan would never end', async () => {
+      await seedPlan();
+      const user = await createUser();
+      const endless = makeSubscription({
+         metadata: { internalUserId: user._id.toString() },
+         items: { data: [{ price: { id: PRICE_ID } }] }
+      });
+      stripe.subscriptions.retrieve.mockResolvedValue(endless);
+
+      const res = await postWebhook({
+         id: 'evt_sub_endless',
+         type: 'customer.subscription.updated',
+         data: { object: endless }
+      });
+
+      expect(res.status).toBe(500);
+      expect((await User.findById(user._id)).subscription.plan).toBe('free');
+   });
+});
+
+describe('POST /api/webhook — invoice.upcoming', () => {
+   it.each([
+      ['the present format', { parent: { subscription_details: { subscription: SUBSCRIPTION_ID } } }],
+      ['the older format', { subscription: SUBSCRIPTION_ID }]
+   ])('reminds the user of the renewal, invoice in %s', async (_, invoice) => {
+      const user = await createUser({ subscription: { plan: 'pro', status: 'active', stripeSubscriptionId: SUBSCRIPTION_ID } });
+
+      const res = await postWebhook({
+         id: 'evt_upcoming',
+         type: 'invoice.upcoming',
+         data: { object: { id: 'in_next', ...invoice } }
+      });
+
+      expect(res.status).toBe(200);
+      expect(await Notification.countDocuments({ recipientId: user._id, type: 'renewal_reminder' })).toBe(1);
+   });
+});
+
+// Stripe does not promise the order of events, and it sends an event again for
+// up to three days when we did not answer.
+describe('POST /api/webhook — events that arrive late', () => {
+   const subscribed = (subscriptionId) => createUser({
+      subscription: {
+         plan: 'pro',
+         billingInterval: 'monthly',
+         status: 'active',
+         stripeCustomerId: CUSTOMER_ID,
+         stripeSubscriptionId: subscriptionId
+      }
+   });
+
+   beforeEach(seedPlan);
+
+   it('does not give a cancelled plan back', async () => {
+      const user = await subscribed(SUBSCRIPTION_ID);
+      const beforeTheEnd = makeSubscription({ metadata: { internalUserId: user._id.toString() } });
+      stripe.subscriptions.retrieve.mockResolvedValue({ ...beforeTheEnd, status: 'canceled' });
+
+      await postWebhook({
+         id: 'evt_end',
+         type: 'customer.subscription.deleted',
+         data: { object: { ...beforeTheEnd, status: 'canceled' } }
+      });
+      const res = await postWebhook({
+         id: 'evt_late_update',
+         type: 'customer.subscription.updated',
+         data: { object: beforeTheEnd }
+      });
+
+      expect(res.status).toBe(200);
+      const { subscription } = await User.findById(user._id);
+      expect(subscription).toMatchObject({ plan: 'free', status: 'canceled', stripeSubscriptionId: null });
+      expect(await Notification.countDocuments({ recipientId: user._id, title: 'Subscription canceled' })).toBe(1);
+   });
+
+   // Stripe sends no customer.subscription.deleted for this one.
+   it('ends a subscription whose first payment never came', async () => {
+      const user = await subscribed(SUBSCRIPTION_ID);
+      const expired = makeSubscription({ status: 'incomplete_expired' });
+      stripe.subscriptions.retrieve.mockResolvedValue(expired);
+
+      const res = await postWebhook({
+         id: 'evt_expired',
+         type: 'customer.subscription.updated',
+         data: { object: expired }
+      });
+
+      expect(res.status).toBe(200);
+      const { subscription } = await User.findById(user._id);
+      expect(subscription).toMatchObject({ plan: 'free', stripeSubscriptionId: null });
+   });
+
+   it.each([
+      ['invoice.paid', { id: 'in_old', customer: CUSTOMER_ID, subscription: 'sub_old', amount_paid: 999, currency: 'usd' }],
+      ['checkout.session.completed', { id: 'cs_old', mode: 'subscription', customer: CUSTOMER_ID, subscription: 'sub_old', amount_total: 999, currency: 'usd' }]
+   ])('%s of an old subscription records the payment and leaves the new subscription alone', async (type, object) => {
+      const user = await subscribed('sub_new');
+      const metadata = { internalUserId: user._id.toString() };
+      stripe.subscriptions.retrieve.mockResolvedValue(
+         makeSubscription({ id: 'sub_old', status: 'canceled', latest_invoice: 'in_old', metadata })
+      );
+
+      const res = await postWebhook({ id: `evt_${type}`, type, data: { object: { ...object, metadata } } });
+
+      expect(res.status).toBe(200);
+      const { subscription } = await User.findById(user._id);
+      expect(subscription).toMatchObject({ plan: 'pro', status: 'active', stripeSubscriptionId: 'sub_new' });
+      expect(await Payment.countDocuments({ stripeSubscriptionId: 'sub_old' })).toBe(1);
+   });
+});
+
+describe('POST /api/webhook — customer.subscription.trial_will_end', () => {
+   it('tells the user that the trial ends', async () => {
+      const user = await createUser({ subscription: { plan: 'pro', status: 'trialing', stripeSubscriptionId: SUBSCRIPTION_ID } });
+
+      const res = await postWebhook({
+         id: 'evt_trial',
+         type: 'customer.subscription.trial_will_end',
+         data: { object: { id: SUBSCRIPTION_ID } }
+      });
+
+      expect(res.status).toBe(200);
+      expect(await Notification.countDocuments({ recipientId: user._id, type: 'trial_ending_soon' })).toBe(1);
    });
 });
 

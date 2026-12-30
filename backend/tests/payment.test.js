@@ -3,6 +3,7 @@ const { connect, closeDatabase, clearDatabase } = require('./testDb');
 const { createAuthedUser } = require('./testAuth');
 const Payment = require('../src/models/payment.model');
 const Plan = require('../src/models/plan.model');
+const User = require('../src/models/user.model');
 
 jest.mock('../src/services/stripe.service', () => ({
    createCheckoutSession: jest.fn(),
@@ -25,6 +26,17 @@ const PLUS_PRICE_ID = 'price_test_plus_monthly';
 const ELITE_PRICE_ID = 'price_test_elite_monthly';
 const CUSTOMER_ID = 'cus_test_123';
 const SUBSCRIPTION_ID = 'sub_test_123';
+
+const PERIOD_END = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+// As Stripe sends it: the end of the paid time is on the item.
+const makeSubscription = (priceId, overrides = {}) => ({
+   id: SUBSCRIPTION_ID,
+   customer: CUSTOMER_ID,
+   status: 'active',
+   items: { data: [{ price: { id: priceId }, current_period_end: PERIOD_END }] },
+   ...overrides
+});
 
 const seedPlan = async () => {
    await Plan.create({
@@ -283,7 +295,7 @@ describe('Payment API', () => {
 
    it('changes the plan when the user has an active subscription', async () => {
       await seedPlan();
-      const { cookie } = await createAuthedUser({
+      const { cookie, user } = await createAuthedUser({
          email: 'change-plan@example.com',
          subscription: {
             plan: 'pro',
@@ -296,7 +308,7 @@ describe('Payment API', () => {
 
       stripeService.changeSubscriptionPlan.mockResolvedValue({
          changed: true,
-         subscription: { id: SUBSCRIPTION_ID }
+         subscription: makeSubscription(PRICE_YEARLY_ID)
       });
 
       const res = await request(app)
@@ -317,6 +329,11 @@ describe('Payment API', () => {
       );
       expect(res.body.message).toMatch(/charged/i);
       expect(stripeService.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
+
+      const { subscription } = await User.findById(user._id);
+      expect(subscription).toMatchObject({ plan: 'pro', billingInterval: 'yearly', status: 'active' });
+      // Without this date the plan would never end.
+      expect(subscription.expiresAt).toEqual(new Date(PERIOD_END * 1000));
    });
 
    it('returns 409 when changing to the same plan and interval', async () => {
@@ -418,6 +435,51 @@ describe('Payment API', () => {
          billingInterval: 'monthly',
          status: 'active'
       });
+   });
+
+   it('shows the plan Stripe reports when ours is out of date', async () => {
+      await seedPlan();
+      const { cookie } = await createAuthedUser({
+         email: 'out-of-date@example.com',
+         subscription: {
+            plan: 'pro',
+            billingInterval: 'monthly',
+            status: 'active',
+            stripeSubscriptionId: SUBSCRIPTION_ID,
+            stripeCustomerId: CUSTOMER_ID
+         }
+      });
+      stripeService.getSubscription.mockResolvedValue(makeSubscription(ELITE_PRICE_ID));
+
+      const res = await request(app)
+         .get('/api/payment/subscription/status')
+         .set('Cookie', [cookie]);
+
+      expect(res.body.subscription).toMatchObject({
+         plan: 'elite',
+         expiresAt: new Date(PERIOD_END * 1000).toISOString()
+      });
+   });
+
+   it('finds the subscription of a customer when we have none saved', async () => {
+      await seedPlan();
+      const { cookie, user } = await createAuthedUser({
+         email: 'lost@example.com',
+         subscription: { plan: 'free', status: 'canceled', stripeCustomerId: CUSTOMER_ID }
+      });
+      const ended = { current_period_end: PERIOD_END - 5000 };
+      stripeService.getCustomerSubscriptions.mockResolvedValue([
+         makeSubscription(PRICE_ID, { id: 'sub_older', items: { data: [ended] } }),
+         makeSubscription(PLUS_PRICE_ID)
+      ]);
+      stripeService.getSubscription.mockImplementation(async (id) => makeSubscription(PLUS_PRICE_ID, { id }));
+
+      const res = await request(app)
+         .get('/api/payment/subscription/status')
+         .set('Cookie', [cookie]);
+
+      expect(res.body.subscription).toMatchObject({ plan: 'plus', status: 'active', stripeSubscriptionId: SUBSCRIPTION_ID });
+      expect((await User.findById(user._id)).subscription).toMatchObject({ plan: 'plus', stripeSubscriptionId: SUBSCRIPTION_ID });
    });
 
    it('returns payment history for the current user', async () => {
