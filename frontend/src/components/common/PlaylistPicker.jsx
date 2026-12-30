@@ -128,6 +128,9 @@ export default function PlaylistPicker({
     })
   }
 
+  const count = selectedPlaylistIds.length
+  const submitLabel = count ? `Add to ${count} playlist${count === 1 ? '' : 's'}` : 'Add'
+
   const handleSubmit = async () => {
     if (!songId || !selectedPlaylistIds.length) return
 
@@ -181,21 +184,18 @@ export default function PlaylistPicker({
                   <strong>Add to playlist</strong>
                   <p className="playlist-picker-subtitle">Select playlists and confirm the action.</p>
                 </div>
-                <button type="button" className="playlist-picker-close" onClick={handleClose} aria-label="Close playlist menu">✕</button>
+                <button type="button" className="icon-button" onClick={handleClose} aria-label="Close playlist menu">✕</button>
               </div>
               <div className="playlist-picker-menu-content">
-                <label htmlFor="playlist-picker-search" className="playlist-picker-search-label">
-                  <span className="visually-hidden">Filter playlists</span>
-                  <input
-                    id="playlist-picker-search"
-                    type="search"
-                    value={searchTerm}
-                    placeholder="Filter playlists…"
-                    className="playlist-picker-search"
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    disabled={loading || submitting}
-                  />
-                </label>
+                <input
+                  type="search"
+                  value={searchTerm}
+                  placeholder="Filter playlists…"
+                  aria-label="Filter playlists"
+                  className="playlist-picker-search"
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  disabled={loading || submitting}
+                />
                 {loading ? <p className="playlist-picker-empty">Loading playlists…</p> : null}
                 {!loading && !playlists.length ? (
                   <div className="playlist-picker-empty">
@@ -234,7 +234,7 @@ export default function PlaylistPicker({
                 ) : null}
               </div>
               <div className="playlist-picker-actions">
-                <button type="button" className="playlist-picker-cancel" onClick={handleClose} disabled={submitting}>
+                <button type="button" className="btn btn-ghost" onClick={handleClose} disabled={submitting}>
                   Cancel
                 </button>
                 <button
@@ -243,7 +243,7 @@ export default function PlaylistPicker({
                   onClick={handleSubmit}
                   disabled={!selectedPlaylistIds.length || submitting}
                 >
-                  {submitting ? 'Adding…' : `Add to ${selectedPlaylistIds.length || 1} playlist${selectedPlaylistIds.length === 1 ? '' : 's'}`}
+                  {submitting ? 'Adding…' : submitLabel}
                 </button>
                 <button
                   type="button"

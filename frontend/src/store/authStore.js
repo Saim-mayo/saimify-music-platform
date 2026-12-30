@@ -37,8 +37,8 @@ const normalizeUser = (user) => {
 }
 
 const isInvalidSessionError = (error) => [401, 403].includes(error?.response?.status)
-const isRetryableSessionError = (error) => !error?.response || error.response.status >= 500
-const sessionBootstrapRetryDelays = [250, 750]
+const isRetryableSessionError = (error) => !isInvalidSessionError(error)
+const sessionBootstrapRetryDelays = [250, 750, 2000, 4000]
 
 const loadSession = async () => {
   for (let attempt = 0; ; attempt += 1) {
@@ -56,6 +56,8 @@ export const useAuthStore = create((set, get) => ({
   user: null,
   features: null,
   isAuthenticated: false,
+  // The server did not answer, so nobody knows whether the user is logged in.
+  serverError: false,
   initialized: false,
   loading: false,
 
@@ -65,15 +67,16 @@ export const useAuthStore = create((set, get) => ({
     try {
       const [user, features] = await loadSession()
       const normalizedUser = normalizeUser(user)
-      set({ user: normalizedUser, features, isAuthenticated: Boolean(normalizedUser), initialized: true, loading: false })
+      set({ user: normalizedUser, features, isAuthenticated: Boolean(normalizedUser), serverError: false, initialized: true, loading: false })
       return normalizedUser
     } catch (error) {
       const currentUser = get().user
-      if (currentUser && !isInvalidSessionError(error)) {
+      const serverError = !isInvalidSessionError(error)
+      if (currentUser && serverError) {
         set({ initialized: true, loading: false })
         return currentUser
       }
-      set({ user: null, features: null, isAuthenticated: false, initialized: true, loading: false })
+      set({ user: null, features: null, isAuthenticated: false, serverError, initialized: true, loading: false })
       return null
     }
   },

@@ -172,7 +172,7 @@ export default function PlaylistView() {
         <div className="section-heading">
           <h2>Tracks</h2>
           <div className="row-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="subtitle">{totalSongs ? `${totalSongs} songs total` : 'This playlist has no tracks yet.'}</span>
+            <span className="subtitle">{totalSongs ? `${totalSongs} ${totalSongs === 1 ? 'song' : 'songs'}` : 'This playlist has no tracks yet.'}</span>
             {totalPages > 1 ? (
               <div className="pagination-controls" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <button type="button" className="btn btn-ghost btn-compact" disabled={songPage <= 1} onClick={() => setSongPage((p) => Math.max(1, p - 1))}>← Previous</button>
@@ -203,7 +203,7 @@ export default function PlaylistView() {
                 handlePlaySong(song, index)
               }}
               trailing={(
-                <div className="track-row-actions">
+                <>
                   <button type="button" className="icon-button" onClick={(event) => { event.stopPropagation(); handleLikeToggle(song) }} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Tap to unlike' : 'Tap to like'}>
                     {liked ? '♥' : '♡'}
                   </button>
@@ -213,7 +213,7 @@ export default function PlaylistView() {
                       Remove
                     </button>
                   ) : null}
-                </div>
+                </>
               )}
             />
           )
