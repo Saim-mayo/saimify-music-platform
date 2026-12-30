@@ -3509,7 +3509,8 @@ p { color: var(--muted); }
 .youtube-stage.is-open { display: block; }
 .youtube-stage-video { width: 100%; height: clamp(200px, calc((100vw - 20px) * 9 / 16), 219px); background: #000; }
 .youtube-stage-video iframe { display: block; width: 100%; height: 100%; border: 0; }
-.youtube-stage-note { margin: 0; padding: 4px 8px; font-size: 0.68rem; color: var(--muted); }
+.youtube-stage-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 0 0 0 8px; font-size: 0.68rem; color: var(--muted); }
+.youtube-stage-close { min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .youtube-stage-note a { color: inherit; text-decoration: underline; }
 .app-frame:has(.youtube-stage.is-open) .content-area { padding-bottom: calc(440px + env(safe-area-inset-bottom)); }
 /* A message must not cover the video. */
