@@ -68,7 +68,7 @@ Some problems on the way, and what the app does about them.
 
 ## Run it on your computer
 
-You need Node 20 or newer and Docker for the database.
+You need Node 22 or newer and Docker for the database.
 
 ```bash
 npm install
