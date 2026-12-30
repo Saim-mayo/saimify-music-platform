@@ -487,6 +487,11 @@ async function syncAllProductsFromStripe() {
 
       for (const product of page.data) {
 
+         // Archived before it ever became a plan: nothing to deactivate. Old
+         // test products often share one name, and a planKey is unique, so
+         // syncing them would stop the whole run.
+         if (product.active === false && !(await Plan.exists({ stripeProductId: product.id }))) continue;
+
          const plan = await upsertProductFromStripe(product.id);
          const syncedPriceIds = await syncAllPricesForProduct(product.id);
 

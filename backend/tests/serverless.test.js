@@ -1,8 +1,14 @@
 const request = require('supertest');
 
 jest.mock('../src/config/db', () => jest.fn());
+jest.mock('../src/services/planCache.service', () => ({
+   ...jest.requireActual('../src/services/planCache.service'),
+   getCacheMeta: jest.fn(() => ({ loadedAt: null })),
+   loadPlanCache: jest.fn()
+}));
 
 const connectDB = require('../src/config/db');
+const { getCacheMeta, loadPlanCache } = require('../src/services/planCache.service');
 const handler = require('../src/serverless');
 
 describe('serverless entry point', () => {
@@ -26,5 +32,17 @@ describe('serverless entry point', () => {
 
       expect(answers.map((res) => res.status)).toEqual([404, 404, 404]);
       expect(connectDB).not.toHaveBeenCalled();
+   });
+
+   it('reads the plans again after five minutes, not before', async () => {
+      const minutesAgo = (minutes) => ({ loadedAt: new Date(Date.now() - minutes * 60 * 1000) });
+
+      getCacheMeta.mockReturnValue(minutesAgo(4));
+      await request(handler).get('/api/nothing-here');
+      expect(loadPlanCache).not.toHaveBeenCalled();
+
+      getCacheMeta.mockReturnValue(minutesAgo(6));
+      await request(handler).get('/api/nothing-here');
+      expect(loadPlanCache).toHaveBeenCalledTimes(1);
    });
 });
