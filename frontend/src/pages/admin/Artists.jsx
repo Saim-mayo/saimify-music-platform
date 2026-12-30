@@ -21,9 +21,9 @@ export default function Artists() {
             <li key={u._id}>
               <div>{u.username || 'Unknown'} — {u.email || 'No email'}</div>
               <div className="subtitle">Status: {u.artistVerification?.status || 'none'}</div>
-              <div>
-                <button type="button" onClick={() => decideArtist(u._id, true)}>Approve</button>
-                <button type="button" onClick={() => decideArtist(u._id, false)}>Reject</button>
+              <div className="admin-row-buttons">
+                <button type="button" className="btn btn-primary btn-compact" onClick={() => decideArtist(u._id, true)}>Approve</button>
+                <button type="button" className="btn btn-danger btn-compact" onClick={() => decideArtist(u._id, false)}>Reject</button>
               </div>
             </li>
           ))}

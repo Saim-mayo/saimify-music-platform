@@ -26,7 +26,8 @@ export default function AdminRoutes() {
       <Route path="settings" element={<SettingsPage />} />
       <Route path="payments" element={<PaymentsPage />} />
       <Route path="subscriptions" element={<SubscriptionsPage />} />
-      <Route path="*" element={<Navigate to="dashboard" replace />} />
+      {/* The full path: a relative one is added to the wrong address again and again. */}
+      <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
     </Routes>
   )
 }
