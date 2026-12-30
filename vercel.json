@@ -3,6 +3,12 @@
   "outputDirectory": "frontend/dist",
   "framework": "vite",
   "regions": ["bom1"],
+  "crons": [
+    {
+      "path": "/api/health",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

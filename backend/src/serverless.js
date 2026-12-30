@@ -16,6 +16,7 @@ module.exports = async (req, res) => {
    try {
       connection ??= connectDB();
       await connection;
+      await connectDB.waitForConnection();
 
       // Every instance keeps its own copy of the plans, and a change in Stripe
       // reaches only one of them. So read them again from time to time.

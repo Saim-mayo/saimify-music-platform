@@ -188,6 +188,23 @@ describe('POST /api/playlists/remove-song', () => {
    });
 });
 
+describe('PUT /api/playlists/:playlistId', () => {
+   it('renames the playlist and still sends the artist of every song', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const song = await createSong(user._id);
+      const playlist = await Playlist.create({ title: 'My Mix', user: user._id, songs: [song._id] });
+
+      const res = await request(app)
+         .put(`/api/playlists/${playlist._id}`)
+         .set('Cookie', [cookie])
+         .send({ title: 'Night drive' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.playlist.title).toBe('Night drive');
+      expect(res.body.playlist.songs[0].artist.username).toBe(user.username);
+   });
+});
+
 describe('GET /api/playlists/user', () => {
    it('rejects unauthenticated requests', async () => {
       const res = await request(app).get('/api/playlists/user');

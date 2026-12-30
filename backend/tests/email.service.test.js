@@ -43,6 +43,8 @@ describe('email.service', () => {
          subject
       });
       expect(body.htmlContent).toContain(url);
+      // Brevo would replace the address in an <a href> with its own.
+      expect(body.htmlContent).not.toContain('href');
       expect(options.headers['api-key']).toBe('test_key');
       expect(consoleSpy).not.toHaveBeenCalled();
    });

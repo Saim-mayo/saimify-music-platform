@@ -34,6 +34,9 @@ const escapeRegex = (text) => {
 
 const { normalizeGenre } = require('../constants/musicGenres');
 
+// A form sends true and false as text, and Boolean('false') is true.
+const isTrue = (value) => value === true || value === 'true';
+
 const createSongService = async ({ title, file, userId, cover, status = 'active', visibility = 'public', premiumOnly = false, allowDownload = true, genre = null }) => {
 
    if (!title || title.trim() === '') {
@@ -80,8 +83,8 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
       status,
       visibility,
-      premiumOnly: Boolean(premiumOnly),
-      allowDownload: Boolean(allowDownload),
+      premiumOnly: isTrue(premiumOnly),
+      allowDownload: isTrue(allowDownload),
       processingFinished: status !== 'processing'
    });
 };
@@ -256,11 +259,11 @@ const updateSongService = async ({ songId, userId, role, title, visibility, prem
    }
 
    if (typeof premiumOnly !== 'undefined') {
-      song.premiumOnly = premiumOnly === 'true' || premiumOnly === true;
+      song.premiumOnly = isTrue(premiumOnly);
    }
 
    if (typeof allowDownload !== 'undefined') {
-      song.allowDownload = allowDownload === 'true' || allowDownload === true;
+      song.allowDownload = isTrue(allowDownload);
    }
 
    if (genre !== undefined) {

@@ -98,6 +98,26 @@ describe('music.service', () => {
       expect(result).toEqual(createdSong);
    });
 
+   it.each([
+      ['false', 'false', false, false],
+      ['true', 'true', true, true],
+      [undefined, undefined, false, true]
+   ])('reads premiumOnly %s and allowDownload %s of the upload form', async (premiumOnly, allowDownload, premium, download) => {
+      mockUploadFile.mockResolvedValue({ fileId: 'fid', filePath: '/tmp/test.mp3', fileSize: 123 });
+
+      await createSongService({
+         title: 'Song',
+         file: { buffer: Buffer.from('x'), originalname: 'track.mp3' },
+         userId: 'u1',
+         premiumOnly,
+         allowDownload
+      });
+
+      expect(mockMusicCreate).toHaveBeenLastCalledWith(
+         expect.objectContaining({ premiumOnly: premium, allowDownload: download })
+      );
+   });
+
    it('fails upload creation when the storage upload does not return a file path', async () => {
       mockUploadFile.mockResolvedValue({ fileId: 'fid' });
 

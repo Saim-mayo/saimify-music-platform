@@ -104,7 +104,11 @@ const recoverActiveCustomerSubscription = async (user) => {
 // ===========================
 const listPlans = asyncHandler(async (req, res) => {
 
-   const publicPlans = Object.values(getPlans()).map((p) => ({
+   // Smallest plan first. A plan without an active price has no level.
+   const plans = Object.values(getPlans())
+      .sort((a, b) => (a.level ?? Infinity) - (b.level ?? Infinity));
+
+   const publicPlans = plans.map((p) => ({
       key: p.key,
       name: p.name,
       level: p.level,

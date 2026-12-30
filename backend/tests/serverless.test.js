@@ -1,6 +1,6 @@
 const request = require('supertest');
 
-jest.mock('../src/config/db', () => jest.fn());
+jest.mock('../src/config/db', () => Object.assign(jest.fn(), { waitForConnection: jest.fn() }));
 jest.mock('../src/services/planCache.service', () => ({
    ...jest.requireActual('../src/services/planCache.service'),
    getCacheMeta: jest.fn(() => ({ loadedAt: null })),
@@ -32,6 +32,22 @@ describe('serverless entry point', () => {
 
       expect(answers.map((res) => res.status)).toEqual([404, 404, 404]);
       expect(connectDB).not.toHaveBeenCalled();
+   });
+
+   it('waits for a connection that was lost while the instance slept', async () => {
+      let reconnect;
+      connectDB.waitForConnection.mockReturnValueOnce(new Promise((resolve) => { reconnect = resolve; }));
+      let answered = false;
+      const answer = request(handler).get('/api/nothing-here').then((res) => {
+         answered = true;
+         return res;
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(answered).toBe(false);
+
+      reconnect();
+      expect((await answer).status).toBe(404);
    });
 
    it('reads the plans again after five minutes, not before', async () => {
