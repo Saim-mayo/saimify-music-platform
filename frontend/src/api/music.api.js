@@ -49,14 +49,12 @@ export const getTrending = async () => {
   return data
 }
 
-export const playSong = async (songId) => {
+// Counts one play and puts the song into the history. Only the player calls
+// this, when the sound has started.
+export const recordPlay = async (songId) => {
   const { data } = await apiClient.post(`/music/play/${songId}`)
   emitHistoryRefresh()
   return data
-}
-
-export const recordPlay = async (songId) => {
-  return await playSong(songId)
 }
 
 export const getHistory = async () => {

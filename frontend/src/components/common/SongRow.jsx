@@ -6,18 +6,15 @@ import useSongActions from '@/features/user/useSongActions'
 import { showToast } from '@/utils/toast'
 import { getArtistName } from '@/domain/media'
 
-export default function SongRow({ song, compact }) {
+export default function SongRow({ song, songs, compact }) {
   const { currentTrack, isPlaying, togglePlay } = usePlayerStore()
   const songId = song?._id || song?.id
   const { liked, totalLikes, loadingLike, handleLikeToggle, handlePlay } = useSongActions(song)
 
   const isActive = Boolean(songId && currentTrack && String(songId) === String(currentTrack?._id || currentTrack?.id))
-  const handleTogglePlayback = async () => {
-    if (isActive) {
-      togglePlay()
-      return
-    }
-    await handlePlay()
+  const handleTogglePlayback = () => {
+    if (isActive) togglePlay()
+    else handlePlay(songs)
   }
 
   const handleAddToPlaylist = (message) => {

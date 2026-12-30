@@ -145,6 +145,18 @@ describe('Music API - Phase 5', () => {
       expect(history).toBeTruthy();
    });
 
+   it('counts every play when several people press play at the same moment', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const song = await createSong(user._id, { playCount: 10 });
+
+      const answers = await Promise.all(Array.from({ length: 5 }, () => request(app)
+         .post(`/api/music/play/${song._id}`)
+         .set('Cookie', [cookie])));
+
+      expect(answers.map((res) => res.status)).toEqual([200, 200, 200, 200, 200]);
+      expect((await Music.findById(song._id)).playCount).toBe(15);
+   });
+
    it('sends a listener to the signed link of the song', async () => {
       const { cookie, user } = await createAuthedUser();
       const song = await createSong(user._id);

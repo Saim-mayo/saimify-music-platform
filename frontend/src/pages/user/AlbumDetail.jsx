@@ -4,53 +4,20 @@ import { Artwork, TrackRow } from '@/components/ui'
 import { PlaylistPicker, QueueButton, Skeleton } from '@/components/common'
 import { usePlayerStore } from '@/store'
 import { useAlbumData } from '@/features/user/useAlbumData'
-import useUserActions from '@/features/user/useUserActions'
-import { dispatchErrorToast } from '@/utils/toast'
 import { formatDuration } from '@/utils/formatDuration'
 import { getArtistName } from '@/domain/media'
 
 export default function AlbumDetail() {
   const { albumId } = useParams()
   const { playTrack } = usePlayerStore()
-  const { replaceQueue } = useUserActions()
-  const { album, likedTrackIds, loading, error, setError, reload: loadAlbum, toggleLike, recordPlay } = useAlbumData(albumId)
+  const { album, likedTrackIds, loading, error, setError, reload: loadAlbum, toggleLike } = useAlbumData(albumId)
 
   const tracks = useMemo(() => Array.isArray(album?.musics) ? album.musics : Array.isArray(album?.songs) ? album.songs : [], [album])
   const totalDuration = useMemo(() => tracks.reduce((sum, track) => sum + Number(track?.duration || 0), 0), [tracks])
 
-  const handlePlayAlbum = async () => {
-    if (!tracks.length) return
-    const firstTrack = tracks[0]
-    const firstTrackId = firstTrack?._id || firstTrack?.id
-    const queueIds = tracks.map((track) => track?._id || track?.id).filter(Boolean)
-    if (queueIds.length) {
-      try {
-        await replaceQueue({ queue: queueIds, currentIndex: 0 })
-      } catch {
-        // fallback to local playback if queue sync fails
-      }
-    }
-    if (!firstTrackId) return
-
-    try {
-      await recordPlay(firstTrackId)
-      playTrack(firstTrack, tracks, 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
-  }
-
-  const handlePlayTrack = async (track, index = 0) => {
-    if (!track) return
-    const trackId = track?._id || track?.id
-    if (!trackId) return
-
-    try {
-      await recordPlay(trackId)
-      playTrack(track, [track], index)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+  // The album goes on with the next track after the chosen one.
+  const handlePlayTrack = (index) => {
+    playTrack(tracks[index], tracks, index)
   }
 
   const handlePlaylistError = (message) => {
@@ -86,7 +53,7 @@ export default function AlbumDetail() {
           <h1>{albumTitle}</h1>
           <p className="subtitle">{summary}</p>
           <div className="row-actions">
-            <button type="button" className="btn btn-primary" onClick={handlePlayAlbum} disabled={!tracks.length}>
+            <button type="button" className="btn btn-primary" onClick={() => handlePlayTrack(0)} disabled={!tracks.length}>
               Play album
             </button>
             <PlaylistPicker
@@ -114,7 +81,7 @@ export default function AlbumDetail() {
                 key={trackId || `${track?.title || 'track'}-${index}`}
                 song={track}
                 index={index}
-                onPlay={() => handlePlayTrack(track, index)}
+                onPlay={() => handlePlayTrack(index)}
                 trailing={(
                   <>
                     <button type="button" className="icon-button" onClick={(event) => { event.stopPropagation(); handleLikeToggle(track) }} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Tap to unlike' : 'Tap to like'}>

@@ -1,11 +1,8 @@
 import { useCallback } from 'react'
-import { addSongToPlaylist, createPlaylist, deletePlaylist, downloadSong, getSongsByArtist, getSongLikes, getUserPlaylists, likeSong, playSong, recordPlay, replaceQueue, setPassword, unlikeSong, updateProfile, uploadAvatar } from '@/api'
+import { addSongToPlaylist, createPlaylist, deletePlaylist, downloadSong, getSongsByArtist, getSongLikes, getUserPlaylists, likeSong, setPassword, unlikeSong, updateProfile, uploadAvatar } from '@/api'
 
 export default function useUserActions() {
   return {
-    playSong: useCallback((songId) => playSong(songId), []),
-    recordPlay: useCallback((songId) => recordPlay(songId), []),
-    replaceQueue: useCallback((payload) => replaceQueue(payload), []),
     createPlaylist: useCallback((payload) => createPlaylist(payload), []),
     deletePlaylist: useCallback((playlistId) => deletePlaylist(playlistId), []),
     getUserPlaylists: useCallback((page, limit) => getUserPlaylists(page, limit), []),

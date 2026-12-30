@@ -15,16 +15,6 @@ export const getFullQueue = async () => {
   return data
 }
 
-export const nextQueueSong = async () => {
-  const { data } = await apiClient.post('/queue/next')
-  return data
-}
-
-export const previousQueueSong = async () => {
-  const { data } = await apiClient.post('/queue/prev')
-  return data
-}
-
 export const clearQueue = async () => {
   const { data } = await apiClient.delete('/queue/clear')
   return data

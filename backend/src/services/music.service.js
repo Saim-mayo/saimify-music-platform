@@ -88,10 +88,16 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
 const playSongService = async ({ songId, userId }) => {
 
-   const song = await getSongById(songId);
+   await getSongById(songId);
 
-   song.playCount += 1;
-   await song.save();
+   // The database adds the one. If this code read the number, added one and
+   // saved it, two people who press play at the same moment would both save
+   // the same number, and one play would be lost.
+   const song = await musicModel.findByIdAndUpdate(
+      songId,
+      { $inc: { playCount: 1 } },
+      { returnDocument: 'after' }
+   );
 
    await HistoryModel.updateOne(
       { user: userId, song: song._id },

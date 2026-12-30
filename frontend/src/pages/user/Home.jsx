@@ -4,8 +4,7 @@ import { DemoNotice, OverflowMenu, PlaylistPicker, Skeleton } from '@/components
 import { Artwork } from '@/components/ui'
 import { useAuthStore, usePlayerStore } from '@/store'
 import useHomeData from '@/features/home/useHomeData'
-import useUserActions from '@/features/user/useUserActions'
-import { dispatchErrorToast, showToast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import { getArtistName } from '@/domain/media'
 
 const buildDisplay = (item) => {
@@ -24,7 +23,6 @@ export default function Home() {
   const navigate = useNavigate()
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore()
   const enqueueTrack = usePlayerStore((state) => state.enqueueTrack)
-  const { playSong } = useUserActions()
   const { history, albums, trending, loading, errors, reload } = useHomeData()
   const [openMenuCardId, setOpenMenuCardId] = useState(null)
 
@@ -60,7 +58,7 @@ export default function Home() {
 
   const isTrackActivePlaying = (item) => isTrackActive(item) && isPlaying
 
-  const handlePlay = async (item) => {
+  const handlePlay = (item, songs) => {
     const songId = item?._id || item?.id
     if (!songId) return
 
@@ -69,12 +67,7 @@ export default function Home() {
       return
     }
 
-    try {
-      await playSong(songId)
-      playTrack(item, [item], 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+    playTrack(item, songs, songs.indexOf(item))
   }
 
   const handleQueue = async (item) => {
@@ -176,7 +169,7 @@ export default function Home() {
                 >
                   <button type="button" className="home-media-card-main" onClick={(e) => {
                     e.stopPropagation()
-                    handlePlay(item)
+                    handlePlay(item, history)
                   }}>
                     <Artwork item={item} size="large" className="home-media-art" />
                     <span className="playlist-card-action" aria-hidden="true">
@@ -305,7 +298,7 @@ export default function Home() {
                 >
                   <button type="button" className="home-media-card-main" onClick={(e) => {
                     e.stopPropagation()
-                    handlePlay(track)
+                    handlePlay(track, trending)
                   }}>
                     <Artwork item={track} size="large" className="home-media-art" />
                     <span className="media-card-action playlist-card-action" aria-hidden="true">

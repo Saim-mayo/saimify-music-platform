@@ -63,8 +63,7 @@ export default function Search() {
     setSongs,
     setArtists,
     setError,
-    setLoading,
-    recordPlay
+    setLoading
   } = useSearchData(debouncedQuery, selectedGenre, searchRetryKey, recordRecentSearch)
 
   useEffect(() => {
@@ -156,17 +155,8 @@ export default function Search() {
     navigate('/search', { replace: true })
   }
 
-  const handlePlayItem = async (item) => {
-    if (!item) return
-    const songId = item?._id || item?.id
-    if (!songId) return
-
-    try {
-      await recordPlay(songId)
-      playTrack(item, [item], 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+  const handlePlayTrending = (item) => {
+    playTrack(item, trending, trending.indexOf(item))
   }
 
   const handlePlayArtist = async (artist) => {
@@ -177,7 +167,6 @@ export default function Search() {
         showToast({ message: `${artist.username} has no songs yet.`, tone: 'info' })
         return
       }
-      await recordPlay(artistSongs[0]._id)
       playTrack(artistSongs[0], artistSongs, 0)
     } catch (error) {
       dispatchErrorToast(error)
@@ -293,7 +282,7 @@ export default function Search() {
                             <p className="subtitle">{subtitle}</p>
                           </div>
                           <div className="search-trending-card-actions">
-                            <button type="button" className="btn btn-ghost btn-compact" onClick={() => handlePlayItem(item)} title={`Play ${title}`}>
+                            <button type="button" className="btn btn-ghost btn-compact" onClick={() => handlePlayTrending(item)} title={`Play ${title}`}>
                               Play
                             </button>
                             <QueueButton songId={itemId} className="icon-button" title="Add to queue" />
@@ -406,7 +395,7 @@ export default function Search() {
                 {songs.length > 0
                   ? songs
                     .slice((songPage - 1) * SONGS_PER_PAGE, songPage * SONGS_PER_PAGE)
-                    .map((song) => <SongRow key={song._id || song.id} song={song} compact />)
+                    .map((song) => <SongRow key={song._id || song.id} song={song} songs={songs} compact />)
                   : <p className="subtitle">No songs found.</p>}
               </div>
             </>
