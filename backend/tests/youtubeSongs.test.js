@@ -1,0 +1,159 @@
+const request = require('supertest');
+const { connect, closeDatabase, clearDatabase } = require('./testDb');
+const { createAuthedUser } = require('./testAuth');
+const Music = require('../src/models/music.model');
+const User = require('../src/models/user.model');
+const { addYoutubeSongs } = require('../src/scripts/addYoutubeSongs');
+const { MUSIC_GENRES } = require('../src/constants/musicGenres');
+const list = require('../demo/youtube.json');
+
+jest.mock('../src/services/storage.service', () => ({
+   getSignedFileUrl: jest.fn((filePath) => `https://cdn.test${filePath}`)
+}));
+
+let app;
+
+beforeAll(async () => {
+   await connect();
+   await Music.init();
+   app = require('../src/app');
+});
+afterEach(clearDatabase);
+afterAll(closeDatabase);
+
+const lookUp = async (youtubeId) => ({ title: `Title of ${youtubeId}` });
+const quiet = () => {};
+const two = list.slice(0, 2);
+
+const addSongs = (options = {}) => addYoutubeSongs({ songs: two, write: true, lookUp, log: quiet, ...options });
+
+const videoSong = async (fields = {}) => {
+   const { user } = await createAuthedUser({ role: 'artist' });
+   return Music.create({ source: 'youtube', youtubeId: 'abcdefghijk', title: 'A video', artist: user._id, status: 'active', ...fields });
+};
+
+describe('the list of videos', () => {
+   test('every entry has a valid id once, a singer and a genre the app knows', () => {
+      for (const song of list) {
+         expect(song.youtubeId).toMatch(/^[A-Za-z0-9_-]{11}$/);
+         expect(song.artistName).toBeTruthy();
+         expect(MUSIC_GENRES).toContain(song.genre);
+      }
+      expect(new Set(list.map((song) => song.youtubeId)).size).toBe(list.length);
+   });
+});
+
+describe('a YouTube song', () => {
+   test('can never cost money or be downloaded, whatever is asked', async () => {
+      const song = await videoSong({ premiumOnly: true, allowDownload: true });
+      expect(song.premiumOnly).toBe(false);
+      expect(song.allowDownload).toBe(false);
+
+      song.premiumOnly = true;
+      await song.save();
+      expect(song.premiumOnly).toBe(false);
+   });
+
+   test('needs no file, an upload still does', async () => {
+      await expect(videoSong()).resolves.toBeTruthy();
+      await expect(Music.create({ title: 'No file', artist: (await createAuthedUser()).user._id }))
+         .rejects.toThrow(/fileId|filePath/);
+   });
+
+   test.each(['stream', 'can-stream', 'download'])('is refused by /%s and does not count for the day', async (route) => {
+      const song = await videoSong();
+      const { cookie, user } = await createAuthedUser({
+         subscription: { plan: 'free', status: 'active' }
+      });
+
+      const res = await request(app).get(`/api/music/${route}/${song._id}`).set('Cookie', cookie);
+
+      // Download is refused for the plan before the song is looked at.
+      expect([400, 403]).toContain(res.status);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.body.url).toBeUndefined();
+      const after = await User.findById(user._id);
+      expect(after.dailyUsage?.plays || 0).toBe(0);
+   });
+
+   test('counts its plays', async () => {
+      const song = await videoSong();
+      const { cookie } = await createAuthedUser();
+
+      await request(app).post(`/api/music/play/${song._id}`).set('Cookie', cookie).expect(200);
+
+      expect((await Music.findById(song._id)).playCount).toBe(1);
+   });
+
+   test('keeps its video id and singer in the queue', async () => {
+      const song = await videoSong({ artistName: 'A singer' });
+      const { cookie } = await createAuthedUser();
+
+      const res = await request(app).post('/api/queue/set').set('Cookie', cookie)
+         .send({ queue: [String(song._id)], currentIndex: 0 });
+      expect(res.status).toBe(200);
+      const full = await request(app).get('/api/queue/all').set('Cookie', cookie);
+
+      expect(full.body.queue[0]).toMatchObject({ source: 'youtube', youtubeId: 'abcdefghijk', artistName: 'A singer' });
+   });
+
+   test('has its own list', async () => {
+      const song = await videoSong();
+      await Music.create({ title: 'Own', artist: song.artist, fileId: 'f', filePath: '/f.mp3', status: 'active' });
+
+      const only = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
+      expect(only.body.songs.songs.map((s) => s.title)).toEqual(['A video']);
+
+      const all = await request(app).get('/api/music/all-songs?source=anything').expect(200);
+      expect(all.body.songs.songs).toHaveLength(2);
+   });
+});
+
+describe('adding the songs', () => {
+   test('writes nothing when it is not told to', async () => {
+      await addSongs({ write: false });
+
+      expect(await Music.countDocuments()).toBe(0);
+      expect(await User.countDocuments()).toBe(0);
+   });
+
+   test('run twice gives each video once, under one account', async () => {
+      await addSongs();
+      const again = await addSongs();
+
+      expect(again).toMatchObject({ added: 0, updated: 2 });
+      expect(await Music.countDocuments()).toBe(2);
+      expect(await User.countDocuments({ username: 'saimify_charts' })).toBe(1);
+      const song = await Music.findOne({ youtubeId: two[0].youtubeId });
+      expect(song.coverUrl).toBe(`https://i.ytimg.com/vi/${two[0].youtubeId}/mqdefault.jpg`);
+   });
+
+   test('leaves out a video that YouTube does not give to other sites', async () => {
+      const result = await addSongs({ lookUp: async (id) => (id === two[0].youtubeId ? null : { title: 'Fine' }) });
+
+      expect(result).toMatchObject({ added: 1, skipped: [two[0].youtubeId] });
+   });
+
+   test('says when YouTube did not answer at all', async () => {
+      const lines = [];
+      await addSongs({ lookUp: async () => { throw new Error('timeout'); }, log: (line) => lines.push(line) });
+
+      expect(lines[0]).toMatch(/no answer from YouTube \(timeout\)/);
+      expect(await Music.countDocuments()).toBe(0);
+   });
+
+   test('does not bring back a song an admin removed', async () => {
+      await addSongs();
+      await Music.updateOne({ youtubeId: two[0].youtubeId }, { isDeleted: true, deletedAt: new Date(), status: 'disabled' });
+
+      await addSongs();
+
+      const song = await Music.findOne({ youtubeId: two[0].youtubeId });
+      expect(song).toMatchObject({ isDeleted: true, status: 'disabled' });
+   });
+
+   test('the database refuses the same video twice', async () => {
+      await videoSong();
+      await expect(videoSong()).rejects.toThrow(/duplicate key/);
+   });
+});

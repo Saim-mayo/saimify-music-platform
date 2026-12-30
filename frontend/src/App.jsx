@@ -27,6 +27,7 @@ import { publicPaths } from '@/utils/navigation'
 import { runtime } from '@/config/runtime'
 import { waitForServer } from '@/api/wakeServer'
 import ServerWakeNotice from '@/components/common/ServerWakeNotice'
+import YouTubeStage from '@/components/player/YouTubeStage'
 
 function AppFrame() {
   const location = useLocation()
@@ -118,6 +119,7 @@ function AppFrame() {
       </div>
       {!isPublic ? <BottomNav /> : null}
       {!isPublic ? <BottomPlayer /> : null}
+      {!isPublic ? <YouTubeStage /> : null}
     </div>
   )
 }

@@ -364,7 +364,8 @@ const getAllSongs = asyncHandler(async (req, res) => {
 
    const result = await getAllSongsService({
       page: parseInt(req.query.page, 10) || 1,
-      limit: parseInt(req.query.limit, 10) || 10
+      limit: parseInt(req.query.limit, 10) || 10,
+      source: req.query.source
    });
 
    return res.status(200).json({

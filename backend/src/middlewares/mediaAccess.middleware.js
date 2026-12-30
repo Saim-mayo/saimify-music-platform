@@ -48,6 +48,13 @@ const verifyMediaAccess = (mode = 'stream') => {
       }
 
       // ==========================================
+      // YouTube songs have no file here
+      // ==========================================
+      if (song.source === 'youtube') {
+         return next(new AppError('This song plays through YouTube', 400));
+      }
+
+      // ==========================================
       // Song Status
       // ==========================================
       if (song.status !== 'active') {

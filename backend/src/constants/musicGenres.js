@@ -1,4 +1,4 @@
-const MUSIC_GENRES = ['Pop', 'Hip-Hop', 'Rock', 'Electronic', 'R&B', 'Indie', 'Classical', 'Jazz', 'Folk', 'Other']
+const MUSIC_GENRES = ['Pop', 'Hip-Hop', 'Rock', 'Electronic', 'R&B', 'Indie', 'Classical', 'Jazz', 'Folk', 'Bollywood', 'Punjabi', 'Pakistani', 'Sufi', 'Lofi', 'Other']
 
 const normalizeGenre = (value) => {
   if (typeof value !== 'string') {
