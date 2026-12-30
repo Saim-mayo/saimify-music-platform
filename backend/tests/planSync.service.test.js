@@ -246,4 +246,22 @@ describe('planSync.service DB-backed sync flows', () => {
       const priceResults = await syncAllPricesForProduct('prod_1');
       expect(priceResults).toEqual(['price_1', 'price_2']);
    });
+
+   it('skips archived products that never were a plan, even when they share a name', async () => {
+      const products = [
+         { id: 'prod_pro', name: 'Pro', active: true, metadata: {} },
+         { id: 'prod_old1', name: 'myproduct', active: false, metadata: {} },
+         { id: 'prod_old2', name: 'myproduct', active: false, metadata: {} },
+         { id: 'prod_gone', name: 'Gone', active: false, metadata: {} }
+      ];
+      await Plan.create({ planKey: 'gone', name: 'Gone', stripeProductId: 'prod_gone', isActive: true, prices: [] });
+      mockStripe.products.list.mockResolvedValue({ data: products, has_more: false });
+      mockStripe.products.retrieve.mockImplementation(async (id) => products.find((product) => product.id === id));
+      mockStripe.prices.list.mockResolvedValue({ data: [] });
+
+      await syncAllProductsFromStripe();
+
+      const plans = await Plan.find().sort('planKey').lean();
+      expect(plans.map((plan) => [plan.planKey, plan.isActive])).toEqual([['gone', false], ['pro', true]]);
+   });
 });
