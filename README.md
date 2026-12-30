@@ -416,6 +416,10 @@ node src/scripts/syncPlans.js
 - Webhooks for Stripe product and price changes keep the plan catalog
   up to date automatically.
 - If a webhook is missed, use the admin endpoints or rerun the script.
+- Stripe may send an event late, twice, or in the wrong order. So an event is
+  only a hint: what is saved about a subscription is asked from Stripe at that
+  moment, and every handler can run again without harm
+  (`src/services/stripeWebhook.service.js`).
 
 ## Google OAuth
 

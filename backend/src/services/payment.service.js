@@ -36,7 +36,7 @@ const setUserPlan = async (
          ? expiresAt
          : null;
 
-   const queryOptions = session ? { session } : {};
+   const queryOptions = { returnDocument: 'after', ...(session && { session }) };
 
    const update = {
       'subscription.plan': plan,

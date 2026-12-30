@@ -20,6 +20,8 @@ const notificationSchema = new mongoose.Schema({
          'payment_success',
          'payment_failed',
          'subscription_changed',
+         'renewal_reminder',
+         'trial_ending_soon',
          'login',
          'artist_request_submitted',
          'artist_approved',

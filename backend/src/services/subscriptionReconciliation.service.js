@@ -1,12 +1,7 @@
 const stripe = require('../config/stripe');
 const User = require('../models/user.model');
-const { resolvePlanFromPriceId } = require('../config/plans');
 const { setUserPlan } = require('./payment.service');
-
-const getCurrentPeriodEnd = (subscription) =>
-   subscription.current_period_end
-   ?? subscription.items?.data?.[0]?.current_period_end
-   ?? null;
+const { toUserPlan } = require('../utils/stripeSubscription');
 
 const listAllSubscriptions = async (stripeClient = stripe) => {
    const subscriptions = [];
@@ -34,13 +29,12 @@ const reconcileSubscriptions = async ({ stripeClient = stripe, dryRun = false } 
 
    for (const subscription of subscriptions) {
       const userId = subscription.metadata?.internalUserId;
-      const priceId = subscription.items?.data?.[0]?.price?.id;
-      const resolvedPlan = resolvePlanFromPriceId(priceId);
+      const plan = toUserPlan(subscription);
 
-      if (!userId || !resolvedPlan) {
+      if (!userId || !plan) {
          report.skipped.push({
             subscriptionId: subscription.id,
-            reason: !userId ? 'missing metadata.internalUserId' : `unrecognized price ${priceId}`
+            reason: !userId ? 'missing metadata.internalUserId' : 'unknown price or no end date'
          });
          continue;
       }
@@ -52,14 +46,12 @@ const reconcileSubscriptions = async ({ stripeClient = stripe, dryRun = false } 
       }
 
       report.matched += 1;
-      const expectedStatus = subscription.status;
-      const expectedExpiry = getCurrentPeriodEnd(subscription);
       const local = user.subscription || {};
-      const mismatch = local.plan !== resolvedPlan.planKey
-         || local.billingInterval !== resolvedPlan.interval
-         || local.status !== expectedStatus
+      const mismatch = local.plan !== plan.plan
+         || local.billingInterval !== plan.billingInterval
+         || local.status !== plan.status
          || local.stripeSubscriptionId !== subscription.id
-         || local.stripePriceId !== priceId;
+         || local.stripePriceId !== plan.stripePriceId;
 
       if (!mismatch) continue;
 
@@ -74,11 +66,11 @@ const reconcileSubscriptions = async ({ stripeClient = stripe, dryRun = false } 
             stripePriceId: local.stripePriceId
          },
          after: {
-            plan: resolvedPlan.planKey,
-            billingInterval: resolvedPlan.interval,
-            status: expectedStatus,
+            plan: plan.plan,
+            billingInterval: plan.billingInterval,
+            status: plan.status,
             stripeSubscriptionId: subscription.id,
-            stripePriceId: priceId
+            stripePriceId: plan.stripePriceId
          }
       });
 
@@ -89,13 +81,7 @@ const reconcileSubscriptions = async ({ stripeClient = stripe, dryRun = false } 
                stripeCustomerId: subscription.customer,
                stripeSubscriptionId: subscription.id
             },
-            {
-               plan: resolvedPlan.planKey,
-               billingInterval: resolvedPlan.interval,
-               stripePriceId: priceId,
-               status: expectedStatus,
-               expiresAt: expectedExpiry ? new Date(expectedExpiry * 1000) : null
-            }
+            plan
          );
          report.updated += 1;
       }
