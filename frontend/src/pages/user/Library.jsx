@@ -343,7 +343,7 @@ export default function Library() {
                         handlePlaySong(song, index)
                       }}
                       trailing={(
-                        <div className="track-row-actions library-catalog-actions">
+                        <>
                           <button type="button" className="btn btn-ghost btn-compact library-catalog-action" onClick={(event) => { event.stopPropagation(); if (isActivePlaying) { togglePlay(); } else { handlePlaySong(song, index) } }} aria-label={isActivePlaying ? `Pause ${song?.title || 'track'}` : `Play ${song?.title || 'track'}`}>
                             {isActivePlaying ? 'Pause' : 'Play'}
                           </button>
@@ -356,7 +356,7 @@ export default function Library() {
                             onError={(message) => showToast({ message, tone: 'error' })}
                             onSuccess={(message) => showToast({ message, tone: 'success' })}
                           />
-                        </div>
+                        </>
                       )}
                     />
                   )

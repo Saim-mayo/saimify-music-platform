@@ -31,15 +31,8 @@ export default function BottomPlayer() {
     ? duration
     : (Number(currentTrack?.duration) || 0)
 
-  // IMPORTANT: this component returns `null` (renders no DOM at all) until
-  // `currentTrack` is set — see the early return below. That means on first
-  // load there is no <audio> element in the DOM yet. A `useEffect` keyed on
-  // `registerAudioElement` only runs ONCE on mount, and back then there was
-  // nothing to register — the store's `audioElement` was permanently stuck
-  // at null even after a track started playing and the tag finally
-  // appeared. That's why duration/progress never updated and the seek bar
-  // stayed dead. A callback ref fixes this because React invokes it exactly
-  // when the DOM node is created (or torn down), whenever that happens.
+  // A callback ref, because React calls it exactly when the <audio> element is
+  // created or removed. The store plays through this element.
   const setAudioRef = useCallback((el) => {
     if (el) {
       el.crossOrigin = 'use-credentials'
@@ -114,7 +107,6 @@ export default function BottomPlayer() {
   }, [volume, muted])
 
   const isFullPlayer = location.pathname.startsWith('/player')
-  if (!currentTrack) return null
 
   const handleSeekStart = () => {
     usePlayerStore.getState().setUserSeeking(true)
@@ -161,8 +153,10 @@ export default function BottomPlayer() {
 
   const artistName = getArtistName(currentTrack)
 
-  if (isFullPlayer) {
-    // keep the audio element mounted so playback isn't interrupted when opening full player
+  // The audio element is there from the start, also without a track. Otherwise
+  // the very first song has nothing to play on and stays silent. It also stays
+  // behind the full player, so opening that does not stop the song.
+  if (!currentTrack || isFullPlayer) {
     return (
       <div style={{ display: 'none' }} aria-hidden="true">
         <audio ref={setAudioRef} preload="auto" crossOrigin="use-credentials" />

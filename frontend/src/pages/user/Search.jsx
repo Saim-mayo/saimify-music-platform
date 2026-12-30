@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PlaylistPicker, QueueButton, SongRow } from '@/components/common'
 import { Artwork } from '@/components/ui'
 import { usePlayerStore } from '@/store'
-import { showToast } from '@/utils/toast'
+import { dispatchErrorToast, showToast } from '@/utils/toast'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { SEARCH_FOCUS_EVENT, SEARCH_FOCUS_STORAGE_KEY } from '@/store'
 import { runtime } from '@/config/runtime'
 import useDebouncedValue from '@/hooks/useDebouncedValue'
 import useLocalStorageState from '@/hooks/useLocalStorageState'
 import { useSearchData } from '@/features/user/useSearchData'
+import useUserActions from '@/features/user/useUserActions'
 import { getArtistName } from '@/domain/media'
 
 const genreCategories = [
@@ -39,6 +40,7 @@ export default function Search() {
   const debouncedQuery = useDebouncedValue(q.trim(), runtime.searchDebounceMs)
   const [activeTab, setActiveTab] = useState('songs')
   const { playTrack } = usePlayerStore()
+  const { getSongsByArtist } = useUserActions()
   const [recentSearches, setRecentSearches] = useLocalStorageState('recentSearches', [])
   const [songPage, setSongPage] = useState(1)
   const [searchRetryKey, setSearchRetryKey] = useState(0)
@@ -163,7 +165,22 @@ export default function Search() {
       await recordPlay(songId)
       playTrack(item, [item], 0)
     } catch (error) {
-      console.error(error)
+      dispatchErrorToast(error)
+    }
+  }
+
+  const handlePlayArtist = async (artist) => {
+    try {
+      const data = await getSongsByArtist(artist._id || artist.id)
+      const artistSongs = data?.songs || []
+      if (!artistSongs.length) {
+        showToast({ message: `${artist.username} has no songs yet.`, tone: 'info' })
+        return
+      }
+      await recordPlay(artistSongs[0]._id)
+      playTrack(artistSongs[0], artistSongs, 0)
+    } catch (error) {
+      dispatchErrorToast(error)
     }
   }
 
@@ -408,7 +425,7 @@ export default function Search() {
                         <p className="subtitle">{artist.bio || artist.email || 'Artist profile'}</p>
                       </div>
                       <div className="row-actions">
-                        <button type="button" className="btn btn-ghost btn-compact">Play</button>
+                        <button type="button" className="btn btn-ghost btn-compact" onClick={() => handlePlayArtist(artist)}>Play</button>
                       </div>
                     </div>
                   </article>

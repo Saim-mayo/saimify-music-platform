@@ -51,9 +51,7 @@ export default function PlaylistHero({
           </div>
         ) : <h1>{title}</h1>}
         <p className="subtitle playlist-hero-meta">
-          {owner ? <span>{owner}</span> : null}
-          {trackCount ? <span>{trackCount} {trackCount === 1 ? 'song' : 'songs'}</span> : null}
-          {durationLabel ? <span>{durationLabel}</span> : null}
+          {[owner, trackCount ? `${trackCount} ${trackCount === 1 ? 'song' : 'songs'}` : '', durationLabel].filter(Boolean).join(' • ')}
         </p>
         <div className="row-actions playlist-hero-actions">
           {onPlay ? <button type="button" className="btn btn-primary" onClick={onPlay}>Play</button> : null}

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSubscriptionStore } from '@/store'
 import { Skeleton } from '@/components/common'
+import { getPlanFeatures, getPlanName } from '@/utils/planText'
+import { getRenewal } from '@/utils/renewal'
 
 const INTERVALS = ['monthly', 'yearly']
 
@@ -40,6 +42,8 @@ const BillingPage = () => {
   const currentInterval = subscription?.billingInterval || 'monthly'
   const hasActiveStripeSubscription = Boolean(subscription && subscription?.stripeSubscriptionId)
   const isEntitledSubscription = Boolean(subscription && subscription?.status === 'active')
+  const currentPlanName = getPlanName(plans.find((item) => item.key === currentPlanKey) || { key: currentPlanKey })
+  const renewal = getRenewal(subscription)
 
   useEffect(() => {
     let mounted = true
@@ -167,21 +171,6 @@ const BillingPage = () => {
     return data.message || 'Plan change request submitted.'
   }
 
-  const formatFeatureLabel = (key) => key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/^./, (char) => char.toUpperCase())
-
-  const getPlanFeatureList = (plan) => {
-    if (Array.isArray(plan.features)) return plan.features.filter(Boolean)
-    if (!plan.features || typeof plan.features !== 'object') return []
-    return Object.entries(plan.features).flatMap(([key, value]) => {
-      if (value === null || value === undefined || value === false) return []
-      if (value === true) return [formatFeatureLabel(key)]
-      return [`${formatFeatureLabel(key)}: ${value}`]
-    })
-  }
-
   const handleIntervalToggle = (planKey, interval) => {
     setSelectedIntervals((previous) => ({ ...previous, [planKey]: interval }))
   }
@@ -259,7 +248,7 @@ const BillingPage = () => {
       await loadPlans?.()
       await loadHistory?.()
       setPendingChange(null)
-      setMessage(`Plan update processed for ${pendingChange.plan.name}.`)
+      setMessage(`Plan update processed for ${getPlanName(pendingChange.plan)}.`)
     } catch (error) {
       setMessage(error?.response?.data?.message || 'We could not confirm the plan change right now.')
     } finally {
@@ -341,7 +330,7 @@ const BillingPage = () => {
       {pendingCheckout ? (
         <div className="card billing-confirm-card">
           <h3>Confirm checkout</h3>
-          <p>You’re about to start checkout for {pendingCheckout.plan.name} ({pendingCheckout.interval}).</p>
+          <p>You’re about to start checkout for {getPlanName(pendingCheckout.plan)} ({pendingCheckout.interval}).</p>
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={confirmPendingCheckout} disabled={submitting}>
               {submitting ? 'Working…' : 'Confirm checkout'}
@@ -369,10 +358,10 @@ const BillingPage = () => {
           <div className="card billing-summary-card" style={{ padding: 12, marginBottom: 12 }}>
             <div className="billing-summary-header">
               <div className="billing-summary-left">
-                <strong className="billing-summary-title">{subscription?.plan || 'Free'}</strong>
+                <strong className="billing-summary-title">{currentPlanName}</strong>
                 <div className="billing-summary-status-row">
                   <span className={`status-pill ${String(subscription?.status || 'none').toLowerCase() === 'active' ? 'status-pill--approved' : 'status-pill--neutral'}`}>{subscription?.status || 'No subscription'}</span>
-                  <span className="subtitle">Renews: {subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString() : 'N/A'}</span>
+                  {renewal ? <span className="subtitle">{renewal.label} {renewal.date}</span> : null}
                 </div>
               </div>
               <div className="billing-summary-right">
@@ -404,8 +393,7 @@ const BillingPage = () => {
                 <article className="card billing-plan-card" key={key}>
                   <div className="billing-plan-card-header">
                     <div style={{ minWidth: 0 }}>
-                      <h3 style={{ margin: '0 0 6px 0', fontSize: '1rem' }}>{plan.name} {plan.level > 0 ? null : <span className="subtitle">(Free)</span>}</h3>
-                      <p className="subtitle" style={{ margin: 0 }}>{plan.description || (plan.level === 0 ? 'Free tier' : `Level ${plan.level}`)}</p>
+                      <h3 style={{ margin: 0, fontSize: '1rem' }}>{getPlanName(plan)}</h3>
                     </div>
                     <div className="billing-plan-price">
                       <div style={{ fontSize: 20, fontWeight: 700 }}>{selectedPrice ? formatAmount(selectedPrice.amount, selectedPrice.currency) : 'Included'}</div>
@@ -414,25 +402,27 @@ const BillingPage = () => {
                   </div>
 
                   <div className="billing-plan-body">
-                    <div className="billing-interval-toggle">
-                      {INTERVALS.map((interval) => {
-                        const available = canUseInterval(interval)
-                        return (
-                          <button
-                            type="button"
-                            key={interval}
-                            disabled={!available}
-                            onClick={() => handleIntervalToggle(key, interval)}
-                            className={activeInterval === interval ? 'billing-interval-button billing-interval-button--active' : 'billing-interval-button'}
-                          >
-                            {interval === 'monthly' ? 'Monthly' : 'Yearly'}
-                          </button>
-                        )
-                      })}
-                    </div>
+                    {plan.prices?.length ? (
+                      <div className="billing-interval-toggle">
+                        {INTERVALS.map((interval) => {
+                          const available = canUseInterval(interval)
+                          return (
+                            <button
+                              type="button"
+                              key={interval}
+                              disabled={!available}
+                              onClick={() => handleIntervalToggle(key, interval)}
+                              className={activeInterval === interval ? 'billing-interval-button billing-interval-button--active' : 'billing-interval-button'}
+                            >
+                              {interval === 'monthly' ? 'Monthly' : 'Yearly'}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
                     <div className="billing-plan-features">
                       <ul>
-                        {getPlanFeatureList(plan).slice(0, 3).map((feature) => <li key={feature}>{feature}</li>)}
+                        {getPlanFeatures(plan).map((feature) => <li key={feature}>{feature}</li>)}
                       </ul>
                     </div>
                   </div>
@@ -441,7 +431,7 @@ const BillingPage = () => {
                       {isCurrentSelection ? (
                         <span className="success-banner">Current</span>
                       ) : planStatus === 'no-action' ? (
-                        <span className="subtitle">Manage subscription from billing page</span>
+                        <span className="subtitle">Cancel your subscription to go back to Free.</span>
                       ) : (
                         <button type="button" className="btn btn-primary" onClick={() => (planStatus === 'checkout' ? handleCheckout(plan, activeInterval) : handlePlanChange(plan, activeInterval))} disabled={submitting}>
                           {actionLabel}
@@ -478,7 +468,7 @@ const BillingPage = () => {
                   {history.slice(0, 8).map((entry) => (
                     <div key={entry._id || entry.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px', borderRadius: 8, background: 'transparent' }}>
                       <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-                        <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.planName || entry.plan || 'Plan'}</strong>
+                        <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getPlanName({ name: entry.planName || entry.plan || 'Plan' })}</strong>
                         <div className="subtitle" style={{ fontSize: '0.85rem' }}>{formatHistoryDate(entry.createdAt || entry.updatedAt)}</div>
                       </div>
                       <div style={{ textAlign: 'right', minWidth: 110 }}>
@@ -498,9 +488,9 @@ const BillingPage = () => {
             <h3 style={{ marginTop: 0 }}>Current subscription</h3>
             {subscription ? (
               <div style={{ display: 'grid', gap: 8 }}>
-                <div><strong>Plan:</strong> {subscription.plan || 'Unknown'}</div>
+                <div><strong>Plan:</strong> {currentPlanName}</div>
                 <div><strong>Status:</strong> {subscription.status || 'active'}</div>
-                <div><strong>Renews:</strong> {subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString() : 'Not available'}</div>
+                {renewal ? <div><strong>{renewal.label}:</strong> {renewal.date}</div> : null}
                 <div className="row-actions">
                   {hasActiveStripeSubscription ? (
                     <button type="button" className="btn btn-ghost" onClick={handleCancel} disabled={submitting}>Cancel subscription</button>

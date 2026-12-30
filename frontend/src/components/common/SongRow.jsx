@@ -42,7 +42,7 @@ export default function SongRow({ song, compact }) {
           </button>
         </div>
         <div className="song-card-footer">
-          <span className="like-count">{totalLikes} likes</span>
+          <span className="like-count">{totalLikes} {totalLikes === 1 ? 'like' : 'likes'}</span>
           <div className="row-actions">
             <QueueButton songId={songId} className="search-queue-button" title="Add to queue" />
 
