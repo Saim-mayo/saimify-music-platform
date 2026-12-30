@@ -8,7 +8,7 @@ export default function DemoNotice() {
 
   return (
     <p className="demo-notice">
-      This is a demo account. It is deleted after a day, with everything you save in it.{' '}
+      Demo account: everything is deleted after a day.{' '}
       <Link to="/register">Create a free account</Link>
     </p>
   )
