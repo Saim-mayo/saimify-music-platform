@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const env = require('./env');
 const logger = require('./logger');
+const { buildIndexesIfChanged } = require('./indexes');
 const { loadPlanCache } = require('../services/planCache.service');
 
 // Observability only — Mongoose auto-reconnects on its own, these just
@@ -19,9 +20,17 @@ mongoose.connection.on('error', (err) => {
 
 const connectDB = async () => {
    try {
-      await mongoose.connect(env.MONGO_URI);
+      await mongoose.connect(env.MONGO_URI, {
+         // Not at every start, see config/indexes.js.
+         autoIndex: false,
+         autoCreate: false,
+         // All instances together share the 500 connections of a free cluster.
+         maxPoolSize: 10
+      });
 
       logger.info('MongoDB connected');
+
+      await buildIndexesIfChanged();
 
       // 💎 Load the Stripe-synced plan catalog into memory before the
       // app starts accepting traffic — see services/planCache.service.js.

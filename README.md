@@ -444,6 +444,8 @@ node src/scripts/syncPlans.js
 - `src/config/env.js` validates required boot-time environment variables.
 - `src/config/db.js` loads the Stripe-backed plan cache before the app
   accepts traffic.
+- `src/config/indexes.js` builds the database indexes once after an index was
+  added or changed in a model, not at every start.
 - `src/app.js` enables CORS, helmet security headers, rate limiting in
   production, and request logging.
 - `server.js` handles uncaught exceptions, unhandled promise rejections,
