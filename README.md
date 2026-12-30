@@ -220,8 +220,9 @@ Good to know:
 
 - Vercel accepts 4.5 MB per request, so the front end stops uploads above 4 MB
   (`VITE_MAX_UPLOAD_MB`).
-- The request limits are counted in memory, so every instance of the function
-  has its own count.
+- Login, demo and payment requests are counted in the database, so all instances
+  of the function share one limit. The other request limits are counted in memory
+  by each instance.
 - `regions` in `vercel.json` should be the region of the database.
 
 ### Docker (own server)
