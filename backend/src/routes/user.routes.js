@@ -5,6 +5,7 @@ const multer = require('multer');
 
 // middleware
 const authMiddleware = require('../middlewares/auth.middleware');
+const { blockDemo } = require('../middlewares/demo.middleware');
 const validate = require('../middlewares/validate.middleware');
 
 // controller
@@ -142,6 +143,7 @@ router.patch(
 router.post(
    '/me/avatar',
    authMiddleware,
+   blockDemo,
    upload.single('avatar'),
 
    // ✅ validation layer (NEW CLEAN DESIGN)
@@ -179,6 +181,8 @@ router.patch(
 
    authMiddleware,
 
+   blockDemo,
+
    setPasswordValidator,
 
    validate,
@@ -203,6 +207,7 @@ router.patch(
 router.post(
    '/artist/request',
    authMiddleware,
+   blockDemo,
    userController.requestArtistVerification
 );
 

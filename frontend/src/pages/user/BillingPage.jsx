@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useSubscriptionStore } from '@/store'
+import { useAuthStore, useSubscriptionStore } from '@/store'
 import { Skeleton } from '@/components/common'
 import { getPlanFeatures, getPlanName } from '@/utils/planText'
 import { getRenewal } from '@/utils/renewal'
@@ -9,6 +9,7 @@ const INTERVALS = ['monthly', 'yearly']
 
 const BillingPage = () => {
   const [searchParams] = useSearchParams()
+  const isDemo = useAuthStore((state) => Boolean(state.user?.isDemo))
   // Subscription store (zustand)
   const store = useSubscriptionStore()
   const {
@@ -310,6 +311,11 @@ const BillingPage = () => {
         <h1>Subscription</h1>
         <p className="subtitle">Choose the plan and interval that fits your listening habits.</p>
       </section>
+      <p className="demo-notice">
+        {isDemo
+          ? `Your demo account has the ${currentPlanName} plan for a day, without a payment. To try the checkout, create a free account.`
+          : 'Payments run in test mode, no real money is taken. Pay with the card number 4242 4242 4242 4242, any future date and any CVC.'}
+      </p>
       {message ? <p className="success-banner">{message}</p> : null}
       {storeLoading ? <section className="grid-list"><div className="card"><Skeleton lines={4} /></div><div className="card"><Skeleton lines={4} /></div></section> : null}
       {error || storeError ? <div className="error-banner"><span>{error || storeError}</span><button type="button" className="btn btn-ghost btn-compact" onClick={() => window.location.reload()}>Retry</button></div> : null}
@@ -368,7 +374,7 @@ const BillingPage = () => {
                 <div className="billing-summary-price">{(() => {
                   const plan = plans.find((p) => getPlanKey(p) === currentPlanKey)
                   const price = plan ? getPriceByInterval(plan, currentInterval) : null
-                  return price ? formatAmount(price.amount, price.currency) : 'Included'
+                  return price && !isDemo ? formatAmount(price.amount, price.currency) : 'Included'
                 })()}</div>
                 <div className="subtitle billing-summary-interval">{subscription?.billingInterval || 'monthly'}</div>
                 <div className="row-actions billing-summary-actions">
@@ -386,7 +392,7 @@ const BillingPage = () => {
               const planStatus = getPlanStatus(plan, activeInterval)
               const previewDirection = pendingChange?.plan?.key === key && pendingChange?.interval === activeInterval ? pendingChange.direction : null
               const actionLabel = getActionLabel(plan, activeInterval, previewDirection)
-              const isCurrentSelection = planStatus === 'current'
+              const isCurrentSelection = isDemo ? key === currentPlanKey : planStatus === 'current'
               const canUseInterval = (interval) => Array.isArray(plan.prices) && plan.prices.some((price) => price?.interval === interval)
 
               return (
@@ -430,7 +436,7 @@ const BillingPage = () => {
                   <div className="billing-plan-footer row-actions">
                       {isCurrentSelection ? (
                         <span className="success-banner">Current</span>
-                      ) : planStatus === 'no-action' ? (
+                      ) : isDemo ? null : planStatus === 'no-action' ? (
                         <span className="subtitle">Cancel your subscription to go back to Free.</span>
                       ) : (
                         <button type="button" className="btn btn-primary" onClick={() => (planStatus === 'checkout' ? handleCheckout(plan, activeInterval) : handlePlanChange(plan, activeInterval))} disabled={submitting}>
@@ -458,9 +464,11 @@ const BillingPage = () => {
           <div className="card" style={{ padding: 10, marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ margin: 0 }}>Billing history</h3>
-              <div className="row-actions">
-                <button type="button" className="btn btn-ghost btn-compact" onClick={handlePortal}>Open billing portal</button>
-              </div>
+              {isDemo ? null : (
+                <div className="row-actions">
+                  <button type="button" className="btn btn-ghost btn-compact" onClick={handlePortal}>Open billing portal</button>
+                </div>
+              )}
             </div>
             <div style={{ marginTop: 8 }}>
               {history.length ? (

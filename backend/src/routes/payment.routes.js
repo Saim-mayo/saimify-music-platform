@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 
 const authMiddleware = require('../middlewares/auth.middleware');
+const { blockDemo } = require('../middlewares/demo.middleware');
 
 const {
    paymentLimiter
@@ -66,6 +67,7 @@ router.post(
    '/checkout',
    paymentLimiter,
    authMiddleware,
+   blockDemo,
    createPaymentSession
 );
 
@@ -99,6 +101,7 @@ router.post(
    '/change-plan',
    paymentLimiter,
    authMiddleware,
+   blockDemo,
    changePlan
 );
 
@@ -160,6 +163,7 @@ router.get(
 router.post(
    '/billing-portal',
    authMiddleware,
+   blockDemo,
    openBillingPortal
 );
 
@@ -193,6 +197,7 @@ router.delete(
    '/subscription',
    paymentLimiter,
    authMiddleware,
+   blockDemo,
    cancelSubscription
 );
 
@@ -215,6 +220,7 @@ router.post(
    '/subscription/resume',
    paymentLimiter,
    authMiddleware,
+   blockDemo,
    resumeSubscription
 );
 

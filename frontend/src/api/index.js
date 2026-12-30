@@ -28,6 +28,7 @@ export {
 	resendVerification,
 	resetPassword,
 	setPassword,
+	startDemo,
 	updateProfile,
 	uploadAvatar,
 	verifyEmail,

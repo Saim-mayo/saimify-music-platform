@@ -22,6 +22,14 @@ const authLimiter = rateLimit({
     message: { success: false, message: "Too many authentication attempts. Try again in 15 minutes." }
 });
 
+const demoLimiter = rateLimit({
+    ...limits.demo,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: shouldSkipRateLimit,
+    message: { success: false, message: "You started the demo too often. Try again in 15 minutes." }
+});
+
 const refreshLimiter = rateLimit({
     ...limits.refresh,
     standardHeaders: true,
@@ -72,6 +80,7 @@ const adminLimiter = rateLimit({
 
 module.exports = {
     authLimiter,
+    demoLimiter,
     refreshLimiter,
     searchLimiter,
     streamLimiter,

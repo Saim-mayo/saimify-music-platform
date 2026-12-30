@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { OverflowMenu, PlaylistPicker, Skeleton } from '@/components/common'
+import { DemoNotice, OverflowMenu, PlaylistPicker, Skeleton } from '@/components/common'
 import { Artwork } from '@/components/ui'
 import { useAuthStore, usePlayerStore } from '@/store'
 import useHomeData from '@/features/home/useHomeData'
@@ -44,11 +44,11 @@ export default function Home() {
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours()
-    const userName = user?.name || user?.username || 'there'
+    const userName = user?.isDemo ? 'there' : user?.name || user?.username || 'there'
     if (hour < 12) return `Good morning, ${userName}`
     if (hour < 18) return `Good afternoon, ${userName}`
     return `Good evening, ${userName}`
-  }, [user?.name, user?.username])
+  }, [user?.isDemo, user?.name, user?.username])
 
   const newestAlbum = albums[0]
   const topTrack = trending[0]
@@ -105,6 +105,7 @@ export default function Home() {
 
   return (
     <div className="content-shell home-shell">
+      <DemoNotice />
       <section className="hero-panel home-hero">
         <div className="home-hero-copy">
           <div className="home-hero-topline">

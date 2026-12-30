@@ -13,6 +13,7 @@ import {
   requestArtistVerification,
   resendVerification,
   resetPassword,
+  startDemo,
   verifyEmail,
 } from '@/api'
 
@@ -102,6 +103,11 @@ export const useAuthStore = create((set, get) => ({
       set({ user: null, features: null, isAuthenticated: false, loading: false })
       throw error
     }
+  },
+
+  async startDemo() {
+    await startDemo()
+    return get().fetchMe()
   },
 
   async register(payload) {

@@ -142,7 +142,7 @@ export default function Profile() {
                 <p className="subtitle profile-summary-subtitle">{profile?.bio || 'Keep your profile up to date and manage your listening space.'}</p>
               </div>
               <div className="profile-summary-meta">
-                <span>{profile?.email || 'No email available.'}</span>
+                <span>{profile?.isDemo ? 'Demo account' : profile?.email || 'No email available.'}</span>
                 <span className="status-pill status-pill--neutral">{subscription?.status || 'No active subscription'}</span>
               </div>
             </div>

@@ -109,7 +109,7 @@ const loginService = async ({ email, username, password, userAgent, ipAddress })
    })
    .select('+password');
 
-  if (!user) throw createAuthError('Invalid credentials', 401, 'AUTH_INVALID_CREDENTIALS');
+  if (!user || user.isDemo) throw createAuthError('Invalid credentials', 401, 'AUTH_INVALID_CREDENTIALS');
   if (!user.password) throw createAuthError('Please login using Google', 400, 'AUTH_USE_GOOGLE');
 
   const match = await bcrypt.compare(password, user.password);

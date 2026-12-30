@@ -1,5 +1,7 @@
 export { default as Button } from './Button'
 export { default as ConfirmAction } from './ConfirmAction'
+export { default as DemoButton } from './DemoButton'
+export { default as DemoNotice } from './DemoNotice'
 export { default as HistoryCard } from './HistoryCard'
 export { default as Input } from './Input'
 export { default as LoadingSpinner } from './LoadingSpinner'

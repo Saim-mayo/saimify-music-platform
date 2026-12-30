@@ -15,6 +15,11 @@ export const login = async (payload) => {
   return data
 }
 
+export const startDemo = async () => {
+  const { data } = await apiClient.post('/auth/demo')
+  return data
+}
+
 export const logout = async () => {
   const { data } = await apiClient.post('/auth/logout')
   return data

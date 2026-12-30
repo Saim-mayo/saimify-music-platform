@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
-import { Button, Input, Skeleton } from '@/components/common'
+import { Button, DemoButton, Input, Skeleton } from '@/components/common'
 import { Icon } from '@/components/ui'
 import { extractFieldErrors, getLoginFieldErrors } from '@/utils/authValidation'
 import { buildOAuthUrl } from '@/config/runtime'
@@ -158,17 +158,11 @@ export default function Login() {
                 <span className="auth-social-icon">G</span>
                 <span>Continue with Google</span>
               </button>
-              <button type="button" className="auth-social-btn" disabled title="Facebook sign-in is not yet supported by the backend">
-                <span className="auth-social-icon">f</span>
-                <span>Continue with Facebook</span>
-              </button>
-              <button type="button" className="auth-social-btn" disabled title="Apple sign-in is not yet supported by the backend">
-                <span className="auth-social-icon"></span>
-                <span>Continue with Apple</span>
-              </button>
             </div>
           </>
         ) : null}
+        <div className="auth-divider">just looking around?</div>
+        <DemoButton variant="ghost" />
       </form>
     </div>
   )

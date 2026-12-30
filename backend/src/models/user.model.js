@@ -36,8 +36,10 @@ const userSchema = new mongoose.Schema({
    password: {
       type: String,
 
+      // A demo account has no password on purpose: nobody can log in to it
+      // later, and the "forgot password" mails skip it.
       required: function () {
-         return !this.googleId;
+         return !this.googleId && !this.isDemo;
       },
 
       default: null,
@@ -68,6 +70,11 @@ const userSchema = new mongoose.Schema({
 
       default: 'local'
 
+   },
+   // Made by "Try the demo", deleted again after a day (demo.service.js).
+   isDemo: {
+      type: Boolean,
+      default: false
    },
    refreshToken: {
       type: String,
@@ -318,4 +325,9 @@ userSchema.index({
    role: 1,
    'artistVerification.status': 1
 });
+// Only holds the demo accounts, to find the oldest ones.
+userSchema.index(
+   { createdAt: 1 },
+   { partialFilterExpression: { isDemo: true } }
+);
 module.exports = mongoose.model('User', userSchema);
