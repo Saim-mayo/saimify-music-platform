@@ -55,9 +55,9 @@ export default function Users() {
                 <td>{u.role || 'user'}</td>
                 <td>{u.subscription?.plan || 'free'} / {u.subscription?.status || 'free'}</td>
                 <td>{u.isBanned ? 'Banned' : 'Active'}</td>
-                <td>
-                  <button type="button" onClick={() => toggleBan(u)}>{u.isBanned ? 'Unban' : 'Ban'}</button>
-                  <button type="button" onClick={() => cancelSubscription(u)} disabled={!u.subscription?.stripeSubscriptionId}>Cancel Subscription</button>
+                <td className="admin-row-buttons">
+                  <button type="button" className={`btn btn-compact ${u.isBanned ? 'btn-ghost' : 'btn-danger'}`} onClick={() => toggleBan(u)}>{u.isBanned ? 'Unban' : 'Ban'}</button>
+                  <button type="button" className="btn btn-ghost btn-compact" onClick={() => cancelSubscription(u)} disabled={!u.subscription?.stripeSubscriptionId}>Cancel subscription</button>
                 </td>
               </tr>
             ))}

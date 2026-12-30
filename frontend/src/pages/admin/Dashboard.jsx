@@ -24,7 +24,7 @@ export default function Dashboard() {
         <header className="admin-dashboard-hero">
           <div>
             <span className="section-kicker">Control room</span>
-            <h1>Good evening, admin.</h1>
+            <h1>Welcome back, admin.</h1>
             <p className="subtitle">Keep the catalog healthy, the community moving, and every decision visible.</p>
           </div>
           <div className="admin-dashboard-pulse" aria-label="Audit status">
@@ -62,12 +62,11 @@ export default function Dashboard() {
           <div className="admin-action-grid">
             {quickActions.map((action) => (
               <Link key={action.to} to={action.to} className={`admin-action-card admin-action-card--${action.tone}`}>
-                <span className="admin-action-index" aria-hidden="true">+</span>
                 <span className="admin-action-copy">
                   <strong>{action.label}</strong>
                   <span>{action.detail}</span>
                 </span>
-                <span className="admin-action-arrow" aria-hidden="true">-&gt;</span>
+                <span className="admin-action-arrow" aria-hidden="true">→</span>
               </Link>
             ))}
           </div>
