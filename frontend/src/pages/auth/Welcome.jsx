@@ -3,7 +3,7 @@ import { DemoButton } from '@/components/common'
 import SaimifyLogo from '@/components/SaimifyLogo'
 import { runtime } from '@/config/runtime'
 
-const creatorName = 'Saim Khan'
+const creatorName = 'Muhammad Saim Akhtar'
 const creatorProfileUrl = runtime.creatorProfileUrl
 
 export default function Welcome() {
@@ -36,8 +36,8 @@ export default function Welcome() {
             href={creatorProfileUrl}
             target="_blank"
             rel="noreferrer"
-            aria-label="Open Saim Khan's profile"
-            title="Open Saim Khan's profile"
+            aria-label="Open Muhammad Saim Akhtar's profile"
+            title="Open Muhammad Saim Akhtar's profile"
           >
             {creatorName}
           </a>

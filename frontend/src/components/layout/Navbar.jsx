@@ -93,7 +93,7 @@ export default function Navbar() {
           <SaimifyLogo size={40} className="brand-mark" aria-hidden="true" />
           <span className="brand-copy">
             <span className="brand-title">Saimify</span>
-            <span className="brand-owner">by Saim Khan</span>
+            <span className="brand-owner">by Muhammad Saim Akhtar</span>
           </span>
         </Link>
         <div className="topbar-actions">
@@ -131,7 +131,7 @@ export default function Navbar() {
             <SaimifyLogo size={40} className="brand-mark" aria-hidden="true" />
             <span className="brand-copy">
               <span className="brand-title">Saimify</span>
-              <span className="brand-owner">by Saim Khan</span>
+              <span className="brand-owner">by Muhammad Saim Akhtar</span>
             </span>
           </Link>
         )}
