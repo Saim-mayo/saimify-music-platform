@@ -47,6 +47,8 @@ export default function Welcome() {
           <Link className="btn auth-welcome-primary" to="/register">Get Started</Link>
           <Link className="btn btn-ghost auth-welcome-secondary" to="/login">Log in</Link>
         </div>
+
+        <a className="creator-signature-meta" href="/privacy.html">Privacy policy</a>
       </div>
     </div>
   )
