@@ -1,8 +1,9 @@
 const Notification = require('../models/notification.model');
 const logger = require('../config/logger');
 
-// Fire-and-forget everywhere it's called — a notification failure must
-// never fail the payment/auth/admin flow that triggered it.
+// Never throws: a notification failure must not fail the payment/auth/admin
+// flow that triggered it. Still await it, because on serverless hosting work
+// that is left over after the answer may never finish.
 const createNotification = async ({ userId, type, title, message, data = {}, session }) => {
    try {
       const eventId = data?.stripeEventId;

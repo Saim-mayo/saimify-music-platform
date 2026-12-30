@@ -13,9 +13,23 @@ const apiClient = axios.create({
   timeout: 20000,
 })
 
+const UPLOAD_TIMEOUT_MS = 120000
+
+// The hosting refuses requests above 4.5 MB with an answer of its own that says
+// nothing useful to the user, so stop them here.
+const prepareUpload = (config) => {
+  const bytes = [...config.data.values()].reduce((sum, value) => sum + (value.size || 0), 0)
+  if (bytes > runtime.maxUploadMb * 1024 * 1024) {
+    const message = `Your files are too large. The limit is ${runtime.maxUploadMb} MB in total.`
+    throw Object.assign(new Error(message), { response: { status: 413, data: { message } } })
+  }
+  config.timeout = UPLOAD_TIMEOUT_MS
+}
+
 // The free server sleeps when nobody uses it. Hold the first requests back until
 // it is awake, otherwise the first visitor only sees errors.
 apiClient.interceptors.request.use(async (config) => {
+  if (config.data instanceof FormData) prepareUpload(config)
   await waitForServer()
   return config
 })

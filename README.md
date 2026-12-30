@@ -168,43 +168,59 @@ If you expose your backend through a public tunnel (ngrok) for sharing, either:
 
 ## Production
 
-The repository includes a production API image and a Compose deployment for the
-API plus MongoDB. Before deploying:
+### Vercel (the live site)
 
-1. Copy `backend/.env.example` to `.env` and replace every placeholder with
-   production values. Set `NODE_ENV=production`, live Stripe keys/webhook mode,
-   the public frontend URL, and the frontend origin in `ALLOWED_ORIGINS`.
-2. Build the frontend with `VITE_API_BASE_URL` set to the public API base URL
-   including `/api`, and deploy the generated `frontend/dist` to a static host.
+One Vercel project serves the front end and the API under the same address.
+`vercel.json` builds the front end and sends every `/api` request to
+`api/index.js`, which runs the Express app as a function.
 
-For the current Railway backend, the Vercel configuration proxies frontend
-API requests through the Vercel origin and points OAuth at:
+1. Import the repository in Vercel. Leave the root directory empty.
+2. Add the variables of `backend/.env.example` under Settings, Environment
+   Variables, with these differences:
+   - `CLIENT_URL` and `ALLOWED_ORIGINS`: the address of the site.
+   - `GOOGLE_CALLBACK_URL`: `<site>/api/auth/google/callback`. The same address
+     has to be an authorized redirect URI in the Google Cloud Console.
+   - `STRIPE_SUCCESS_URL` and `STRIPE_CANCEL_URL`:
+     `<site>/billing?checkout=success` and `<site>/billing?checkout=cancel`.
+   - Add `NODEJS_HELPERS=0`. Otherwise Vercel reads the request body before
+     Express does, and the Stripe signature check needs the original body.
+   - Leave out `NODE_ENV` and `PORT`. Vercel sets them, and with
+     `NODE_ENV=production` the build would not install the build tools.
+3. In Stripe, point the webhook to `<site>/api/webhook`.
+4. Deploy again after every change of a variable.
 
-- API upstream: `https://saimify-music-platform-production-ae13.up.railway.app/api`
-- OAuth: `https://saimify-music-platform-production-ae13.up.railway.app`
+Good to know:
 
-After the first Vercel deployment, add the exact Vercel origin (for example,
-`https://your-project.vercel.app`) to Railway's `ALLOWED_ORIGINS` variable. If
-the Vercel domain changes, update that Railway variable and redeploy the API.
-The backend `CLIENT_URL` should also be the final Vercel origin so email links
-and Stripe redirects return to the deployed frontend.
-3. Start the API and MongoDB with:
+- Vercel accepts 4.5 MB per request, so the front end stops uploads above 4 MB
+  (`VITE_MAX_UPLOAD_MB`).
+- The request limits are counted in memory, so every instance of the function
+  has its own count.
+- `regions` in `vercel.json` should be the region of the database.
+
+### Docker (own server)
+
+The repository also includes an API image and a Compose file for the API plus
+MongoDB.
+
+1. Copy `backend/.env.example` to `.env` and replace every placeholder. Set
+   `NODE_ENV=production`, the public front end address in `CLIENT_URL` and the
+   front end origin in `ALLOWED_ORIGINS`.
+2. Build the front end with `VITE_API_BASE_URL` set to the public API address
+   including `/api`, and put `frontend/dist` on a static host.
+3. Start the API and MongoDB:
 
 ```bash
 docker compose up -d --build
 ```
 
-The API container waits for MongoDB health and exposes `/health` on port 3000.
-Configure your reverse proxy or platform health check to use that endpoint.
+The API container waits for MongoDB and exposes `/health` on port 3000. Use
+that endpoint for the health check of your reverse proxy or platform.
 
-For a non-container production server:
+Without a container:
 
 ```bash
 npm start
 ```
-
-For production deployments, set `NODE_ENV=production` and ensure your
-`ALLOWED_ORIGINS` is configured correctly.
 
 ## Testing
 

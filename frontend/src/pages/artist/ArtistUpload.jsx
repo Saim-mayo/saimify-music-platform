@@ -3,6 +3,7 @@ import { Skeleton, Toast } from '@/components/common'
 import { Artwork } from '@/components/ui'
 import { useAuthStore } from '@/store'
 import useArtistContent from '@/features/artist/useArtistContent'
+import { runtime } from '@/config/runtime'
 
 const getUploadErrorMessage = (err) => {
   const responseMessage = err?.response?.data?.message
@@ -311,6 +312,7 @@ export default function ArtistUpload() {
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
                 buttonLabel="Choose audio"
                 placeholder="No audio selected"
+                note={`MP3 or WAV. Song and cover together can be ${runtime.maxUploadMb} MB.`}
               />
             </div>
         <div className="field">
