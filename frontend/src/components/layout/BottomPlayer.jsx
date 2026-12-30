@@ -21,7 +21,7 @@ export default function BottomPlayer() {
     repeatEnabled, shuffleEnabled, volume, muted,
     togglePlay, toggleRepeat, toggleShuffle, refreshQueue,
     setDuration, setProgress, seekTo, skipBy, skipNext, skipPrevious,
-    registerAudioElement, setVolume, toggleMute,
+    registerAudioElement, setVolume, toggleMute, closeVideo, clearPlaybackQueue,
   } = usePlayerStore()
   const { liked: isLiked, handleLikeToggle } = useSongActions(currentTrack)
 
@@ -124,6 +124,16 @@ export default function BottomPlayer() {
     skipBy(seconds)
   }
 
+  // Stops the sound and puts the player away, like the stop button of the full player.
+  const handleStop = async () => {
+    closeVideo()
+    try {
+      await clearPlaybackQueue()
+    } catch (error) {
+      dispatchErrorToast(error, 'Unable to stop playback right now.')
+    }
+  }
+
   const handleExpandPlayer = () => {
     navigate('/player', { state: { from: location.pathname } })
   }
@@ -171,6 +181,7 @@ export default function BottomPlayer() {
           <button type="button" className="btn btn-secondary btn-prev" onClick={skipPrevious} aria-label="Previous track" title="Previous track"><Icon name="previous" size={18} strokeWidth={1.8} /></button>
           <button type="button" className="btn btn-primary btn-play" onClick={togglePlay} aria-label={isPlaying ? 'Pause track' : 'Play track'} title={isPlaying ? 'Pause track' : 'Play track'}>{isPlaying ? <Icon name="pause" size={18} strokeWidth={1.8} /> : <Icon name="play" size={18} strokeWidth={1.8} style={{ transform: 'translateX(1px)' }} />}</button>
           <button type="button" className="btn btn-secondary btn-next" onClick={skipNext} aria-label="Next track" title="Next track"><Icon name="next" size={18} strokeWidth={1.8} /></button>
+          <button type="button" className="btn btn-secondary btn-stop" onClick={handleStop} aria-label="Stop playback" title="Stop playback"><Icon name="stop" size={18} strokeWidth={1.8} /></button>
           <button type="button" className="btn btn-tertiary btn-skip-forward" onClick={() => handleSkip(30)} aria-label="Skip forward 30 seconds" title="Forward 30s">+30</button>
           <button type="button" className={`btn btn-secondary btn-shuffle${shuffleEnabled ? ' is-active' : ''}`} onClick={toggleShuffle} aria-label={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'} title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}><Icon name="shuffle" size={18} strokeWidth={1.8} /></button>
           <button type="button" className={`btn btn-tertiary btn-repeat${repeatEnabled ? ' active-control' : ''}`} onClick={toggleRepeat} aria-label="Toggle repeat" title="Toggle repeat"><Icon name="repeat" size={18} strokeWidth={1.8} /></button>

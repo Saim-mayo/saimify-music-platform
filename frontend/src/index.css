@@ -2169,7 +2169,6 @@ p { color: var(--muted); }
 .player-controls .btn-skip-forward,
 .player-controls .btn-expand,
 .player-controls .btn-queue,
-.player-controls .btn-stop,
 .player-volume-controls {
   display: none;
 }
@@ -2191,6 +2190,7 @@ p { color: var(--muted); }
 .player-controls .btn-prev { order: 2; }
 .player-controls .btn-play { order: 3; }
 .player-controls .btn-next { order: 4; }
+.player-controls .btn-stop { order: 4; }
 .player-controls .btn-skip-forward { order: 5; }
 .player-controls .btn-shuffle { order: 6; }
 .player-controls .btn-repeat { order: 7; }
@@ -3522,3 +3522,10 @@ p { color: var(--muted); }
 }
 /* Pictures of YouTube are shown whole, never cut (rule of YouTube). */
 img[src^="https://i.ytimg.com/"] { object-fit: contain !important; }
+
+/* A phone has no mouse. If a tap brings something hidden into view, iOS shows it
+   and drops the click, so a card needed two taps. Here the menu is always there. */
+@media (hover: none) {
+  .home-media-card-menu-wrap,
+  .media-card-menu-wrap { opacity: 1; visibility: visible; pointer-events: auto; }
+}
