@@ -164,7 +164,7 @@ describe('GET /api/queue/current', () => {
    it('returns the song at currentIndex', async () => {
       const { cookie, user } = await createAuthedUser();
       const songA = await createSong(user._id, { title: 'A' });
-      const songB = await createSong(user._id, { title: 'B' });
+      const songB = await createSong(user._id, { title: 'B', playCount: 32 });
       await Queue.create({ user: user._id, queue: [songA._id, songB._id], currentIndex: 1 });
 
       const res = await request(app).get('/api/queue/current').set('Cookie', [cookie]);
@@ -172,6 +172,7 @@ describe('GET /api/queue/current', () => {
       expect(res.status).toBe(200);
       expect(res.body.currentIndex).toBe(1);
       expect(res.body.song.title).toBe('B');
+      expect(res.body.song.playCount).toBe(32);
    });
 });
 

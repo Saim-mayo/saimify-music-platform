@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAlbumById, getApiErrorMessage, getMyLikedSongs, likeSong, recordPlay, unlikeSong, unwrapCollection, unwrapEntity } from '@/api'
+import { getAlbumById, getApiErrorMessage, getMyLikedSongs, likeSong, unlikeSong, unwrapCollection, unwrapEntity } from '@/api'
 
 export function useAlbumData(albumId) {
   const [album, setAlbum] = useState(null)
@@ -49,7 +49,7 @@ export function useAlbumData(albumId) {
     }
   }, [likedTrackIds])
 
-  return { album, likedTrackIds, loading, error, setError, reload, toggleLike, recordPlay }
+  return { album, likedTrackIds, loading, error, setError, reload, toggleLike }
 }
 
 export default useAlbumData

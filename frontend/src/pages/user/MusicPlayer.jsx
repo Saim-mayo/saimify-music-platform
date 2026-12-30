@@ -66,19 +66,21 @@ export default function MusicPlayer() {
   const [artistAvatarFailed, setArtistAvatarFailed] = useState(false)
   const [toast, setToast] = useState({ message: '', tone: 'info' })
 
+  // Ids and not currentTrack: that changes when its number of plays arrives,
+  // and these two answers would be loaded a second time.
+  const trackId = currentTrack?._id
+  const artistId = getArtistId(currentTrack)
+
   useEffect(() => {
-    if (!currentTrack) return
-    const trackId = currentTrack._id || currentTrack.id
     if (!trackId) return
     getSongLikes(trackId)
       .then((data) => {
         setLiked(Boolean(data?.hasLikes))
       })
       .catch(() => setLiked(false))
-  }, [currentTrack, getSongLikes])
+  }, [trackId, getSongLikes])
 
   useEffect(() => {
-    const artistId = getArtistId(currentTrack)
     if (!artistId) {
       const resetTimer = window.setTimeout(() => setArtistSongs([]), 0)
       return () => window.clearTimeout(resetTimer)
@@ -113,7 +115,7 @@ export default function MusicPlayer() {
       active = false
       window.clearTimeout(timer)
     }
-  }, [currentTrack, getSongsByArtist])
+  }, [artistId, getSongsByArtist])
 
   const handleDismiss = () => {
     const previousPath = location.state?.from || '/home'
@@ -121,7 +123,6 @@ export default function MusicPlayer() {
   }
 
   const handleLikeToggle = async () => {
-    const trackId = currentTrack?._id || currentTrack?.id
     if (!trackId) return
     setLoadingLike(true)
     const wasLiked = liked
@@ -165,7 +166,6 @@ export default function MusicPlayer() {
   }
 
   const handleDownload = async () => {
-    const trackId = currentTrack?._id || currentTrack?.id
     if (!trackId || currentTrack?.allowDownload === false) {
       setToast({ message: 'Downloads require a Pro plan or aren\'t enabled for this track.', tone: 'error' })
       return
@@ -416,7 +416,7 @@ export default function MusicPlayer() {
               <strong>{currentTrack.title}</strong>
               <span>{artistName}</span>
             </div>
-            <span>{currentTrack.playCount || 0}</span>
+            <span>{currentTrack.playCount ?? '—'}</span>
             <div className="player-track-status">
               {trackStatusLabel ? <span className="player-track-badge">✓</span> : null}
               <span>{displayDurationLabel || '—'}</span>

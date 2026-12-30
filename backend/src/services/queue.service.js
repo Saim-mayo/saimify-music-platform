@@ -7,16 +7,7 @@ const populateQueueDocument = async (queueDoc) => {
    if (!queueDoc) return queueDoc
    return queueDoc.populate({
       path: 'queue',
-      select: 'title artist artistName coverUrl visibility',
-      populate: { path: 'artist', select: 'username avatar' }
-   })
-}
-
-const populateQueueArtistData = async (queueDoc) => {
-   if (!queueDoc) return queueDoc
-   return queueDoc.populate({
-      path: 'queue',
-      select: 'title artist artistName coverUrl visibility',
+      select: 'title artist artistName coverUrl visibility playCount',
       populate: { path: 'artist', select: 'username avatar' }
    })
 }
@@ -59,7 +50,7 @@ const addToQueueService = async ({ userId, songId }) => {
 const getCurrentSongService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
-   const populatedQueueDoc = await populateQueueArtistData(queueDoc);
+   const populatedQueueDoc = await populateQueueDocument(queueDoc);
 
    if (!populatedQueueDoc || populatedQueueDoc.queue.length === 0) {
       return {
@@ -173,7 +164,7 @@ const prevSongService = async (userId) => {
 const allSongsService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
-   const populatedQueueDoc = await populateQueueArtistData(queueDoc);
+   const populatedQueueDoc = await populateQueueDocument(queueDoc);
 
    if (!populatedQueueDoc || populatedQueueDoc.queue.length === 0) {
       return [];

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getMyLikedSongs, getSongLikes, likeSong, recordPlay, unlikeSong } from '@/api'
+import { getMyLikedSongs, getSongLikes, likeSong, unlikeSong } from '@/api'
 import { usePlayerStore } from '@/store'
-import { dispatchErrorToast } from '@/utils/toast'
 
 export default function useSongActions(song) {
   const [liked, setLiked] = useState(false)
@@ -59,15 +58,9 @@ export default function useSongActions(song) {
     }
   }
 
-  const handlePlay = async () => {
-    if (!song || !songId) return
-
-    try {
-      await recordPlay(songId)
-      playTrack(song, [song], 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+  // songs: the list the song is in. The next one of it plays after this song.
+  const handlePlay = (songs = [song]) => {
+    if (songId) playTrack(song, songs, songs.indexOf(song))
   }
 
   const handleQueue = async () => {

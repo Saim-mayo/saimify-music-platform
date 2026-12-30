@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getApiErrorMessage, getTrending, recordPlay, searchArtists, searchSongs, unwrapCollection } from '@/api'
+import { getApiErrorMessage, getTrending, searchArtists, searchSongs, unwrapCollection } from '@/api'
 
 export function useSearchData(query, genre, retryKey, onRecentSearch) {
   const [songs, setSongs] = useState([])
@@ -58,7 +58,7 @@ export function useSearchData(query, genre, retryKey, onRecentSearch) {
     return () => { cancelled = true }
   }, [genre, onRecentSearch, query, retryKey])
 
-  return { songs, artists, loading, error, trending, trendingLoading, trendingError, reloadTrending, setSongs, setArtists, setError, setLoading, recordPlay }
+  return { songs, artists, loading, error, trending, trendingLoading, trendingError, reloadTrending, setSongs, setArtists, setError, setLoading }
 }
 
 export default useSearchData

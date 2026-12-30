@@ -49,7 +49,6 @@ export {
 	getMySongs,
 	getSongsByArtist,
 	getTrending,
-	playSong,
 	recordPlay,
 	searchArtists,
 	searchSongs,
@@ -77,5 +76,5 @@ export {
 	removeSongFromPlaylist,
 	updatePlaylist,
 } from './playlist.api'
-export { addToQueue, clearQueue, getCurrentQueue, getFullQueue, nextQueueSong, previousQueueSong, replaceQueue, toggleRepeat, toggleShuffle } from './queue.api'
+export { addToQueue, clearQueue, getCurrentQueue, getFullQueue, replaceQueue, toggleRepeat, toggleShuffle } from './queue.api'
 export { unwrapCollection, unwrapEntity } from './response'

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const mockMusicFindOne = jest.fn();
+const mockMusicFindByIdAndUpdate = jest.fn();
 const mockMusicFind = jest.fn();
 const mockMusicCountDocuments = jest.fn();
 const mockMusicCreate = jest.fn();
@@ -24,6 +25,7 @@ const buildQuery = () => ({
 
 jest.mock('../src/models/music.model', () => ({
    findOne: mockMusicFindOne,
+   findByIdAndUpdate: mockMusicFindByIdAndUpdate,
    find: mockMusicFind,
    countDocuments: mockMusicCountDocuments,
    create: mockMusicCreate
@@ -169,13 +171,18 @@ describe('music.service', () => {
    });
 
    it('plays a song and records history', async () => {
-      const mockSong = { _id: 'song-1', playCount: 0, save: jest.fn().mockResolvedValue(true) };
-      mockMusicFindOne.mockResolvedValue(mockSong);
+      const mockSong = { _id: 'song-1', playCount: 1 };
+      mockMusicFindOne.mockResolvedValue({ _id: 'song-1', playCount: 0 });
+      mockMusicFindByIdAndUpdate.mockResolvedValue(mockSong);
       mockHistoryUpdateOne.mockResolvedValue({});
 
       const result = await playSongService({ songId: '507f1f77bcf86cd799439011', userId: 'user-1' });
 
-      expect(mockSong.save).toHaveBeenCalledTimes(1);
+      expect(mockMusicFindByIdAndUpdate).toHaveBeenCalledWith(
+         '507f1f77bcf86cd799439011',
+         { $inc: { playCount: 1 } },
+         { returnDocument: 'after' }
+      );
       expect(mockHistoryUpdateOne).toHaveBeenCalledWith(
          { user: 'user-1', song: 'song-1' },
          { $set: { playedAt: expect.any(Date) } },

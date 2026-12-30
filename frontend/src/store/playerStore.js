@@ -1,17 +1,22 @@
 import { create } from 'zustand'
-import { addToQueue, apiClient, clearQueue, getCurrentQueue, getFullQueue, nextQueueSong, previousQueueSong, replaceQueue, toggleRepeat as updateRepeat, toggleShuffle as updateShuffle } from '@/api'
+import { addToQueue, apiClient, clearQueue, getCurrentQueue, getFullQueue, recordPlay, replaceQueue, toggleRepeat as updateRepeat, toggleShuffle as updateShuffle } from '@/api'
 import { dispatchErrorToast } from '@/utils/toast'
 import { isSameStreamUrl } from './audioUrlUtils'
 import { normalizeTrack } from '@/domain/media'
 
-const authorizeAndLoadAudio = async (audio, track, shouldPlay = false) => {
+// false from the moment a song is loaded, or has ended, until its sound starts.
+// Then the play is counted. The sound counts and not the button: the next song
+// starts without one, and a song that may not be played makes no sound.
+let isPlayCounted = true
+
+const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) => {
   if (!audio || !track?._id || !track.streamUrl) return false
 
   // Not currentSrc: that keeps the old address after src was removed.
-  const isSameTrack = isSameStreamUrl(audio.src, track.streamUrl)
+  const isLoaded = () => isSameStreamUrl(audio.src, track.streamUrl)
 
   // Only reload if the track source has changed
-  if (!isSameTrack) {
+  if (!isLoaded()) {
     audio.pause()
     audio.removeAttribute('src')
     audio.load()
@@ -20,15 +25,21 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay = false) => {
   try {
     await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
   } catch (error) {
-    dispatchErrorToast(error)
+    if (isStillChosen()) dispatchErrorToast(error)
     return false
   }
+
+  // Answers can come in another order than the clicks. A late one must not
+  // start its song over the one that was chosen after it.
+  if (!isStillChosen()) return false
 
   try {
     // Only set src and load if it's a different track, or if the same track
     // stopped with an error. Then it goes on where it stopped.
+    const isSameTrack = isLoaded()
     if (!isSameTrack || audio.error) {
       const startAt = isSameTrack ? audio.currentTime : 0
+      if (!isSameTrack) isPlayCounted = false
       audio.src = track.streamUrl
       audio.load()
       if (startAt > 0) audio.currentTime = startAt
@@ -47,11 +58,26 @@ const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false) => {
   const audio = get().audioElement
   const track = get().currentTrack
   if (!audio || !track?.streamUrl) return false
-  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay)
-  if (!authorized && get().currentTrack?._id === track?._id) {
+  const isStillChosen = () => get().currentTrack?._id === track._id
+  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay, isStillChosen)
+  if (!authorized && isStillChosen()) {
     set({ isPlaying: false })
   }
   return authorized
+}
+
+// Plays another place of the queue. The list is already here, so nobody has to
+// ask the server what comes next. It only gets to know the new place.
+const playFromQueue = async (set, get, index) => {
+  const { queue, currentIndex } = get()
+  if (index === currentIndex) {
+    get().seekTo(0)
+    return
+  }
+
+  set({ currentTrack: queue[index], currentIndex: index, progress: 0, duration: 0, isPlaying: true, error: '' })
+  replaceQueue({ queue: queue.map((entry) => entry?._id).filter(Boolean), currentIndex: index }).catch(() => {})
+  await ensureCurrentTrackLoaded(set, get, true)
 }
 
 export const usePlayerStore = create((set, get) => ({
@@ -80,8 +106,9 @@ export const usePlayerStore = create((set, get) => ({
     // detach previous listeners if present
     try {
       if (prev && prev._playerListeners) {
-        const { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, failed } = prev._playerListeners
+        const { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, soundStarted, failed } = prev._playerListeners
         prev.removeEventListener('play', playbackStarted)
+        prev.removeEventListener('playing', soundStarted)
         prev.removeEventListener('pause', playbackPaused)
         prev.removeEventListener('timeupdate', timeupdate)
         prev.removeEventListener('loadedmetadata', loadedmetadata)
@@ -128,6 +155,19 @@ export const usePlayerStore = create((set, get) => ({
       set({ isPlaying: false })
     }
 
+    const soundStarted = () => {
+      const { currentTrack: track } = get()
+      if (isPlayCounted || !track || !isSameStreamUrl(audioElement.src, track.streamUrl)) return
+
+      isPlayCounted = true
+      recordPlay(track._id)
+        .then(({ playCount }) => {
+          const { currentTrack } = get()
+          if (currentTrack?._id === track._id) set({ currentTrack: { ...currentTrack, playCount } })
+        })
+        .catch(() => {})
+    }
+
     const loadedmetadata = () => {
       try {
         const nextDuration = Number(audioElement.duration) || 0
@@ -140,8 +180,9 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const ended = () => {
+      isPlayCounted = false
       try {
-        set({ progress: 0 })
+        set({ progress: 0, isPlaying: false })
         if (get().repeatEnabled) {
           audioElement.currentTime = 0
           audioElement.play().catch(() => {})
@@ -177,13 +218,14 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     audioElement.addEventListener('play', playbackStarted)
+    audioElement.addEventListener('playing', soundStarted)
     audioElement.addEventListener('pause', playbackPaused)
     audioElement.addEventListener('timeupdate', timeupdate)
     audioElement.addEventListener('loadedmetadata', loadedmetadata)
     audioElement.addEventListener('ended', ended)
     audioElement.addEventListener('error', failed)
     // attach for future cleanup
-    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, failed }
+    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, soundStarted, failed }
 
     set({ audioElement })
 
@@ -474,60 +516,30 @@ export const usePlayerStore = create((set, get) => ({
     }
   },
 
-  playNextTrack() {
-    const { queue, currentIndex, repeatEnabled, shuffleEnabled, currentTrack } = get()
-    if (!queue.length) {
-      if (repeatEnabled && currentTrack) {
-        set({ isPlaying: true, progress: 0 })
-      } else {
-        set({ isPlaying: false })
-      }
-      return currentTrack
-    }
+  async skipNext() {
+    const { queue, currentIndex, repeatEnabled, shuffleEnabled } = get()
 
     let nextIndex = currentIndex + 1
     if (shuffleEnabled && queue.length > 1) {
-      let candidate = Math.floor(Math.random() * queue.length)
-      while (candidate === currentIndex && queue.length > 1) {
-        candidate = Math.floor(Math.random() * queue.length)
-      }
-      nextIndex = candidate
-    } else if (nextIndex >= queue.length) {
-      nextIndex = repeatEnabled ? 0 : currentIndex
+      do {
+        nextIndex = Math.floor(Math.random() * queue.length)
+      } while (nextIndex === currentIndex)
+    } else if (nextIndex >= queue.length && repeatEnabled) {
+      nextIndex = 0
     }
 
-    const nextTrack = queue[nextIndex]
-    if (!nextTrack) {
-      set({ isPlaying: false })
-      return null
-    }
-
-    set({ currentTrack: nextTrack, currentIndex: nextIndex, progress: 0, isPlaying: true, error: '' })
-    const queueIds = queue.map((entry) => entry?._id).filter(Boolean)
-    if (queueIds.length) {
-      replaceQueue({ queue: queueIds, currentIndex: nextIndex }).catch(() => {})
-    }
-    return nextTrack
+    // After the last song nothing comes, and the player stays where it is.
+    if (queue[nextIndex]) await playFromQueue(set, get, nextIndex)
   },
 
-  playPreviousTrack() {
+  // Before the first song nothing comes either, so that one starts again.
+  async skipPrevious() {
     const { queue, currentIndex, repeatEnabled } = get()
-    if (!queue.length) return null
 
     let previousIndex = currentIndex - 1
-    if (previousIndex < 0) {
-      previousIndex = repeatEnabled ? queue.length - 1 : 0
-    }
+    if (previousIndex < 0) previousIndex = repeatEnabled ? queue.length - 1 : 0
 
-    const previousTrack = queue[previousIndex]
-    if (!previousTrack) return null
-
-    set({ currentTrack: previousTrack, currentIndex: previousIndex, progress: 0, isPlaying: true, error: '' })
-    const queueIds = queue.map((entry) => entry?._id).filter(Boolean)
-    if (queueIds.length) {
-      replaceQueue({ queue: queueIds, currentIndex: previousIndex }).catch(() => {})
-    }
-    return previousTrack
+    if (queue[previousIndex]) await playFromQueue(set, get, previousIndex)
   },
 
   setQueue(queue, index = 0) {
@@ -628,56 +640,6 @@ export const usePlayerStore = create((set, get) => ({
       }
       const message = error?.response?.data?.message || 'Unable to load your queue.'
       set({ error: message, loadingQueue: false })
-      throw error
-    }
-  },
-
-  async skipNext() {
-    try {
-      const response = await nextQueueSong()
-      const { queue } = get()
-      const nextIndex = Number.isInteger(response?.currentIndex) ? response.currentIndex : get().currentIndex
-      const nextTrack = queue[nextIndex]
-      if (nextTrack) {
-        set({ currentTrack: nextTrack, currentIndex: nextIndex, progress: 0, duration: 0, isPlaying: true, error: '' })
-        await ensureCurrentTrackLoaded(set, get, true)
-      } else {
-        set({ isPlaying: false, error: '' })
-      }
-      return response
-    } catch (error) {
-      const nextTrack = get().playNextTrack()
-      if (nextTrack) {
-        await ensureCurrentTrackLoaded(set, get, true)
-        return nextTrack
-      }
-      const message = error?.response?.data?.message || 'Unable to skip to the next track.'
-      set({ error: message })
-      throw error
-    }
-  },
-
-  async skipPrevious() {
-    try {
-      const response = await previousQueueSong()
-      const { queue } = get()
-      const previousIndex = Number.isInteger(response?.currentIndex) ? response.currentIndex : get().currentIndex
-      const previousTrack = queue[previousIndex]
-      if (previousTrack) {
-        set({ currentTrack: previousTrack, currentIndex: previousIndex, progress: 0, duration: 0, isPlaying: true, error: '' })
-        await ensureCurrentTrackLoaded(set, get, true)
-      } else {
-        set({ isPlaying: false, error: '' })
-      }
-      return response
-    } catch (error) {
-      const previousTrack = get().playPreviousTrack()
-      if (previousTrack) {
-        await ensureCurrentTrackLoaded(set, get, true)
-        return previousTrack
-      }
-      const message = error?.response?.data?.message || 'Unable to go to the previous track.'
-      set({ error: message })
       throw error
     }
   },

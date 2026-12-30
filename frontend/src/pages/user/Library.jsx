@@ -14,7 +14,7 @@ export default function Library() {
   const location = useLocation()
   const { user } = useAuthStore()
   const { playTrack, currentTrack, isPlaying, togglePlay } = usePlayerStore()
-  const { createPlaylist, deletePlaylist, recordPlay } = useUserActions()
+  const { createPlaylist, deletePlaylist } = useUserActions()
   const canViewCatalog = isArtistApproved(user)
   const { playlists, songCatalog, likedSongs, loading, error, reload } = useLibraryData({
     canViewCatalog,
@@ -106,28 +106,13 @@ export default function Library() {
     }
   }
 
-  const handlePlaySong = async (song, index = 0) => {
-    if (!song) return
-    const songId = getTrackId(song)
-    if (!songId) return
-    try {
-      await recordPlay(songId)
-      playTrack(song, [song], index)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+  const handlePlaySong = (index) => {
+    playTrack(filteredCatalog[index], filteredCatalog, index)
   }
 
-  const handlePlayPlaylist = async (playlist) => {
+  const handlePlayPlaylist = (playlist) => {
     const songs = Array.isArray(playlist?.songs) ? playlist.songs : []
-    if (!songs.length) return
-    const firstSong = songs[0]
-    try {
-      await recordPlay(firstSong?._id || firstSong?.id)
-      playTrack(firstSong, songs, 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+    if (songs.length) playTrack(songs[0], songs, 0)
   }
 
   return (
@@ -334,17 +319,17 @@ export default function Library() {
                       index={index}
                       isActive={isActive}
                       isActivePlaying={isActivePlaying}
-                      onPlay={() => handlePlaySong(song, index)}
+                      onPlay={() => handlePlaySong(index)}
                       onTogglePlayback={() => {
                         if (isActivePlaying) {
                           togglePlay()
                           return
                         }
-                        handlePlaySong(song, index)
+                        handlePlaySong(index)
                       }}
                       trailing={(
                         <>
-                          <button type="button" className="btn btn-ghost btn-compact library-catalog-action" onClick={(event) => { event.stopPropagation(); if (isActivePlaying) { togglePlay(); } else { handlePlaySong(song, index) } }} aria-label={isActivePlaying ? `Pause ${song?.title || 'track'}` : `Play ${song?.title || 'track'}`}>
+                          <button type="button" className="btn btn-ghost btn-compact library-catalog-action" onClick={(event) => { event.stopPropagation(); if (isActivePlaying) { togglePlay(); } else { handlePlaySong(index) } }} aria-label={isActivePlaying ? `Pause ${song?.title || 'track'}` : `Play ${song?.title || 'track'}`}>
                             {isActivePlaying ? 'Pause' : 'Play'}
                           </button>
                           <PlaylistPicker
