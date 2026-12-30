@@ -50,7 +50,7 @@ const {
  *                 example: password123
  *     responses:
  *       201:
- *         description: Account created. Sets accessToken/refreshToken cookies.
+ *         description: Account created. The user can log in after confirming the email address.
  *       400:
  *         description: Validation error
  *       409:

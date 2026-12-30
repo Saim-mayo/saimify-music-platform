@@ -6,7 +6,6 @@ const RefreshToken = require('../models/refreshToken.model');
 
 const HMAC_SECRET = env.REFRESH_TOKEN_HMAC_SECRET;
 const EXPIRY_MS = limits.refreshTokenTtlMs;
-const pendingRotations = new Map();
 
 if (!HMAC_SECRET) {
     throw new Error('REFRESH_TOKEN_HMAC_SECRET env var is required');
@@ -20,13 +19,11 @@ function hashToken(raw) {
 }
 /**
  * Called on every login / register / googleLogin.
- * Creates a brand new token family. Old family tokens remain
- * but become detached (they'll fail lookup by userId matching).
+ * Creates a brand new token family. The families of other logins stay, so
+ * a login on the phone does not end the session on the laptop. Expired
+ * tokens are deleted by MongoDB itself (TTL index on expiresAt).
  */
 async function createTokenFamily(userId) {
-    await RefreshToken.deleteMany({
-        userId
-    });
     const family = crypto.randomUUID();
     const raw = crypto.randomBytes(40).toString('hex');
     const tokenHash = hashToken(raw);
@@ -46,7 +43,8 @@ async function createTokenFamily(userId) {
  * Returns userId if valid, throws descriptive error otherwise.
  * Handles marking old token used and creating the next one.
  */
-async function rotateTokenInternal(rawIncoming) {
+async function rotateToken(rawIncoming) {
+    const now = Date.now();
     const incomingHash = hashToken(rawIncoming);
 
     const newRaw = crypto.createHmac('sha256', HMAC_SECRET).update(`${rawIncoming}:rotation`).digest('hex');
@@ -55,7 +53,16 @@ async function rotateTokenInternal(rawIncoming) {
     // ATOMIC: find AND mark used in one DB operation — no race window
     const existing = await RefreshToken.findOneAndUpdate(
         { tokenHash: incomingHash, used: false },
-        { $set: { used: true, usedAt: new Date(), replacementHash } },
+        {
+            $set: {
+                used: true,
+                usedAt: new Date(now),
+                replacementHash,
+                // Only kept to notice a replay, and no browser has the token
+                // any longer once its cookie has expired.
+                expiresAt: new Date(now + limits.authCookieMaxAgeMs)
+            }
+        },
         { new: false }  // return the document BEFORE update
     );
 
@@ -64,6 +71,12 @@ async function rotateTokenInternal(rawIncoming) {
         // Check if the hash exists at all to differentiate
         const stale = await RefreshToken.findOne({ tokenHash: incomingHash });
         if (stale) {
+            // Two tabs at the same moment, or an answer that got lost on a
+            // bad connection. One token always leads to the same next token,
+            // so it is safe to send that one again.
+            if (stale.usedAt && now - stale.usedAt.getTime() < limits.refreshReuseGraceMs) {
+                return { newRaw, userId: stale.userId };
+            }
             // Token exists but was already used → REPLAY
             await RefreshToken.deleteMany({ userId: stale.userId, family: stale.family });
             throw Object.assign(new Error('TOKEN_REUSE'), { status: 403 });
@@ -87,22 +100,6 @@ async function rotateTokenInternal(rawIncoming) {
     return { newRaw, userId: existing.userId };
 }
 
-async function rotateToken(rawIncoming) {
-    const incomingHash = hashToken(rawIncoming);
-    const pending = pendingRotations.get(incomingHash);
-    if (pending) return pending;
-
-    const rotation = rotateTokenInternal(rawIncoming);
-    pendingRotations.set(incomingHash, rotation);
-
-    try {
-        return await rotation;
-    } finally {
-        if (pendingRotations.get(incomingHash) === rotation) {
-            pendingRotations.delete(incomingHash);
-        }
-    }
-}
 /**
  * Called on logout.
  */

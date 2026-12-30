@@ -105,15 +105,12 @@ export const useAuthStore = create((set, get) => ({
   },
 
   async register(payload) {
+    // No session yet: the user first confirms the email address, then logs in.
     set({ loading: true })
     try {
-      setSessionActive(true)
-      const data = await register(payload)
-      const user = await get().fetchMe()
-      return { ...data, user }
-    } catch (error) {
-      set({ user: null, features: null, isAuthenticated: false, loading: false })
-      throw error
+      return await register(payload)
+    } finally {
+      set({ loading: false })
     }
   },
 
