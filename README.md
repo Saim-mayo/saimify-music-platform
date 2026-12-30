@@ -64,7 +64,7 @@ Some problems on the way, and what the app does about them.
   prepares an account for somebody else's Google login.
 - Component tests for the front end with Vitest and Testing Library, among them a song
   that has to go on when its link runs out.
-- Every pull request runs all checks on GitHub Actions, with Node 20 and 22.
+- Every pull request runs the linter, all tests and the build on GitHub Actions.
 
 ## Run it on your computer
 

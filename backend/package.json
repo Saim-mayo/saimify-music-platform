@@ -9,7 +9,7 @@
     "test:coverage": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --coverage",
     "reconcile:subscriptions": "node src/scripts/reconcileSubscriptions.js",
     "lint": "eslint .",
-    "dev": "npx nodemon server.js",
+    "dev": "node --watch server.js",
     "start": "node server.js"
   },
   "keywords": [],
