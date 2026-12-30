@@ -3,6 +3,13 @@ const Playlist = require('../models/playlist.model');
 const AppError = require('../utils/appError');
 const { uploadFile } = require('./storage.service');
 
+// The songs of a playlist as the app shows them. For a query and for a document.
+const populateSongs = (playlist) => playlist.populate({
+    path: 'songs',
+    select: 'title artist coverUrl',
+    populate: { path: 'artist', select: 'username avatar' }
+});
+
 const createPlaylistService = async ({
     title,
     userId,
@@ -95,11 +102,7 @@ const addSongToPlaylistService = async ({
     playlist.songs.push(songId);
     await playlist.save();
 
-    return playlist.populate({
-        path: 'songs',
-        select: 'title artist coverUrl',
-        populate: { path: 'artist', select: 'username avatar' }
-    });
+    return populateSongs(playlist);
 };
 
 const removeSongFromPlaylistService = async ({
@@ -140,11 +143,7 @@ const removeSongFromPlaylistService = async ({
 
     await playlist.save();
 
-    return playlist.populate({
-        path: 'songs',
-        select: 'title artist coverUrl',
-        populate: { path: 'artist', select: 'username avatar' }
-    });
+    return populateSongs(playlist);
 };
 
 const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
@@ -153,12 +152,7 @@ const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
     const filter = { user: userId };
 
     const [playlists, total] = await Promise.all([
-        Playlist.find(filter)
-            .populate({
-                path: 'songs',
-                select: 'title artist coverUrl',
-                populate: { path: 'artist', select: 'username avatar' }
-            })
+        populateSongs(Playlist.find(filter))
             .sort({ createdAt: -1 })
             .skip((pageNum - 1) * limitNum)
             .limit(limitNum),
@@ -208,7 +202,7 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
 
     await playlist.save();
 
-    return await playlist.populate('songs', 'title artist coverUrl');
+    return populateSongs(playlist);
 };
 
 /**
@@ -222,12 +216,7 @@ const getPlaylistByIdService = async (playlistId, userId) => {
         throw new AppError('Invalid playlistId', 400);
     }
 
-    const playlist = await Playlist.findById(playlistId)
-        .populate({
-            path: 'songs',
-            select: 'title artist coverUrl',
-            populate: { path: 'artist', select: 'username avatar' }
-        })
+    const playlist = await populateSongs(Playlist.findById(playlistId))
         .populate('user', 'username avatar');
 
     if (!playlist) {
