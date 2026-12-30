@@ -3,8 +3,6 @@ const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
-const swaggerUi = require('swagger-ui-express');
-const swaggerSpec = require('./config/swagger');
 const requestId = require('./middlewares/requestId.middleware');
 const httpLogger = require('./middlewares/logger.middleware');
 const blockCrossSiteWrites = require('./middlewares/crossSite.middleware');
@@ -38,6 +36,11 @@ app.use(passport.initialize());
 // with inline scripts/styles, which helmet's default Content-Security-Policy
 // would otherwise block. Everything else still gets the full helmet policy.
 if (env.NODE_ENV !== 'production') {
+   // Loaded here and not at the top: it reads every route file, which would
+   // only slow down the start in production.
+   const swaggerUi = require('swagger-ui-express');
+   const swaggerSpec = require('./config/swagger');
+
    app.use(
       '/api-docs',
       swaggerUi.serve,

@@ -33,7 +33,8 @@ const connectDB = async () => {
       logger.info('Plan cache loaded');
    } catch (error) {
       logger.fatal({ err: error }, 'MongoDB connection failed');
-      process.exit(1);
+      // The caller decides: server.js stops, serverless.js tries again.
+      throw error;
    }
 };
 

@@ -234,7 +234,7 @@ const createSong = asyncHandler(async (req, res) => {
    });
 
    // Notify the uploading artist about their upload
-   createNotification({
+   await createNotification({
       userId: req.user.userId,
       type: 'song_uploaded',
       title: 'Song uploaded',
@@ -409,7 +409,7 @@ const createAlbum = asyncHandler(async (req, res) => {
    });
 
    // Notify the artist about the new album
-   createNotification({
+   await createNotification({
       userId: req.user.userId,
       type: 'album_created',
       title: 'Album created',

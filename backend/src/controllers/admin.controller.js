@@ -273,7 +273,7 @@ const banUser = asyncHandler(async (req, res) => {
    }
 
    // Notify the affected user about the ban
-   createNotification({
+   await createNotification({
       userId: user._id,
       type: 'account_banned',
       title: 'Account banned',
@@ -333,7 +333,7 @@ const unbanUser = asyncHandler(async (req, res) => {
    });
 
    // Notify the affected user about the unban
-   createNotification({
+   await createNotification({
       userId: user._id,
       type: 'account_unbanned',
       title: 'Account unbanned',
@@ -420,7 +420,7 @@ const cancelUserSubscription = asyncHandler(async (req, res) => {
    const result = await cancelStripeSubscription(subscriptionId, { atPeriodEnd: false });
 
    // Notify the user that their subscription was cancelled by an admin
-   createNotification({
+   await createNotification({
       userId: user._id,
       type: 'subscription_cancelled_by_admin',
       title: 'Subscription cancelled',

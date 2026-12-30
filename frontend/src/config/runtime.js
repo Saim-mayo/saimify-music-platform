@@ -23,6 +23,7 @@ export const runtime = Object.freeze({
   trendingTimeoutMs: envNumber('VITE_TRENDING_TIMEOUT_MS', 5000),
   unreadRefreshMs: envNumber('VITE_UNREAD_REFRESH_MS', 30 * 1000),
   maxRecentSearches: envNumber('VITE_MAX_RECENT_SEARCHES', 6),
+  maxUploadMb: envNumber('VITE_MAX_UPLOAD_MB', 4),
 })
 
 export const buildApiUrl = (path = '') => {

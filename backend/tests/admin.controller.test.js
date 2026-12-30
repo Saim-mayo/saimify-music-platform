@@ -19,6 +19,10 @@ jest.mock('../src/models/refreshToken.model', () => ({
    deleteMany: mockRefreshDeleteMany
 }));
 
+jest.mock('../src/services/notification.service', () => ({
+   createNotification: jest.fn()
+}));
+
 const controller = require('../src/controllers/admin.controller');
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
