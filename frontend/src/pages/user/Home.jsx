@@ -26,7 +26,6 @@ export default function Home() {
   const enqueueTrack = usePlayerStore((state) => state.enqueueTrack)
   const { playSong } = useUserActions()
   const { history, albums, trending, loading, errors, reload } = useHomeData()
-  const [selectedFilter, setSelectedFilter] = useState('all')
   const [openMenuCardId, setOpenMenuCardId] = useState(null)
 
   // Close menu when clicking outside of cards (important for touch devices)
@@ -51,15 +50,8 @@ export default function Home() {
     return `Good evening, ${userName}`
   }, [user?.name, user?.username])
 
-  const visibleHistory = useMemo(() => {
-    if (selectedFilter === 'podcasts') {
-      return history.filter((item) => item?.type === 'podcast')
-    }
-    if (selectedFilter === 'music') {
-      return history.filter((item) => item?.type !== 'podcast')
-    }
-    return history
-  }, [history, selectedFilter])
+  const newestAlbum = albums[0]
+  const topTrack = trending[0]
 
   const isTrackActive = (item) => {
     const songId = item?._id || item?.id
@@ -128,36 +120,21 @@ export default function Home() {
         </div>
 
         <div className="home-hero-visual" aria-hidden="true">
-          <div className="home-hero-card home-hero-card--main">
-            <span className="home-mini-label">For you</span>
-            <strong>Night Shift</strong>
-            <small>Lo-fi and low light.</small>
-          </div>
-          <div className="home-hero-card home-hero-card--small">
-            <span className="home-mini-label">Trending</span>
-            <strong>3.4k</strong>
-            <small>listens today</small>
-          </div>
+          {newestAlbum ? (
+            <div className="home-hero-card home-hero-card--main">
+              <span className="home-mini-label">New album</span>
+              <strong>{newestAlbum.title}</strong>
+              <small>{getArtistName(newestAlbum)}</small>
+            </div>
+          ) : null}
+          {topTrack ? (
+            <div className="home-hero-card home-hero-card--small">
+              <span className="home-mini-label">Trending</span>
+              <strong>{topTrack.title}</strong>
+              <small>{topTrack.playCount === 1 ? '1 play' : `${topTrack.playCount || 0} plays`}</small>
+            </div>
+          ) : null}
         </div>
-      </section>
-
-      <section className="home-section">
-        <div className="home-chip-row" role="tablist" aria-label="Browse filters">
-          {['all', 'music', 'podcasts'].map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              role="tab"
-              tabIndex={selectedFilter === filter ? 0 : -1}
-              className={`home-chip${selectedFilter === filter ? ' is-active' : ''}`}
-              onClick={() => setSelectedFilter(filter)}
-              aria-selected={selectedFilter === filter}
-            >
-              {filter === 'all' ? 'All' : filter === 'music' ? 'Music' : 'Podcasts'}
-            </button>
-          ))}
-        </div>
-        <p className="home-chip-note">Use the filter chips to refine your recent listening and discover matching tracks.</p>
       </section>
 
       <section className="home-section">
@@ -178,13 +155,13 @@ export default function Home() {
             <span>{errors.history}</span>
             <button type="button" className="btn btn-ghost btn-compact" onClick={reload}>Retry</button>
           </div>
-        ) : !visibleHistory.length ? (
+        ) : !history.length ? (
           <div className="home-empty-state">
             <p>Play something to see it here</p>
           </div>
         ) : (
           <div className="home-card-row">
-            {visibleHistory.slice(0, 6).map((item) => {
+            {history.slice(0, 6).map((item) => {
               const display = buildDisplay(item)
               const cardId = display.id || `${item?.title}-${item?.artist}`
               return (

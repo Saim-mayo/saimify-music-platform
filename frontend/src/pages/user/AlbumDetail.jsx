@@ -70,6 +70,12 @@ export default function AlbumDetail() {
 
   const albumTitle = album.title || album.name || 'Album'
   const artistName = getArtistName(album)
+  // Songs do not store their length yet, and "0:00" would be wrong.
+  const summary = [
+    artistName,
+    `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`,
+    totalDuration > 0 ? formatDuration(totalDuration) : null,
+  ].filter(Boolean).join(' • ')
 
   return (
     <div className="content-shell">
@@ -78,7 +84,7 @@ export default function AlbumDetail() {
         <div className="playlist-hero-copy">
           <span className="section-kicker">Album</span>
           <h1>{albumTitle}</h1>
-          <p className="subtitle">{artistName} • {tracks.length} tracks • {formatDuration(totalDuration)}</p>
+          <p className="subtitle">{summary}</p>
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={handlePlayAlbum} disabled={!tracks.length}>
               Play album
@@ -110,7 +116,7 @@ export default function AlbumDetail() {
                 index={index}
                 onPlay={() => handlePlayTrack(track, index)}
                 trailing={(
-                  <div className="track-row-actions">
+                  <>
                     <button type="button" className="icon-button" onClick={(event) => { event.stopPropagation(); handleLikeToggle(track) }} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Tap to unlike' : 'Tap to like'}>
                       {liked ? '♥' : '♡'}
                     </button>
@@ -123,7 +129,7 @@ export default function AlbumDetail() {
                       onSuccess={() => setError('')}
                       onError={handlePlaylistError}
                     />
-                  </div>
+                  </>
                 )}
               />
             )

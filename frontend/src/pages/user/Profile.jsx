@@ -7,6 +7,7 @@ import useProfileData from '@/features/profile/useProfileData'
 import { getApiErrorMessage } from '@/api'
 import useUserActions from '@/features/user/useUserActions'
 import { isAdmin, isArtistApproved } from '@/utils/authValidation'
+import { getRenewal } from '@/utils/renewal'
 
 const getInitialStatus = (profile) => {
   const raw = profile?.artistVerification?.status || profile?.artistVerification?.state || ''
@@ -107,6 +108,7 @@ export default function Profile() {
     }
   }
 
+  const renewal = getRenewal(subscription)
   const artistStatus = getInitialStatus(profile)
   const isArtist = isArtistApproved(profile)
   const isPending = ['pending', 'pending_review', 'submitted', 'requested'].includes(artistStatus)
@@ -156,7 +158,7 @@ export default function Profile() {
           </div>
           <div className="profile-summary-actions">
             <button type="button" className="btn btn-compact" onClick={() => navigate('/billing')}>View billing</button>
-            <p className="subtitle">Renews {subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString() : 'when the current period ends'}</p>
+            {renewal ? <p className="subtitle">{renewal.label} {renewal.date}</p> : null}
           </div>
         </div>
       </section>
@@ -189,7 +191,7 @@ export default function Profile() {
             <h2>Avatar</h2>
             <span className="section-link">Profile photo</span>
           </div>
-          <p className="subtitle">Upload a fresh profile image for your artist account.</p>
+          <p className="subtitle">Upload a picture for your profile.</p>
           <form className="profile-avatar-form" onSubmit={handleAvatarUpload}>
             <input type="file" accept="image/*" onChange={(event) => setAvatarFile(event.target.files?.[0] || null)} />
             <div className="row-actions profile-avatar-actions">
@@ -200,7 +202,8 @@ export default function Profile() {
       </div>
 
       <div className="profile-grid profile-action-grid">
-        <section className="card profile-password-card">
+        {/* Somebody who signed up with email already has a password. */}
+        {profile?.provider === 'google' ? <section className="card profile-password-card">
           <div className="section-heading">
             <h2>Set password</h2>
             <span className="section-link">Security</span>
@@ -219,7 +222,7 @@ export default function Profile() {
               <button type="submit" className="btn btn-primary" disabled={busy}>Set password</button>
             </div>
           </form>
-        </section>
+        </section> : null}
 
         {!isAdmin(profile) ? (
           <section className="card profile-artist-card">

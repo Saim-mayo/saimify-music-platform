@@ -74,7 +74,7 @@ export default function NotificationsPage() {
               </div>
               <div className="notification-row-actions">
                 {!item.read ? (
-                    <button type="button" className="text-link-button" onClick={() => runAction(item._id, () => markAsRead(item._id)).catch(() => {})} disabled={actionKey === item._id}>
+                    <button type="button" className="btn btn-ghost btn-compact" onClick={() => runAction(item._id, () => markAsRead(item._id)).catch(() => {})} disabled={actionKey === item._id}>
                     {actionKey === item._id ? 'Updating…' : 'Mark read'}
                   </button>
                 ) : null}
