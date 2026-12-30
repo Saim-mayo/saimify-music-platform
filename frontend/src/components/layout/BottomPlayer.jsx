@@ -34,9 +34,6 @@ export default function BottomPlayer() {
   // A callback ref, because React calls it exactly when the <audio> element is
   // created or removed. The store plays through this element.
   const setAudioRef = useCallback((el) => {
-    if (el) {
-      el.crossOrigin = 'use-credentials'
-    }
     audioRef.current = el
     registerAudioElement(el)
   }, [registerAudioElement])
@@ -68,13 +65,7 @@ export default function BottomPlayer() {
   }, [currentTrack?._id, setDuration, setProgress])
 
   useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    audio.crossOrigin = 'use-credentials'
-    if (!currentTrack?.streamUrl) {
-      audio.pause()
-      return
-    }
+    if (!currentTrack?.streamUrl) audioRef.current?.pause()
   }, [currentTrack?.streamUrl])
 
   useEffect(() => {
@@ -159,14 +150,14 @@ export default function BottomPlayer() {
   if (!currentTrack || isFullPlayer) {
     return (
       <div style={{ display: 'none' }} aria-hidden="true">
-        <audio ref={setAudioRef} preload="auto" crossOrigin="use-credentials" />
+        <audio ref={setAudioRef} preload="auto" />
       </div>
     )
   }
 
   return (
     <div className="player-bar">
-      <audio ref={setAudioRef} preload="auto" crossOrigin="use-credentials" />
+      <audio ref={setAudioRef} preload="auto" />
       <Link className="player-track-info" to="/player" state={{ from: location.pathname }}>
         <Artwork item={currentTrack} size="small" />
         <span className="player-track-copy">

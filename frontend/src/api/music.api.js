@@ -64,19 +64,17 @@ export const getHistory = async () => {
   return data
 }
 
-export const streamSong = async (songId) => {
-  const { data } = await apiClient.get(`/music/stream/${songId}`, { responseType: 'blob' })
-  return data
-}
-
 export const getSongsByArtist = async (artistId) => {
   const { data } = await apiClient.get(`/music/artist/${artistId}/songs`)
   return data
 }
 
+/** The server checks the plan and gives a link. The file comes from the CDN. */
 export const downloadSong = async (songId) => {
-  const { data } = await apiClient.get(`/music/download/${songId}`, { responseType: 'blob' })
-  return data
+  const { data } = await apiClient.get(`/music/download/${songId}`)
+  const file = await fetch(data.url)
+  if (!file.ok) throw new Error(`The file of the song answered with ${file.status}`)
+  return file.blob()
 }
 
 export const uploadSong = async (formData, onUploadProgress) => {

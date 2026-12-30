@@ -1,89 +1,144 @@
-const mockUserFindById = jest.fn();
-const mockUserFindOneAndUpdate = jest.fn();
-const mockIsEntitled = jest.fn();
-const mockGetPlanFeatures = jest.fn();
+const request = require('supertest');
+const { connect, closeDatabase, clearDatabase } = require('./testDb');
+const { createAuthedUser } = require('./testAuth');
+const User = require('../src/models/user.model');
+const Music = require('../src/models/music.model');
+const Plan = require('../src/models/plan.model');
+const { loadPlanCache } = require('../src/services/planCache.service');
 
-jest.mock('../src/models/user.model', () => ({
-   findById: mockUserFindById,
-   findOneAndUpdate: mockUserFindOneAndUpdate
-}));
+const FREE_LIMIT = 10;
 
-jest.mock('../src/utils/accessControl', () => ({
-   isEntitled: mockIsEntitled,
-   getPlanFeatures: mockGetPlanFeatures
-}));
+let app;
+let songs;
 
-const { checkDailyLimit } = require('../src/middlewares/usage.middleware');
+const seedPlan = (planKey, level, dailyPlayLimit) => Plan.create({
+   planKey,
+   name: planKey,
+   level,
+   stripeProductId: `prod_${planKey}`,
+   prices: [{ stripePriceId: `price_${planKey}`, interval: 'monthly', amount: level * 500, currency: 'usd', active: true }],
+   features: { dailyPlayLimit, canDownload: false, maxDownloads: 0, adFree: false },
+   isActive: true
+});
 
-describe('usage.middleware', () => {
-   beforeEach(() => {
-      jest.clearAllMocks();
+const createListener = (plan) => createAuthedUser(
+   plan ? { subscription: { plan, billingInterval: 'monthly', status: 'active' } } : {}
+);
+
+const stream = (listener, song, headers = {}) => request(app)
+   .get(`/api/music/stream/${song._id}`)
+   .set({ Cookie: listener.cookie, ...headers });
+
+const playAll = async (listener, list) => {
+   const statuses = [];
+   for (const song of list) statuses.push((await stream(listener, song)).status);
+   return statuses;
+};
+
+beforeAll(async () => {
+   await connect();
+   app = require('../src/app');
+});
+
+beforeEach(async () => {
+   const { user: artist } = await createAuthedUser({ role: 'artist' });
+   songs = await Music.insertMany(Array.from({ length: FREE_LIMIT + 2 }, (_, index) => ({
+      fileId: `file_${index}`,
+      filePath: `/songs/${index}.mp3`,
+      title: `Song ${index}`,
+      artist: artist._id,
+      status: 'active'
+   })));
+});
+
+afterEach(async () => {
+   await clearDatabase();
+});
+
+afterAll(async () => {
+   await closeDatabase();
+});
+
+describe('songs per day', () => {
+   it('stops the free plan after its number of songs, but not a song of today', async () => {
+      const listener = await createListener();
+      expect(await playAll(listener, songs.slice(0, FREE_LIMIT))).toEqual(Array(FREE_LIMIT).fill(302));
+
+      const oneMore = await stream(listener, songs[FREE_LIMIT]);
+      expect(oneMore.status).toBe(403);
+      expect(oneMore.body.message).toMatch(/daily limit reached.*10 songs a day/i);
+
+      expect((await stream(listener, songs[0])).status).toBe(302);
    });
 
-   it('short-circuits for paid users who are already entitled', async () => {
-      const req = { user: { userId: 'u1' }, userDoc: { subscription: { plan: 'pro', status: 'active' } } };
-      const next = jest.fn();
-      mockIsEntitled.mockReturnValue(true);
+   it('counts a song once, however often the browser asks for it', async () => {
+      const listener = await createListener();
 
-      await checkDailyLimit(req, {}, next);
+      // This is what Safari does: a first look, the start, then the rest.
+      await stream(listener, songs[0], { Range: 'bytes=0-1' });
+      await stream(listener, songs[0], { Range: 'bytes=0-' });
+      await stream(listener, songs[0], { Range: 'bytes=500000-' });
 
-      expect(mockUserFindById).not.toHaveBeenCalled();
-      expect(next).toHaveBeenCalledTimes(1);
+      const { dailyUsage } = await User.findById(listener.user._id);
+      expect(dailyUsage.plays).toBe(1);
+      expect(dailyUsage.songs.map(String)).toEqual([String(songs[0]._id)]);
    });
 
-   it('does not consume a free play credit for continuation range requests', async () => {
-      const req = {
-         user: { userId: 'u1' },
-         headers: { range: 'bytes=500-' },
-         userDoc: { subscription: { plan: 'free', status: 'active' } }
-      };
-      const next = jest.fn();
+   it('cannot be tricked with a range that does not start at zero', async () => {
+      const listener = await createListener();
+      await playAll(listener, songs.slice(0, FREE_LIMIT));
 
-      await checkDailyLimit(req, {}, next);
+      const res = await stream(listener, songs[FREE_LIMIT], { Range: 'bytes=1-' });
 
-      expect(mockUserFindById).not.toHaveBeenCalled();
-      expect(mockUserFindOneAndUpdate).not.toHaveBeenCalled();
-      expect(next).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe(403);
+      expect(res.headers.location).toBeUndefined();
    });
 
-   it('increments a free user with unlimited daily plays and stores the updated doc', async () => {
-      mockUserFindById.mockResolvedValue({ _id: 'u1' });
-      mockGetPlanFeatures.mockReturnValue({ dailyPlayLimit: null });
-      mockUserFindOneAndUpdate.mockResolvedValue({ _id: 'u1', dailyUsage: { date: '2026-07-22', plays: 1 } });
+   it('lets no extra song through when many are started at the same moment', async () => {
+      const listener = await createListener();
+      await playAll(listener, songs.slice(0, FREE_LIMIT - 1));
 
-      const req = { user: { userId: 'u1' }, userDoc: { subscription: { plan: 'free', status: 'active' } } };
-      const next = jest.fn();
+      const statuses = await Promise.all(
+         songs.slice(FREE_LIMIT - 1).map((song) => stream(listener, song).then((res) => res.status))
+      );
 
-      await checkDailyLimit(req, {}, next);
-
-      expect(mockUserFindById).toHaveBeenCalledWith('u1');
-      expect(mockUserFindOneAndUpdate).toHaveBeenCalledTimes(1);
-      expect(req.userDoc).toEqual({ _id: 'u1', dailyUsage: { date: '2026-07-22', plays: 1 } });
-      expect(req.dbUser).toEqual({ _id: 'u1', dailyUsage: { date: '2026-07-22', plays: 1 } });
-      expect(next).toHaveBeenCalledTimes(1);
+      expect(statuses.sort()).toEqual([302, 403, 403]);
    });
 
-   it('returns a 403 when the user has already hit the per-day limit', async () => {
-      mockUserFindById.mockResolvedValue({ _id: 'u1' });
-      mockGetPlanFeatures.mockReturnValue({ dailyPlayLimit: 2 });
-      mockUserFindOneAndUpdate.mockResolvedValue(null);
+   it('starts again the next day', async () => {
+      const listener = await createListener();
+      await User.updateOne({ _id: listener.user._id }, {
+         dailyUsage: { date: '2020-01-01', plays: FREE_LIMIT, songs: songs.slice(0, FREE_LIMIT).map((song) => song._id) }
+      });
 
-      const req = { user: { userId: 'u1' }, userDoc: { subscription: { plan: 'free', status: 'active' } } };
-      const next = jest.fn();
+      expect((await stream(listener, songs[FREE_LIMIT])).status).toBe(302);
 
-      await checkDailyLimit(req, {}, next);
-
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403, message: 'Daily limit reached' }));
+      const { dailyUsage } = await User.findById(listener.user._id);
+      expect(dailyUsage.plays).toBe(1);
+      expect(dailyUsage.date).not.toBe('2020-01-01');
    });
 
-   it('returns 404 when a free user cannot be loaded', async () => {
-      mockUserFindById.mockResolvedValue(null);
+   it('uses the limit of a paid plan too, and none for an unlimited plan', async () => {
+      await seedPlan('basic', 1, 3);
+      await seedPlan('pro', 2, null);
+      await loadPlanCache();
 
-      const req = { user: { userId: 'u1' }, userDoc: { subscription: { plan: 'free', status: 'active' } } };
-      const next = jest.fn();
+      expect(await playAll(await createListener('basic'), songs.slice(0, 4))).toEqual([302, 302, 302, 403]);
 
-      await checkDailyLimit(req, {}, next);
+      const pro = await createListener('pro');
+      expect(await playAll(pro, songs)).toEqual(Array(songs.length).fill(302));
+      expect((await User.findById(pro.user._id)).dailyUsage.plays).toBe(0);
+   });
 
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404, message: 'User not found' }));
+   it('says before the song starts whether it may be played, without counting it', async () => {
+      const listener = await createListener();
+      const ask = (song) => request(app).get(`/api/music/can-stream/${song._id}`).set('Cookie', listener.cookie);
+
+      expect((await ask(songs[0])).status).toBe(200);
+      expect((await User.findById(listener.user._id)).dailyUsage.plays).toBe(0);
+
+      await playAll(listener, songs.slice(0, FREE_LIMIT));
+      expect((await ask(songs[0])).status).toBe(200);
+      expect((await ask(songs[FREE_LIMIT])).status).toBe(403);
    });
 });

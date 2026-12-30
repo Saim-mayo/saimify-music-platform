@@ -7,8 +7,9 @@ import { normalizeTrack } from '@/domain/media'
 const authorizeAndLoadAudio = async (audio, track, shouldPlay = false) => {
   if (!audio || !track?._id || !track.streamUrl) return false
 
-  const isSameTrack = isSameStreamUrl(audio.currentSrc || audio.src, track.streamUrl)
-  
+  // Not currentSrc: that keeps the old address after src was removed.
+  const isSameTrack = isSameStreamUrl(audio.src, track.streamUrl)
+
   // Only reload if the track source has changed
   if (!isSameTrack) {
     audio.pause()
@@ -24,12 +25,15 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay = false) => {
   }
 
   try {
-    // Only set src and load if it's a different track
-    if (!isSameTrack) {
+    // Only set src and load if it's a different track, or if the same track
+    // stopped with an error. Then it goes on where it stopped.
+    if (!isSameTrack || audio.error) {
+      const startAt = isSameTrack ? audio.currentTime : 0
       audio.src = track.streamUrl
       audio.load()
+      if (startAt > 0) audio.currentTime = startAt
     }
-    
+
     if (shouldPlay) {
       await audio.play()
     }
@@ -76,12 +80,13 @@ export const usePlayerStore = create((set, get) => ({
     // detach previous listeners if present
     try {
       if (prev && prev._playerListeners) {
-        const { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused } = prev._playerListeners
+        const { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, failed } = prev._playerListeners
         prev.removeEventListener('play', playbackStarted)
         prev.removeEventListener('pause', playbackPaused)
         prev.removeEventListener('timeupdate', timeupdate)
         prev.removeEventListener('loadedmetadata', loadedmetadata)
         prev.removeEventListener('ended', ended)
+        prev.removeEventListener('error', failed)
         delete prev._playerListeners
         try {
           // ensure any previous audio stops playing when replaced
@@ -149,13 +154,36 @@ export const usePlayerStore = create((set, get) => ({
       }
     }
 
+    // The link of a song works for one to two hours. After a longer pause the
+    // browser asks for the rest of the song with the old link and gets an
+    // error. Loading the song again brings a new link.
+    let lastFailure = ''
+    const failed = () => {
+      const { currentTrack: track, isPlaying } = get()
+      // Nobody listens right now: pressing play will load the song again. Not
+      // audioElement.paused, Chrome pauses by itself when a file fails.
+      if (!track || !isPlaying) return
+
+      // One new try for each place in a song. If that fails too, the link is
+      // not the reason.
+      const failure = `${track._id} ${audioElement.currentTime}`
+      if (failure === lastFailure) {
+        set({ isPlaying: false })
+        dispatchErrorToast(null, 'This song cannot be played right now.')
+        return
+      }
+      lastFailure = failure
+      ensureCurrentTrackLoaded(set, get, true).catch(() => {})
+    }
+
     audioElement.addEventListener('play', playbackStarted)
     audioElement.addEventListener('pause', playbackPaused)
     audioElement.addEventListener('timeupdate', timeupdate)
     audioElement.addEventListener('loadedmetadata', loadedmetadata)
     audioElement.addEventListener('ended', ended)
+    audioElement.addEventListener('error', failed)
     // attach for future cleanup
-    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused }
+    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, failed }
 
     set({ audioElement })
 

@@ -83,8 +83,7 @@ app.use(
    cors({
       origin: allowedOrigins,
       credentials: true,
-      allowedHeaders: ['Content-Type', 'Authorization', 'Range', 'range'],
-      exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length']
+      allowedHeaders: ['Content-Type', 'Authorization']
    })
 );
 
@@ -127,9 +126,6 @@ if (env.NODE_ENV === 'production') {
    app.use(
       rateLimit({
          ...limits.global,
-         // One song is many small requests. These routes have their own limit,
-         // see streamLimiter.
-         skip: (req) => /^\/api\/music\/(can-)?stream\//.test(req.path),
          message: 'Too many requests from this IP, please try again later.',
          standardHeaders: true,
          legacyHeaders: false

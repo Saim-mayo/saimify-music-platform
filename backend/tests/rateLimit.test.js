@@ -41,8 +41,4 @@ describe('global request limit', () => {
       expect(await statuses('/api/health', '3.3.3.3, 9.9.9.9')).not.toContain(429);
    });
 
-   it('leaves streaming to its own limit', async () => {
-      const path = '/api/music/stream/507f1f77bcf86cd799439011';
-      expect(await statuses(path, '4.4.4.4, 9.9.9.9')).toEqual([401, 401, 401, 401, 401]);
-   });
 });

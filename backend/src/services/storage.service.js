@@ -16,10 +16,12 @@ const imagekitClient = new ImageKit({
     urlEndpoint: env.IMAGE_KIT_URL_ENDPOINT
 });
 
+// A private file only opens with a signed link, see getSignedFileUrl.
 async function uploadFile(
     fileBuffer,
     fileName,
-    folder = "ytmusic-clone"
+    folder = "ytmusic-clone",
+    { isPrivate = false } = {}
 ) {
 
     if (!fileBuffer)
@@ -35,7 +37,9 @@ async function uploadFile(
 
         fileName: `${Date.now()}_${safeName}`,
 
-        folder
+        folder,
+
+        isPrivateFile: isPrivate
     });
 
     return {
@@ -46,26 +50,33 @@ async function uploadFile(
 
         url: result.url,
 
-        // ImageKit returns the uploaded file's byte size in its response —
-        // cache it on the Music document so streaming doesn't need an
-        // axios.head() round trip on every single Range request.
         fileSize: result.size
 
     };
 
 }
 
-/*
-    DO NOT expose ImageKit URLs.
+const HOUR_SECONDS = 60 * 60;
 
-    Backend will proxy every request.
-*/
-function getInternalFileUrl(filePath) {
+/**
+ * A link that opens a private file for one to two hours, straight from the
+ * CDN. It ends on a full hour, so all links of the same hour are equal and
+ * the browser can use the copy it already has when a song is played again.
+ */
+function getSignedFileUrl(filePath) {
 
     if (!filePath)
         throw new Error("Missing filePath");
 
-    return `${env.IMAGE_KIT_URL_ENDPOINT}${filePath}`;
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = (Math.floor(now / HOUR_SECONDS) + 2) * HOUR_SECONDS;
+
+    return imagekitClient.helper.buildSrc({
+        urlEndpoint: env.IMAGE_KIT_URL_ENDPOINT,
+        src: filePath,
+        signed: true,
+        expiresIn: expiresAt - now
+    });
 
 }
 
@@ -73,7 +84,7 @@ module.exports = {
 
     uploadFile,
 
-    getInternalFileUrl,
+    getSignedFileUrl,
 
     imagekitClient
 

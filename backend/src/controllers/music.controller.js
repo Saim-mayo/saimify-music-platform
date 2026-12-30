@@ -1,8 +1,5 @@
 const asyncHandler = require('../utils/asyncHandler');
-const axios = require('axios');
 const AppError = require('../utils/appError');
-const env = require('../config/env');
-const logger = require('../config/logger');
 const musicModel = require('../models/music.model');
 const {
    createSongService,
@@ -23,9 +20,7 @@ const {
    getUserHistoryService
 } = require('../services/music.service');
 
-const {
-   getInternalFileUrl
-} = require('../services/storage.service');
+const { getSignedFileUrl } = require('../services/storage.service');
 const { createNotification } = require('../services/notification.service');
 const { canSeePrivateContent } = require('../utils/accessControl');
 const {
@@ -33,182 +28,6 @@ const {
    getUserDownloads
 
 } = require('../services/download.service');
-const CHUNK_SIZE = 1024 * 1024;
-// =====================================
-// 🎯 SECURE AUDIO DELIVERY ENGINE (FIXED)
-// =====================================
-const handleAudioDelivery = async (req, res, mode = 'stream') => {
-
-
-   // ===============================
-   // 🔒 VALIDATE SONG
-   // ===============================
-   const song = req.song;
-
-   if (!song) {
-      throw new AppError('Song not found', 404);
-   }
-
-   if (!song.filePath) {
-      throw new AppError('File path missing', 400);
-   }
-
-
-
-   // ===============================
-   // 🔐 GENERATE SIGNED URL
-   // ===============================
-   const mediaUrl = getInternalFileUrl(song.filePath);
-
-   // ===============================
-   // 🔒 SSRF PROTECTION (SIMPLE + STRONG)
-   // ===============================
-   const mediaHost = new URL(mediaUrl).hostname;
-   const allowedHost = new URL(
-      env.IMAGE_KIT_URL_ENDPOINT
-   ).hostname;
-
-   if (mediaHost !== allowedHost) {
-      throw new AppError('Invalid file source', 400);
-   }
-
-   // =====================================
-   // ⬇ DOWNLOAD MODE
-   // =====================================
-   if (mode === "download") {
-
-      const response = await axios({
-         method: "GET",
-         url: mediaUrl,
-         responseType: "stream"
-      });
-
-      // Strip characters that could break out of the quoted filename
-      // (double quotes, CR/LF) — song.title has no character restriction
-      // at the validator level, so this must not be trusted verbatim in
-      // a header value. RFC 5987 filename* covers non-ASCII titles.
-      const safeTitle = song.title.replace(/["\r\n]/g, '');
-      const encodedTitle = encodeURIComponent(song.title.replace(/[\r\n]/g, ''));
-
-      const contentLength = response?.headers?.['content-length'];
-
-      const headers = {
-         "Content-Type": "application/octet-stream",
-         "Content-Disposition":
-            `attachment; filename="${safeTitle}.mp3"; filename*=UTF-8''${encodedTitle}.mp3`,
-         "Cache-Control": "private, no-store",
-         "X-Content-Type-Options": "nosniff"
-      };
-
-      if (contentLength) {
-         headers['Content-Length'] = contentLength;
-      }
-
-      res.writeHead(200, headers);
-
-      response.data.pipe(res);
-
-      return await new Promise((resolve, reject) => {
-         response.data.on('end', resolve);
-         response.data.on('close', resolve);
-         response.data.on('error', reject);
-         res.on('error', reject);
-      });
-   }
-
-   // =====================================
-   // 🎧 STREAM MODE
-   // =====================================
-
-   const range = req.headers.range;
-   const hasRange = typeof range === 'string' && range.trim() !== '';
-   let start = 0;
-   let requestedEnd = null;
-   let statusCode = 200;
-
-   if (hasRange) {
-      // Allow: bytes=0-   bytes=0-100   bytes=500-1000
-      if (!/^bytes=\d+-\d*$/.test(range)) {
-         throw new AppError('Invalid range header', 400);
-      }
-
-      // Explicitly match and capture the start and end byte positions
-      const match = range.match(/^bytes=(\d+)-(\d*)$/);
-      start = Number(match[1]);
-      requestedEnd = match[2] ? Number(match[2]) : null;
-      statusCode = 206;
-   }
-
-   // Prefer the size cached on the Music document at upload time — avoids
-   // an axios.head() round trip on every single Range request during
-   // seek-heavy playback. Fall back to a HEAD request for songs uploaded
-   // before this field existed (song.fileSize is null/undefined).
-   let fileSize = song.fileSize;
-
-   if (!fileSize) {
-      const head = await axios.head(mediaUrl, {
-         timeout: 10000,
-         validateStatus: status => status < 500
-      });
-      fileSize = parseInt(head.headers['content-length'], 10);
-   }
-
-   if (!fileSize) {
-      throw new AppError('Unable to determine file size', 500);
-   }
-
-   if (start >= fileSize) {
-      throw new AppError('Requested range not satisfiable', 416);
-   }
-
-   const end = requestedEnd !== null
-      ? Math.min(requestedEnd, fileSize - 1)
-      : (statusCode === 206 ? Math.min(start + CHUNK_SIZE - 1, fileSize - 1) : fileSize - 1);
-
-   const contentLength = end - start + 1;
-
-   const headers = {
-      'Accept-Ranges': 'bytes',
-      'Content-Length': contentLength,
-      'Content-Type': 'audio/mpeg'
-   };
-
-   if (statusCode === 206) {
-      headers['Content-Range'] = `bytes ${start}-${end}/${fileSize}`;
-   }
-
-   res.writeHead(statusCode, headers);
-
-   const requestConfig = {
-      method: 'GET',
-      url: mediaUrl,
-      responseType: 'stream',
-      timeout: 10000,
-   };
-
-   if (statusCode === 206) {
-      requestConfig.headers = {
-         Range: `bytes=${start}-${end}`
-      };
-   }
-
-   const stream = await axios(requestConfig);
-
-   stream.data.on('error', (err) => {
-      logger.error({ err }, 'Audio stream error');
-      res.destroy(err);
-   });
-
-   stream.data.pipe(res);
-
-   // No need to await the response lifecycle here; the Express route
-   // completes once the stream is piped and the request/response
-   // object stays open until the client closes the connection.
-   return;
-
-   // Close handleAudioDelivery
-};
-
 // =====================================
 // 🎵 CREATE SONG
 // =====================================
@@ -307,7 +126,9 @@ const playSong = asyncHandler(async (req, res) => {
 // 🎧 STREAM SONG
 // =====================================
 const streamSong = asyncHandler(async (req, res) => {
-   return handleAudioDelivery(req, res, 'stream');
+   // The answer is only a link, and it belongs to this user and this hour.
+   res.set('Cache-Control', 'no-store');
+   return res.redirect(302, getSignedFileUrl(req.song.filePath));
 });
 
 // Authorize a stream before a native audio element requests its bytes.
@@ -332,7 +153,10 @@ const downloadSong = asyncHandler(async (req, res) => {
 
    });
 
-   return handleAudioDelivery(req, res, 'download');
+   return res.status(200).json({
+      success: true,
+      url: getSignedFileUrl(req.song.filePath)
+   });
 
 });
 

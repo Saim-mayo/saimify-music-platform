@@ -1,22 +1,27 @@
 const mockUpload = jest.fn();
-const mockImageKitClient = { files: { upload: mockUpload } };
 
+// Only the upload is replaced. Links are signed by the real library, that needs
+// no network.
 jest.mock('@imagekit/nodejs', () => {
-   return jest.fn().mockImplementation(() => mockImageKitClient);
+   const ImageKit = jest.requireActual('@imagekit/nodejs');
+   return jest.fn((options) => ({
+      files: { upload: mockUpload },
+      helper: new ImageKit(options).helper
+   }));
 });
 
 jest.mock('../src/config/env', () => ({
    IMAGE_KIT_PUBLIC_KEY: 'public',
    IMAGE_KIT_PRIVATE_KEY: 'private',
-   IMAGE_KIT_URL_ENDPOINT: 'https://ik.example.com/'
+   IMAGE_KIT_URL_ENDPOINT: 'https://ik.example.com/my-id'
 }));
 
 describe('storage.service', () => {
    let uploadFile;
-   let getInternalFileUrl;
+   let getSignedFileUrl;
 
    beforeAll(() => {
-      ({ uploadFile, getInternalFileUrl } = require('../src/services/storage.service'));
+      ({ uploadFile, getSignedFileUrl } = require('../src/services/storage.service'));
    });
 
    beforeEach(() => {
@@ -44,16 +49,46 @@ describe('storage.service', () => {
       }));
       expect(mockUpload).toHaveBeenCalledWith(expect.objectContaining({
          folder: 'music',
+         isPrivateFile: false,
          fileName: expect.stringMatching(/^\d+_song_weird_\.mp3$/)
       }));
+
+      await uploadFile(Buffer.from('abc'), 'song.mp3', 'songs', { isPrivate: true });
+      expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: 'songs', isPrivateFile: true }));
    });
 
-   it('throws when getInternalFileUrl is called without a filePath', () => {
-      expect(() => getInternalFileUrl()).toThrow('Missing filePath');
-   });
+   describe('getSignedFileUrl', () => {
+      const linkAt = (time, filePath = '/songs/test.mp3') => {
+         // The whole clock, because the library reads it with new Date().
+         jest.useFakeTimers({ now: new Date(time) });
+         return new URL(getSignedFileUrl(filePath));
+      };
 
-   it('builds an internal file URL from the configured ImageKit endpoint', () => {
-      const result = getInternalFileUrl('/songs/test.mp3');
-      expect(result).toBe('https://ik.example.com//songs/test.mp3');
+      afterEach(() => jest.useRealTimers());
+
+      it('throws without a filePath', () => {
+         expect(() => getSignedFileUrl()).toThrow('Missing filePath');
+      });
+
+      it('signs a link that works for one to two hours', () => {
+         const link = linkAt('2026-12-30T10:20:00Z');
+
+         expect(link.origin + link.pathname).toBe('https://ik.example.com/my-id/songs/test.mp3');
+         expect(link.searchParams.get('ik-s')).toMatch(/^[0-9a-f]{40}$/);
+         expect(Number(link.searchParams.get('ik-t')) * 1000).toBe(new Date('2026-12-30T12:00:00Z').getTime());
+      });
+
+      it('gives the same link for the whole hour, so the browser can reuse its copy', () => {
+         const first = linkAt('2026-12-30T10:00:00Z').href;
+
+         expect(linkAt('2026-12-30T10:59:59Z').href).toBe(first);
+         expect(linkAt('2026-12-30T11:00:00Z').href).not.toBe(first);
+      });
+
+      it('signs every song differently', () => {
+         const signature = (filePath) => linkAt('2026-12-30T10:20:00Z', filePath).searchParams.get('ik-s');
+
+         expect(signature('/songs/one.mp3')).not.toBe(signature('/songs/two.mp3'));
+      });
    });
 });

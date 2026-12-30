@@ -450,7 +450,7 @@ const BillingPage = () => {
               <h3 style={{ marginTop: 0 }}>Features</h3>
               <div style={{ display: 'grid', gap: 6 }}>
                 <div><strong>Downloads remaining:</strong> {features?.downloadsRemaining ?? 'unlimited'}</div>
-                <div><strong>Daily play limit:</strong> {features?.dailyPlayLimit ?? 'unlimited'}</div>
+                <div><strong>Songs a day:</strong> {features?.dailyPlayLimit ?? 'unlimited'}</div>
                 <div><strong>Ad-free:</strong> {features?.showAds === false ? 'Yes' : 'No'}</div>
               </div>
             </div>
