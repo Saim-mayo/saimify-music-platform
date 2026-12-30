@@ -1,0 +1,71 @@
+{
+  "license": "CC0 1.0 (public domain)",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "artists": [
+    {
+      "username": "HoliznaCC0",
+      "email": "holiznacc0@example.com",
+      "bio": "Public domain music (CC0) by HoliznaCC0, from freemusicarchive.org. This demo page was made by Saimify and is not run by the artist.",
+      "source": "https://freemusicarchive.org/music/holiznacc0/",
+      "albums": [
+        {
+          "title": "After Dark",
+          "slug": "after-dark",
+          "genre": "Hip-Hop",
+          "songs": [
+            { "title": "Skill Test", "slug": "skill-test", "source": "https://freemusicarchive.org/music/holiznacc0/after-dark/skill-test/" },
+            { "title": "Wolf", "slug": "wolf", "source": "https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/" }
+          ]
+        },
+        {
+          "title": "Spring Woke Me Up",
+          "slug": "spring-woke-me-up",
+          "genre": "Other",
+          "songs": [
+            { "title": "Hope On Repeat", "slug": "hope-on-repeat", "source": "https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/hope-on-repeat/" },
+            { "title": "Toy Box", "slug": "toy-box", "source": "https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/toy-box/" }
+          ]
+        },
+        {
+          "title": "Nature Spirit",
+          "slug": "nature-spirit",
+          "genre": "Pop",
+          "songs": [
+            { "title": "Kodama", "slug": "kodama", "source": "https://freemusicarchive.org/music/holiznacc0/nature-spirit/kodama/" },
+            { "title": "Kitsune", "slug": "kitsune", "premiumOnly": true, "source": "https://freemusicarchive.org/music/holiznacc0/nature-spirit/kitsune/" }
+          ]
+        },
+        {
+          "title": "Public Domain Lofi",
+          "slug": "public-domain-lofi",
+          "genre": "Hip-Hop",
+          "songs": [
+            { "title": "Bubbles", "slug": "bubbles", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/bubbles-lofi-bright-relaxed/" },
+            { "title": "Doodles", "slug": "doodles", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/doodles-lofi-happy-mp3/" },
+            { "title": "Calm Currents", "slug": "calm-currents", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/calm-currents-lofi-relax-calm/" },
+            { "title": "Tokyo Sunset", "slug": "tokyo-sunset", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/tokyo-sunset-lofi-peaceful-soft/" }
+          ]
+        }
+      ]
+    },
+    {
+      "username": "Komiku",
+      "email": "komiku@example.com",
+      "bio": "Public domain music (CC0) by Komiku, from freemusicarchive.org. This demo page was made by Saimify and is not run by the artist.",
+      "source": "https://freemusicarchive.org/music/Komiku/",
+      "albums": [
+        {
+          "title": "Helice Awesome Dance Adventure !!",
+          "slug": "helice-awesome-dance-adventure",
+          "genre": "Electronic",
+          "songs": [
+            { "title": "Rosa's Theme", "slug": "rosas-theme", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/rosas-theme/" },
+            { "title": "The Test", "slug": "the-test", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/the-test/" },
+            { "title": "Cliff Road Fight", "slug": "cliff-road-fight", "premiumOnly": true, "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/cliff-road-fight/" },
+            { "title": "A calm moment to remember before taking the dangerous road", "slug": "a-calm-moment-to-remember", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/a-calm-moment-to-remember-before-taking-the-dangerous-road/" }
+          ]
+        }
+      ]
+    }
+  ]
+}
