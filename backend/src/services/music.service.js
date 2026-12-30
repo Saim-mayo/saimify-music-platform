@@ -380,7 +380,7 @@ const deleteAlbumService = async ({ albumId, userId, role }) => {
 // =====================================
 // �📀 GET ALL SONGS (FIXED WITH FILTER)
 // =====================================
-const getAllSongsService = async ({ page = 1, limit = 20 }) => {
+const getAllSongsService = async ({ page = 1, limit = 20, source }) => {
 
    const pageNum = Number(page) || 1;
    const limitNum = Number(limit) || 20;
@@ -391,6 +391,8 @@ const getAllSongsService = async ({ page = 1, limit = 20 }) => {
       deletedAt: null,
       visibility: 'public'
    };
+   // Only this one word: nothing else from the address gets into the query.
+   if (source === 'youtube') filter.source = source;
 
    const [songs, total] = await Promise.all([
       musicModel
@@ -550,7 +552,7 @@ const getAlbumByIdService = async (albumId, viewer) => {
 
    return album.populate({
       path: 'musics',
-      select: 'title artist playCount coverUrl duration',
+      select: `${musicModel.CARD_FIELDS} playCount duration`,
       match: {
          status: 'active',
          deletedAt: null,
@@ -589,7 +591,7 @@ const getUserHistoryService = async (userId) => {
       .limit(50)
       .populate({
          path: 'song',
-         select: 'title artist coverUrl duration',
+         select: `${musicModel.CARD_FIELDS} duration`,
          populate: { path: 'artist', select: 'username avatar' }
       });
 

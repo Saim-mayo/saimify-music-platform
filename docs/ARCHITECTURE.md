@@ -110,3 +110,21 @@ upload files, pay, or ask to become an artist. When somebody starts the demo, ac
 than a day are removed with all their data.
 
 Code: `services/demo.service.js`, `middlewares/demo.middleware.js`. Test: `demo.test.js`.
+
+## Popular songs come from YouTube
+
+Songs that people know are under copyright, so their audio is never on the server. They
+play in the official YouTube player, and the database keeps only the video id, the title
+and the singer (`source: 'youtube'`).
+
+The rules of YouTube shape the code:
+
+- The video is visible, at least 200 x 200 px, with nothing over it. It is mounted once, so
+  changing the page does not load it again.
+- It pauses when the page is hidden.
+- These songs cost nothing: they never count for the daily limit of a plan, cannot be
+  premium and cannot be downloaded. The model forces this, so no form can change it.
+
+The player of Saimify drives one "media element". Behind it is an `<audio>` element or the
+YouTube player with the same methods and events, so play, next, repeat and counting are
+written once. A video that was removed or may not be shown is skipped.

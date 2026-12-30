@@ -7,7 +7,7 @@ const populateQueueDocument = async (queueDoc) => {
    if (!queueDoc) return queueDoc
    return queueDoc.populate({
       path: 'queue',
-      select: 'title artist artistName coverUrl visibility playCount',
+      select: `${require('../models/music.model').CARD_FIELDS} visibility playCount`,
       populate: { path: 'artist', select: 'username avatar' }
    })
 }

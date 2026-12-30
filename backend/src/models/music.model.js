@@ -1,5 +1,10 @@
 const mongoose = require('mongoose');
 
+// Also true for old songs, which have no source.
+function isUpload() {
+   return this.source !== 'youtube';
+}
+
 const musicSchema = new mongoose.Schema({
 
   
@@ -9,14 +14,35 @@ const musicSchema = new mongoose.Schema({
    // song. Only the streaming code asks for it with '+filePath'.
    fileId: {
       type: String,
-      required: true,
+      required: isUpload,
       select: false
    },
 
    filePath: {
       type: String,
-      required: true,
+      required: isUpload,
       select: false
+   },
+
+   // 'youtube' songs have no file of ours. They play in the YouTube player.
+   source: {
+      type: String,
+      enum: ['upload', 'youtube'],
+      default: 'upload'
+   },
+
+   youtubeId: {
+      type: String,
+      match: /^[A-Za-z0-9_-]{11}$/,
+      required: function () {
+         return this.source === 'youtube';
+      }
+   },
+
+   // The singer, where it is not the account the song belongs to.
+   artistName: {
+      type: String,
+      trim: true
    },
 
    // Size of the audio file in bytes, as ImageKit reports it after the
@@ -105,6 +131,21 @@ const musicSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+// The same video is one song. Uploads have no youtubeId and are not looked at.
+musicSchema.index(
+   { youtubeId: 1 },
+   { unique: true, partialFilterExpression: { youtubeId: { $type: 'string' } } }
+);
+
+// Rule of YouTube: its songs cost nothing and are never downloaded. Set here,
+// so that no form and no admin page can change it.
+musicSchema.pre('validate', function () {
+   if (this.source === 'youtube') {
+      this.premiumOnly = false;
+      this.allowDownload = false;
+   }
+});
+
 musicSchema.index({ title: 'text' });
 musicSchema.index({ artist: 1, createdAt: -1 });
 musicSchema.index({ playCount: -1 });
@@ -119,4 +160,9 @@ musicSchema.index({
    status: 1
 });
 
-module.exports = mongoose.model('Music', musicSchema);
+const Music = mongoose.model('Music', musicSchema);
+
+// What a list of songs needs to show and play one.
+Music.CARD_FIELDS = 'title artist artistName source youtubeId coverUrl';
+
+module.exports = Music;

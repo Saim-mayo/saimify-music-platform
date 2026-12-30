@@ -41,6 +41,7 @@ export {
 	deleteAlbum,
 	deleteSong,
 	downloadSong,
+	getVideoSongs,
 	getAlbumById,
 	getAllAlbums,
 	getAllSongs,

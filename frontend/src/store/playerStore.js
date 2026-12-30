@@ -2,12 +2,17 @@ import { create } from 'zustand'
 import { addToQueue, apiClient, clearQueue, getCurrentQueue, getFullQueue, recordPlay, replaceQueue, toggleRepeat as updateRepeat, toggleShuffle as updateShuffle } from '@/api'
 import { dispatchErrorToast } from '@/utils/toast'
 import { isSameStreamUrl } from './audioUrlUtils'
+import { isYouTubeUrl } from './youtubeMedia'
 import { normalizeTrack } from '@/domain/media'
 
 // false from the moment a song is loaded, or has ended, until its sound starts.
 // Then the play is counted. The sound counts and not the button: the next song
 // starts without one, and a song that may not be played makes no sound.
 let isPlayCounted = true
+
+// Videos in a row that could not be played. Without an end, a queue of dead
+// videos with repeat would go round for ever.
+let videosFailed = 0
 
 const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) => {
   if (!audio || !track?._id || !track.streamUrl) return false
@@ -22,11 +27,15 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) =>
     audio.load()
   }
 
-  try {
-    await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
-  } catch (error) {
-    if (isStillChosen()) dispatchErrorToast(error)
-    return false
+  // A video is played by YouTube, not by our server: nothing to ask and no
+  // daily limit (rule of YouTube).
+  if (!isYouTubeUrl(track.streamUrl)) {
+    try {
+      await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
+    } catch (error) {
+      if (isStillChosen()) dispatchErrorToast(error)
+      return false
+    }
   }
 
   // Answers can come in another order than the clicks. A late one must not
@@ -156,6 +165,7 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const soundStarted = () => {
+      videosFailed = 0
       const { currentTrack: track } = get()
       if (isPlayCounted || !track || !isSameStreamUrl(audioElement.src, track.streamUrl)) return
 
@@ -204,6 +214,19 @@ export const usePlayerStore = create((set, get) => ({
       // Nobody listens right now: pressing play will load the song again. Not
       // audioElement.paused, Chrome pauses by itself when a file fails.
       if (!track || !isPlaying) return
+
+      // A video can be removed or closed for other sites. The next one plays.
+      if (isYouTubeUrl(track.streamUrl)) {
+        dispatchErrorToast(null, `YouTube cannot play "${track.title}" here.`)
+        videosFailed += 1
+        const before = get().currentIndex
+        const goOn = videosFailed < get().queue.length
+        const skipped = goOn ? get().skipNext() : Promise.resolve()
+        skipped.then(() => {
+          if (get().currentIndex === before) set({ isPlaying: false })
+        }).catch(() => {})
+        return
+      }
 
       // One new try for each place in a song. If that fails too, the link is
       // not the reason.
@@ -277,6 +300,8 @@ export const usePlayerStore = create((set, get) => ({
     const safeIndex = Math.max(0, Math.min(index, normalizedTracks.length - 1))
     const selectedTrack = normalizedTracks[safeIndex]
     const audio = get().audioElement
+    // A new choice: videos that failed before do not count any more.
+    videosFailed = 0
     set({
       queue: normalizedTracks,
       currentTrack: selectedTrack,

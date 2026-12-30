@@ -69,7 +69,9 @@ export default function MusicPlayer() {
   // Ids and not currentTrack: that changes when its number of plays arrives,
   // and these two answers would be loaded a second time.
   const trackId = currentTrack?._id
-  const artistId = getArtistId(currentTrack)
+  // All videos belong to one account of Saimify, so "More by" would be wrong.
+  const isVideo = currentTrack?.source === 'youtube'
+  const artistId = isVideo ? null : getArtistId(currentTrack)
 
   useEffect(() => {
     if (!trackId) return
@@ -336,7 +338,9 @@ export default function MusicPlayer() {
           <button type="button" className="player-main-action" onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'} title={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? '❚❚' : '▶'}</button>
           <button type="button" className="icon-button" onClick={() => handleSkip(30)} aria-label="Skip forward 30 seconds" title="Forward 30s">⟳30</button>
           <button type="button" className="icon-button" onClick={skipNext} aria-label="Next track" title="Next track">⏭</button>
-          <button type="button" className={`icon-button${canDownload ? '' : ' is-disabled'}`} onClick={handleDownload} aria-label="Download track" title="Download" disabled={!canDownload}>⬇</button>
+          {isVideo ? null : (
+            <button type="button" className={`icon-button${canDownload ? '' : ' is-disabled'}`} onClick={handleDownload} aria-label="Download track" title="Download" disabled={!canDownload}>⬇</button>
+          )}
           <button type="button" className={`icon-button${liked ? ' is-active' : ''}`} onClick={handleLikeToggle} disabled={loadingLike} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Unlike track' : 'Like track'}>{liked ? '♥' : '♡'}</button>
           <button type="button" className={`icon-button${shuffleEnabled ? ' is-selected' : ''}`} onClick={() => toggleShuffle()} aria-label={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'} title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}>⇄</button>
           <button type="button" className={`icon-button${repeatEnabled ? ' is-selected' : ''}`} onClick={() => toggleRepeat()} aria-label={repeatEnabled ? 'Disable repeat' : 'Enable repeat'} title={repeatEnabled ? 'Disable repeat' : 'Enable repeat'}><Icon name="repeat" size={20} /></button>
@@ -425,7 +429,7 @@ export default function MusicPlayer() {
         </div>
 
         <div className="player-meta-block">
-          {releaseDate ? (
+          {releaseDate && !isVideo ? (
             <div>
               <span className="player-meta-label">Release date</span>
               <strong>{releaseDate}</strong>
@@ -439,7 +443,7 @@ export default function MusicPlayer() {
           ) : null}
         </div>
 
-        <div className="player-artist-row">
+        {isVideo ? null : <div className="player-artist-row">
           <div className="player-artist-row-header">
             <h2>More by {artistName}</h2>
             <span>{artistSongsLoading ? 'Loading…' : `${artistSongs.length} track${artistSongs.length === 1 ? '' : 's'}`}</span>
@@ -454,7 +458,7 @@ export default function MusicPlayer() {
               <div className="player-artist-empty">No other tracks available right now.</div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   )

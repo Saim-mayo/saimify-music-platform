@@ -22,6 +22,11 @@ const genreCategories = [
   { label: 'Classical', mood: 'Orchestral and composed', icon: '♬', accent: '#a8cf4f', available: true },
   { label: 'Jazz', mood: 'Cool improvisation', icon: '◒', accent: '#b56cff', available: true },
   { label: 'Folk', mood: 'Warm acoustic stories', icon: '⌂', accent: '#ffd58c', available: true },
+  { label: 'Bollywood', mood: 'Songs from the films', icon: '★', accent: '#ff5fa2', available: true },
+  { label: 'Punjabi', mood: 'Loud and happy', icon: '◎', accent: '#ffb020', available: true },
+  { label: 'Pakistani', mood: 'Pop and Coke Studio', icon: '☾', accent: '#3ecf8e', available: true },
+  { label: 'Sufi', mood: 'Qawwali and devotion', icon: '❖', accent: '#c59bff', available: true },
+  { label: 'Lofi', mood: 'Slow and soft', icon: '≈', accent: '#7fb8c9', available: true },
   { label: 'Other', mood: 'Something unexpected', icon: '◇', accent: '#999', available: true },
 ]
 

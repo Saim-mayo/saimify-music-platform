@@ -93,6 +93,10 @@ const upload = multer({
  *       - in: query
  *         name: limit
  *         schema: { type: integer, default: 10 }
+ *       - in: query
+ *         name: source
+ *         description: "youtube: only the songs that play through YouTube"
+ *         schema: { type: string, enum: [youtube] }
  *     responses:
  *       200: { description: Songs fetched successfully }
  */

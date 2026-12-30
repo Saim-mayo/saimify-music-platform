@@ -53,7 +53,7 @@ const FileUploadControl = ({
 
 export default function ArtistUpload() {
   const user = useAuthStore((state) => state.user)
-  const genreOptions = ['Pop', 'Hip-Hop', 'Rock', 'Electronic', 'R&B', 'Indie', 'Classical', 'Jazz', 'Folk', 'Other']
+  const genreOptions = ['Pop', 'Hip-Hop', 'Rock', 'Electronic', 'R&B', 'Indie', 'Classical', 'Jazz', 'Folk', 'Bollywood', 'Punjabi', 'Pakistani', 'Sufi', 'Lofi', 'Other']
   const [title, setTitle] = useState('')
   const [songGenre, setSongGenre] = useState('')
   const [albumTitle, setAlbumTitle] = useState('')

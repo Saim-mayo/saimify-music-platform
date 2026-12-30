@@ -23,3 +23,14 @@ node src/scripts/seedDemoData.js <folder with the mp3 files>
 ```
 
 Set `DEMO_ARTIST_PASSWORD` first if you want to log in as one of the artists.
+
+## Popular songs through YouTube
+
+[`backend/demo/youtube.json`](../backend/demo/youtube.json) lists videos with their singer and
+genre. No audio or video is copied: the songs play in the YouTube player. Title and picture
+come from YouTube. From the `backend` folder:
+
+```bash
+node src/scripts/addYoutubeSongs.js          # only shows what it would add
+node src/scripts/addYoutubeSongs.js --write  # adds them to the database of MONGO_URI
+```

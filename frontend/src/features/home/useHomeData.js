@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAllAlbums, getApiErrorMessage, getHistory, getTrending, unwrapCollection } from '@/api'
+import { getAllAlbums, getApiErrorMessage, getHistory, getTrending, getVideoSongs, unwrapCollection } from '@/api'
 
 export default function useHomeData() {
-  const [data, setData] = useState({ history: [], albums: [], trending: [] })
+  const [data, setData] = useState({ history: [], albums: [], trending: [], popular: [] })
   const [status, setStatus] = useState({ history: 'loading', albums: 'loading', trending: 'loading' })
   const [errors, setErrors] = useState({ history: '', albums: '', trending: '' })
 
@@ -35,9 +35,10 @@ export default function useHomeData() {
       getHistory(),
       getAllAlbums(1, 8),
       getTrending(),
+      getVideoSongs(24),
     ])
 
-    const [historyResult, albumsResult, trendingResult] = results
+    const [historyResult, albumsResult, trendingResult, popularResult] = results
     setData({
       history: historyResult.status === 'fulfilled'
         ? unwrapCollection(historyResult.value, ['history']).map((entry) => entry?.song || entry)
@@ -47,6 +48,10 @@ export default function useHomeData() {
         : [],
       trending: trendingResult.status === 'fulfilled'
         ? unwrapCollection(trendingResult.value, ['songs'])
+        : [],
+      // An extra row: without it Home is complete, so it has no error text.
+      popular: popularResult.status === 'fulfilled'
+        ? unwrapCollection(popularResult.value, ['songs'])
         : [],
     })
     setErrors({

@@ -6,7 +6,7 @@ const { uploadFile } = require('./storage.service');
 // The songs of a playlist as the app shows them. For a query and for a document.
 const populateSongs = (playlist) => playlist.populate({
     path: 'songs',
-    select: 'title artist coverUrl',
+    select: require('../models/music.model').CARD_FIELDS,
     populate: { path: 'artist', select: 'username avatar' }
 });
 

@@ -135,7 +135,7 @@ const getMyLikedSongsService = async (userId) => {
    const likes = await LikeModel.find({ user: userId })
       .populate({
          path: 'song',
-         select: 'title artist duration coverUrl coverFileId',
+         select: `${musicModel.CARD_FIELDS} duration coverFileId`,
          populate: {
             path: 'artist',
             select: 'username avatar'

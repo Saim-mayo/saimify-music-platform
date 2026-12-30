@@ -24,6 +24,6 @@ export const normalizeTrack = (track) => {
     _id: id,
     title: song.title || 'Untitled track',
     artistName: getArtistName(song),
-    streamUrl: buildStreamUrl(id),
+    streamUrl: song.source === 'youtube' && song.youtubeId ? `youtube:${song.youtubeId}` : buildStreamUrl(id),
   }
 }

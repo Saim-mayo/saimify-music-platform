@@ -5,6 +5,7 @@ import { showToast, dispatchErrorToast } from '@/utils/toast'
 import { Artwork, Icon } from '@/components/ui'
 import useSongActions from '@/features/user/useSongActions'
 import { formatDuration, formatRemainingTime } from '@/utils/formatDuration'
+import { getMediaElement } from '@/store/mediaElement'
 import { getArtistName } from '@/domain/media'
 
 export default function BottomPlayer() {
@@ -34,8 +35,9 @@ export default function BottomPlayer() {
   // A callback ref, because React calls it exactly when the <audio> element is
   // created or removed. The store plays through this element.
   const setAudioRef = useCallback((el) => {
-    audioRef.current = el
-    registerAudioElement(el)
+    const media = el ? getMediaElement(el) : null
+    audioRef.current = media
+    registerAudioElement(media)
   }, [registerAudioElement])
 
   useEffect(() => {
@@ -46,15 +48,13 @@ export default function BottomPlayer() {
   useEffect(() => {
     const trackId = currentTrack?._id
     
-    // Only reset when track ID actually changes (new track), not just when object reference changes
+    // Only reset when track ID actually changes (new track), not just when object reference changes.
+    // Only the numbers on the screen: the store stops the old song before it loads
+    // the new one. A pause here would stop a video that has already started.
     if (trackId && trackId !== prevTrackIdRef.current) {
       prevTrackIdRef.current = trackId
       setProgress(0)
       setDuration(0)
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current.currentTime = 0
-      }
     } else if (!trackId) {
       // Reset when no track
       prevTrackIdRef.current = null

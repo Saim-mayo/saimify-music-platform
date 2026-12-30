@@ -12,6 +12,12 @@ export const getAllSongs = async (page = pagination.firstPage, limit = paginatio
   return data
 }
 
+// The songs that play through YouTube, for their own row on Home.
+export const getVideoSongs = async (limit = pagination.catalogPageSize) => {
+  const { data } = await apiClient.get('/music/all-songs', { params: { source: 'youtube', limit } })
+  return data
+}
+
 export const getAllAlbums = async (page = pagination.firstPage, limit = pagination.catalogPageSize) => {
   const { data } = await apiClient.get('/music/all-albums', { params: { page, limit } })
   return data

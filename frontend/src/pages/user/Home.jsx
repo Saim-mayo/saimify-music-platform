@@ -6,6 +6,7 @@ import { useAuthStore, usePlayerStore } from '@/store'
 import useHomeData from '@/features/home/useHomeData'
 import { showToast } from '@/utils/toast'
 import { getArtistName } from '@/domain/media'
+import { youtubeMedia } from '@/store/youtubeMedia'
 
 const buildDisplay = (item) => {
   const title = item?.title || item?.name || item?.album?.name || 'Untitled'
@@ -23,8 +24,13 @@ export default function Home() {
   const navigate = useNavigate()
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore()
   const enqueueTrack = usePlayerStore((state) => state.enqueueTrack)
-  const { history, albums, trending, loading, errors, reload } = useHomeData()
+  const { history, albums, trending, popular, loading, errors, reload } = useHomeData()
   const [openMenuCardId, setOpenMenuCardId] = useState(null)
+
+  const hasVideoSongs = popular.length > 0
+  useEffect(() => {
+    if (hasVideoSongs) youtubeMedia.prepare()
+  }, [hasVideoSongs])
 
   // Close menu when clicking outside of cards (important for touch devices)
   useEffect(() => {
@@ -96,6 +102,49 @@ export default function Home() {
     setOpenMenuCardId((current) => (current === cardId ? null : cardId))
   }
 
+  const renderTrackCard = (track, list) => {
+    const display = buildDisplay(track)
+    const cardId = display.id || `${display.title}-${display.subtitle}`
+    const trackId = track?._id || track?.id
+    return (
+      <div
+        className={`home-media-card${openMenuCardId === cardId ? ' menu-open' : ''}${isTrackActive(track) ? ' is-playing' : ''}`}
+        key={cardId}
+        onClick={(event) => handleCardClick(cardId, event)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpenMenuCardId(null)
+        }}
+      >
+        <button type="button" className="home-media-card-main" onClick={(e) => {
+          e.stopPropagation()
+          handlePlay(track, list)
+        }}>
+          <Artwork item={track} size="large" className="home-media-art" />
+          <span className="media-card-action playlist-card-action" aria-hidden="true">
+            {isTrackActivePlaying(track) ? '⏸' : '▶'}
+          </span>
+          <div className="home-media-copy">
+            <strong>{display.title}</strong>
+            <span>{display.subtitle}</span>
+          </div>
+        </button>
+        <div className="home-media-card-menu-wrap">
+          <OverflowMenu onOpenChange={(currentOpen) => setOpenMenuCardId((current) => currentOpen ? cardId : current === cardId ? null : current)}>
+            <button type="button" className="overflow-menu-option" onClick={() => handleQueue(track)}>Add to queue</button>
+            <PlaylistPicker
+              songId={trackId}
+              buttonLabel="Add to playlist"
+              buttonClassName="overflow-menu-option overflow-menu-picker"
+              disabled={!trackId}
+              onSuccess={() => showToast({ message: 'Added to playlist.', tone: 'success' })}
+              onError={(message) => showToast({ message: message || 'Unable to add this song to the playlist.', tone: 'error' })}
+            />
+          </OverflowMenu>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="content-shell home-shell">
       <DemoNotice />
@@ -130,6 +179,18 @@ export default function Home() {
           ) : null}
         </div>
       </section>
+
+      {popular.length ? (
+        <section className="home-section">
+          <div className="section-heading">
+            <h2>Popular songs</h2>
+            <span className="section-link">From YouTube</span>
+          </div>
+          <div className="home-card-row">
+            {popular.map((track) => renderTrackCard(track, popular))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="home-section">
         <div className="section-heading">
@@ -283,48 +344,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="home-card-row">
-            {trending.slice(0, 6).map((track) => {
-              const display = buildDisplay(track)
-              const cardId = display.id || `${display.title}-${display.subtitle}`
-              const trackId = track?._id || track?.id
-              return (
-                <div
-                  className={`home-media-card${openMenuCardId === cardId ? ' menu-open' : ''}${isTrackActive(track) ? ' is-playing' : ''}`}
-                  key={cardId}
-                  onClick={(event) => handleCardClick(cardId, event)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') setOpenMenuCardId(null)
-                  }}
-                >
-                  <button type="button" className="home-media-card-main" onClick={(e) => {
-                    e.stopPropagation()
-                    handlePlay(track, trending)
-                  }}>
-                    <Artwork item={track} size="large" className="home-media-art" />
-                    <span className="media-card-action playlist-card-action" aria-hidden="true">
-                      {isTrackActivePlaying(track) ? '⏸' : '▶'}
-                    </span>
-                    <div className="home-media-copy">
-                      <strong>{display.title}</strong>
-                      <span>{display.subtitle}</span>
-                    </div>
-                  </button>
-                  <div className="home-media-card-menu-wrap">
-                    <OverflowMenu onOpenChange={(currentOpen) => setOpenMenuCardId((current) => currentOpen ? cardId : current === cardId ? null : current)}>
-                      <button type="button" className="overflow-menu-option" onClick={() => handleQueue(track)}>Add to queue</button>
-                      <PlaylistPicker
-                        songId={trackId}
-                        buttonLabel="Add to playlist"
-                        buttonClassName="overflow-menu-option overflow-menu-picker"
-                        disabled={!trackId}
-                        onSuccess={() => showToast({ message: 'Added to playlist.', tone: 'success' })}
-                        onError={(message) => showToast({ message: message || 'Unable to add this song to the playlist.', tone: 'error' })}
-                      />
-                    </OverflowMenu>
-                  </div>
-                </div>
-              )
-            })}
+            {trending.slice(0, 6).map((track) => renderTrackCard(track, trending))}
           </div>
         )}
       </section>
