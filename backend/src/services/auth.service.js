@@ -92,15 +92,8 @@ const registerService = async ({ username, email, password }) => {
   const emailSent = await issueVerificationEmail(user);
   await user.save();
 
-  const { raw: refreshToken } = await createTokenFamily(user._id);
-
-  const accessToken = generateAccessToken({
-    userId: user._id,
-    role: user.role,
-    tokenVersion: user.tokenVersion,
-  });
-
-  return { accessToken, refreshToken, user, emailSent };
+  // No session here. It starts with the login, after the email is confirmed.
+  return { user, emailSent };
 };
 
 // ======================================================

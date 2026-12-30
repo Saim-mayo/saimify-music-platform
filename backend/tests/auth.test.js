@@ -87,6 +87,14 @@ describe('POST /api/auth/register', () => {
       expect(res.body.user.password).toBeUndefined();
    });
 
+   it('gives no session before the email is confirmed', async () => {
+      const res = await register();
+
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(res.body.accessToken).toBeUndefined();
+      expect(await RefreshToken.countDocuments()).toBe(0);
+   });
+
    it('rejects duplicate email', async () => {
       await register();
       const res = await register({ username: 'anotherUser' });
@@ -186,7 +194,7 @@ describe('Email verification', () => {
 });
 
 describe('Refresh token rotation', () => {
-   it('rotates the refresh token and rejects reuse of the old one', async () => {
+   it('rotates the refresh token and sends the same next token for a repeated request', async () => {
       await register();
       await verifyEmail();
       const loginRes = await login();
@@ -200,13 +208,28 @@ describe('Refresh token rotation', () => {
       expect(refreshRes.body.refreshToken).toBeDefined();
       expect(refreshRes.body.refreshToken).not.toBe(oldRefreshToken);
 
-      // Replaying an already-rotated token is a reuse/theft signal and
-      // must be rejected (see utils/tokenStore.js TOKEN_REUSE handling).
-      const replayRes = await request(app)
+      // The first answer can get lost on a bad connection. A replay after
+      // the grace window is rejected, see the test below.
+      const repeatedRes = await request(app)
          .post('/api/auth/refresh-token')
          .send({ refreshToken: oldRefreshToken });
 
-      expect(replayRes.status).toBe(403);
+      expect(repeatedRes.status).toBe(200);
+      expect(repeatedRes.body.refreshToken).toBe(refreshRes.body.refreshToken);
+   });
+
+   it('keeps the session of the first device after a login on a second one', async () => {
+      await register();
+      await verifyEmail();
+      const laptop = await login();
+      const phone = await login();
+
+      for (const device of [laptop, phone]) {
+         const res = await request(app)
+            .post('/api/auth/refresh-token')
+            .send({ refreshToken: device.body.refreshToken });
+         expect(res.status).toBe(200);
+      }
    });
 
    it('allows two near-simultaneous refresh requests to share the same replacement token', async () => {

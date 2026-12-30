@@ -9,6 +9,7 @@ const request = require('supertest');
 const passport = require('passport');
 const { connect, closeDatabase, clearDatabase } = require('./testDb');
 const { createAuthedUser } = require('./testAuth');
+const { generateAccessToken } = require('../src/utils/token');
 
 jest.mock('../src/services/email.service', () => ({
    sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
@@ -102,15 +103,17 @@ describe('Google sign-in cannot be prepared by an attacker', () => {
       expect(res.headers['set-cookie']).toBeUndefined();
    });
 
-   it('ends the session the attacker got at registration', async () => {
-      const registered = await register();
-      const cookies = (registered.headers['set-cookie'] || []).map((cookie) => cookie.split(';')[0]);
-      expect(cookies.length).toBeGreaterThan(0);
+   it('ends a session from before the email was confirmed', async () => {
+      // Sign-up gives no session any more, but older accounts can have one.
+      await register();
+      const attacker = await User.findOne({ email: EMAIL });
+      const accessToken = generateAccessToken({ userId: attacker._id, role: attacker.role, tokenVersion: attacker.tokenVersion });
+      const history = () => request(app).get('/api/music/history').set('Cookie', [`accessToken=${accessToken}`]);
+      expect((await history()).status).toBe(200);
 
       await signInWithGoogle(EMAIL);
 
-      const res = await request(app).get('/api/music/history').set('Cookie', cookies);
-      expect(res.status).toBe(401);
+      expect((await history()).status).toBe(401);
    });
 
    it('keeps the password when the email was already confirmed', async () => {

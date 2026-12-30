@@ -68,19 +68,12 @@ const registerUser = asyncHandler(async (req, res) => {
 
    const data = await registerService(req.body);
 
-   res.cookie('accessToken', data.accessToken, cookieOptions(req));
-   res.cookie('refreshToken', data.refreshToken, cookieOptions(req));
-
    return res.status(201).json({
       success: true,
       message: data.emailSent
          ? 'Account created. Please check your email to verify it before you log in.'
          : 'Account created, but we could not send the verification email. Please ask for a new link on the login page, or continue with Google.',
       emailSent: data.emailSent,
-      ...(env.NODE_ENV !== 'production' && {
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
-      }),
       user: {
          id: data.user.id,
          username: data.user.username,
