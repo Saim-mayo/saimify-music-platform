@@ -283,6 +283,16 @@ export const usePlayerStore = create((set, get) => ({
     })
   },
 
+  // A video may not be hidden while it plays (rule of YouTube), so closing it
+  // stops it. The song stays chosen: play opens it again from the start.
+  closeVideo() {
+    const audio = get().audioElement
+    audio?.pause()
+    audio?.removeAttribute('src')
+    audio?.load()
+    set({ isPlaying: false, progress: 0, duration: 0 })
+  },
+
   setUserSeeking(flag) {
     const next = Boolean(flag)
     set({ isUserSeeking: next })

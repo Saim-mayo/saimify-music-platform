@@ -19,6 +19,7 @@ export default function YouTubeStage() {
   const videoUrl = useSyncExternalStore(onSrcChange, () => youtubeMedia.src)
   const trackUrl = usePlayerStore((state) => state.currentTrack?.streamUrl)
   const isOpen = Boolean(videoUrl) && videoUrl === trackUrl
+  const closeVideo = usePlayerStore((state) => state.closeVideo)
   const { pathname } = useLocation()
   const [bottom, setBottom] = useState(GAP)
 
@@ -49,9 +50,13 @@ export default function YouTubeStage() {
   return (
     <aside className={`youtube-stage${isOpen ? ' is-open' : ''}`} style={{ bottom }} aria-label="YouTube video">
       <div className="youtube-stage-video" ref={setHost} />
-      <p className="youtube-stage-note">
-        Video from YouTube · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube terms</a> · <a href="/privacy.html">Privacy</a>
-      </p>
+      {/* Under the video, never on it. */}
+      <div className="youtube-stage-note">
+        <span>
+          Video from YouTube · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube terms</a> · <a href="/privacy.html">Privacy</a>
+        </span>
+        <button type="button" className="youtube-stage-close" onClick={closeVideo} aria-label="Close video">✕ Close</button>
+      </div>
     </aside>
   )
 }

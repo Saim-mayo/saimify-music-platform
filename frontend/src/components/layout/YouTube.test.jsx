@@ -112,6 +112,39 @@ describe('a YouTube song in the player', () => {
     expect(screen.getByLabelText('YouTube video')).toHaveClass('is-open')
   })
 
+  it('can be closed: the video stops, and play opens it again', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+
+    await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
+
+    expect(screen.getByLabelText('YouTube video')).not.toHaveClass('is-open')
+    expect(FakePlayer.last.calls).toContain('stop')
+    expect(store().isPlaying).toBe(false)
+    expect(store().currentTrack.title).toBe('Video 1')
+
+    await act(async () => { store().togglePlay() })
+    expect(screen.getByLabelText('YouTube video')).toHaveClass('is-open')
+    expect(FakePlayer.last.calls.filter((call) => call.startsWith('load'))).toHaveLength(2)
+  })
+
+  it('can be stopped from the player bar: video and player go away', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+
+    await act(async () => { screen.getByRole('button', { name: 'Stop playback' }).click() })
+
+    await vi.waitFor(() => expect(store().currentTrack).toBeNull())
+    expect(store().isPlaying).toBe(false)
+    expect(FakePlayer.last.calls).toContain('stop')
+    expect(screen.getByLabelText('YouTube video')).not.toHaveClass('is-open')
+    expect(screen.queryByRole('button', { name: 'Stop playback' })).toBeNull()
+  })
+
   it('counts one play, also after pause and play', async () => {
     renderPlayer()
     await play(video(1))
