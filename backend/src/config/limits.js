@@ -19,7 +19,6 @@ const limits = Object.freeze({
    refreshReuseGraceMs: durationFromMs('REFRESH_TOKEN_REUSE_GRACE_MS', 10 * 1000),
    demoLifetimeMs: durationFromMs('DEMO_LIFETIME_MS', 24 * 60 * 60 * 1000),
    demoMaxAccounts: positiveNumber(process.env.DEMO_MAX_ACCOUNTS, 500),
-   rateLimitStoreTtlMs: durationMs('RATE_LIMIT_STORE_TTL_MINUTES', 60),
    global: {
       windowMs: durationMs('GLOBAL_RATE_LIMIT_WINDOW_MINUTES', 15),
       max: positiveNumber(process.env.GLOBAL_RATE_LIMIT_MAX, 1000),

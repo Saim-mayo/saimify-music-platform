@@ -1,6 +1,7 @@
 const rateLimit = require("express-rate-limit");
 const env = require('../config/env');
 const limits = require('../config/limits');
+const SharedRateLimitStore = require('../utils/sharedRateLimitStore');
 // Jest sets NODE_ENV=test (see package.json "test" script). Rate limiting
 // is irrelevant to what the test suite verifies, and worse, actively breaks
 // it: every limiter shares one 20-req/15-min bucket, so a full run of
@@ -16,6 +17,7 @@ const shouldSkipRateLimit = () => SHOULD_SKIP_RATE_LIMITS;
 
 const authLimiter = rateLimit({
     ...limits.auth,
+    store: new SharedRateLimitStore('auth'),
     standardHeaders: true,
     legacyHeaders: false,
     skip: shouldSkipRateLimit,
@@ -24,6 +26,7 @@ const authLimiter = rateLimit({
 
 const demoLimiter = rateLimit({
     ...limits.demo,
+    store: new SharedRateLimitStore('demo'),
     standardHeaders: true,
     legacyHeaders: false,
     skip: shouldSkipRateLimit,
@@ -64,6 +67,7 @@ const uploadLimiter = rateLimit({
 
 const paymentLimiter = rateLimit({
     ...limits.payment,
+    store: new SharedRateLimitStore('payment'),
     standardHeaders: true,
     legacyHeaders: false,
     skip: shouldSkipRateLimit,
