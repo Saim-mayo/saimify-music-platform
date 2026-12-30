@@ -1,100 +1,126 @@
+/**
+ * Puts the demo content on the site: the public domain songs listed in
+ * demo/catalog.json, with their artists and albums.
+ *
+ *   node src/scripts/seedDemoData.js <folder with the mp3 files>
+ *
+ * The mp3 files are not in this repository. For each song the catalog names
+ * the page to download it from ("source") and the file name ("slug").
+ *
+ * The script only adds. What is already there stays as it is, so it can be
+ * run again when it stopped halfway.
+ */
 require('dotenv').config();
-const env = require('../config/env');
-const mongoose = require('mongoose');
-const bcrypt = require('bcrypt');
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
+const bcrypt = require('bcrypt');
+const mongoose = require('mongoose');
 
+const env = require('../config/env');
 const User = require('../models/user.model');
 const Album = require('../models/album.model');
 const Music = require('../models/music.model');
+const { createSongService, createAlbumService } = require('../services/music.service');
+const catalog = require('../../demo/catalog.json');
 
-async function seed() {
-  try {
-    if (env.NODE_ENV === 'production') throw new Error('Seeding disabled in production');
+const COVER_DIR = path.join(__dirname, '../../demo/covers');
 
-    await mongoose.connect(env.MONGO_URI);
-    console.log('✅ MongoDB Connected');
+const readFile = (folder, name) => ({
+  buffer: fs.readFileSync(path.join(folder, name)),
+  originalname: name
+});
 
-    // 1) Create or reuse an artist user
-    const artistEmail = 'demo-artist@example.com';
-    let artist = await User.findOne({ email: artistEmail });
-    if (!artist) {
-      // This repository is public, so the password must not be in the code.
-      // Without DEMO_ARTIST_PASSWORD nobody can log in to this account.
-      const password = process.env.DEMO_ARTIST_PASSWORD || crypto.randomBytes(24).toString('hex');
-      const hashed = await bcrypt.hash(password, 12);
-      artist = await User.create({
-        username: 'demo_artist',
-        email: artistEmail,
-        password: hashed,
-        role: 'artist',
-        artistVerification: { status: 'approved', isVerified: true },
-        isEmailVerified: true,
-      });
-      console.log('🎸 Created demo artist:', artist.email);
-    } else {
-      console.log('ℹ️ Demo artist exists:', artist.email);
-    }
+const ensureArtist = async ({ username, email, bio }) => {
+  const existing = await User.findOne({ email });
+  if (existing) return existing;
 
-    // 2) Create an album
-    const albumTitle = 'Demo Album';
-    let album = await Album.findOne({ title: albumTitle, artist: artist._id });
-    if (!album) {
-      album = await Album.create({
-        title: albumTitle,
-        artist: artist._id,
-        coverUrl: 'https://ik.imagekit.io/test/cover.jpg',
-        status: 'active',
-        visibility: 'public'
-      });
-      console.log('💿 Created demo album');
-    } else {
-      console.log('ℹ️ Demo album exists');
-    }
+  // This repository is public, so the password must not be in the code.
+  // Without DEMO_ARTIST_PASSWORD nobody can log in to these accounts.
+  const password = process.env.DEMO_ARTIST_PASSWORD || crypto.randomBytes(24).toString('hex');
 
-    // 3) Create some music records
-    const songs = [
-      { title: 'Demo Track 1', filename: 'demo1.mp3' },
-      { title: 'Demo Track 2', filename: 'demo2.mp3' },
-      { title: 'Demo Track 3', filename: 'demo3.mp3' },
-    ];
+  return User.create({
+    username,
+    email,
+    bio,
+    password: await bcrypt.hash(password, 12),
+    role: 'artist',
+    artistVerification: { status: 'approved', isVerified: true },
+    isEmailVerified: true
+  });
+};
 
-    // Public sample MP3 used for local dev so streaming/download endpoints succeed
-    const sampleMp3 = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+const ensureSong = async (song, { artist, genre, musicDir }) => {
+  const existing = await Music.findOne({ title: song.title, artist: artist._id, isDeleted: false });
+  if (existing) return existing;
 
-    for (const s of songs) {
-      const exists = await Music.findOne({ title: s.title, artist: artist._id });
-      if (exists) {
-        console.log('ℹ️ Song exists:', s.title);
-        continue;
-      }
+  return createSongService({
+    title: song.title,
+    file: readFile(musicDir, `${song.slug}.mp3`),
+    cover: readFile(COVER_DIR, `${song.slug}.webp`),
+    userId: artist._id,
+    premiumOnly: song.premiumOnly === true,
+    genre
+  });
+};
 
-      const m = await Music.create({
-        title: s.title,
-        artist: artist._id,
-        fileId: `demo-${s.filename}`,
-        filePath: sampleMp3,
-        fileSize: 1024,
-        coverUrl: 'https://ik.imagekit.io/test/cover.jpg',
-        status: 'active',
-        visibility: 'public',
-        processingFinished: true
-      });
+const ensureAlbum = async (album, { artist, musics }) => {
+  const existing = await Album.findOne({ title: album.title, artist: artist._id, isDeleted: false });
+  if (existing) return existing;
 
-      // attach to album
-      album.musics.push(m._id);
-      console.log('♪ Created song:', s.title);
-    }
+  return createAlbumService({
+    title: album.title,
+    musics,
+    cover: readFile(COVER_DIR, `${album.slug}.webp`),
+    userId: artist._id,
+    genre: album.genre
+  });
+};
 
-    await album.save();
+const seedDemoData = async (musicDir) => {
+  const songs = catalog.artists.flatMap((artist) => artist.albums).flatMap((album) => album.songs);
+  const missing = songs
+    .map((song) => `${song.slug}.mp3`)
+    .filter((name) => !fs.existsSync(path.join(musicDir, name)));
 
-    console.log('✅ Demo data seeded');
-    await mongoose.disconnect();
-    process.exit(0);
-  } catch (err) {
-    console.error('❌ Seed failed:', err && err.message ? err.message : err);
-    process.exit(1);
+  // Checked before anything is written, so there is no half filled site.
+  if (missing.length) {
+    throw new Error(`Not found in ${musicDir}: ${missing.join(', ')}`);
   }
+
+  for (const entry of catalog.artists) {
+    const artist = await ensureArtist(entry);
+
+    for (const album of entry.albums) {
+      const musics = [];
+      for (const song of album.songs) {
+        const saved = await ensureSong(song, { artist, genre: album.genre, musicDir });
+        musics.push(saved._id);
+      }
+      await ensureAlbum(album, { artist, musics });
+      console.log(`${entry.username} / ${album.title}: ${musics.length} songs`);
+    }
+  }
+};
+
+const run = async () => {
+  if (env.NODE_ENV === 'production') throw new Error('Seeding disabled in production');
+
+  const [musicDir] = process.argv.slice(2);
+  if (!musicDir) throw new Error('Name the folder with the mp3 files');
+
+  await mongoose.connect(env.MONGO_URI);
+  await seedDemoData(musicDir);
+  console.log('Demo content is ready');
+};
+
+if (require.main === module) {
+  run()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('Seeding failed:', err.message);
+      process.exit(1);
+    });
 }
 
-seed();
+module.exports = { ensureArtist, seedDemoData };
