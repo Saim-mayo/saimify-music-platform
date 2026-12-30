@@ -105,6 +105,18 @@ afterAll(async () => {
 });
 
 describe('Payment API', () => {
+   it('lists the plans from the smallest to the largest', async () => {
+      await seedPlan();
+      await Plan.updateOne({ planKey: 'pro' }, { level: 3 });
+      await Plan.updateOne({ planKey: 'elite' }, { level: 1 });
+      await Plan.updateOne({ planKey: 'plus' }, { level: null });
+      await loadPlanCache();
+
+      const res = await request(app).get('/api/payment/plans');
+
+      expect(res.body.plans.map((plan) => plan.key)).toEqual(['free', 'elite', 'pro', 'plus']);
+   });
+
    it('returns a public plan catalog including the seeded plans', async () => {
       await seedPlan();
 

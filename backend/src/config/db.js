@@ -38,4 +38,13 @@ const connectDB = async () => {
    }
 };
 
+// A serverless instance sleeps between two requests, and the database closes
+// the connection meanwhile. The driver opens it again for the next command.
+const waitForConnection = async () => {
+   if (mongoose.connection.readyState !== 1) {
+      await mongoose.connection.db.command({ ping: 1 });
+   }
+};
+
 module.exports = connectDB;
+module.exports.waitForConnection = waitForConnection;

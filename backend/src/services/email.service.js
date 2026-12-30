@@ -48,6 +48,9 @@ const sendEmail = async ({ to, subject, html, devLabel, link }) => {
    }
 };
 
+// The address is written out and not hidden behind a word: Brevo sends every
+// <a href> through its own tracking address, which looks like a trick in an
+// email about a password. Mail programs make the text clickable anyway.
 const sendPasswordResetEmail = (toEmail, resetUrl) => sendEmail({
    to: toEmail,
    subject: 'Reset your Saimify password',
@@ -55,8 +58,8 @@ const sendPasswordResetEmail = (toEmail, resetUrl) => sendEmail({
    link: resetUrl,
    html: `
       <p>You requested a password reset.</p>
-      <p><a href="${resetUrl}">Click here to reset your password</a>.
-      This link expires in 15 minutes.</p>
+      <p>Open this link to choose a new one. It expires in 15 minutes.</p>
+      <p>${resetUrl}</p>
       <p>If you didn't request this, you can safely ignore this email.</p>
    `
 });
@@ -68,8 +71,8 @@ const sendVerificationEmail = (toEmail, verifyUrl) => sendEmail({
    link: verifyUrl,
    html: `
       <p>Welcome to Saimify! Please verify your email address to activate your account.</p>
-      <p><a href="${verifyUrl}">Click here to verify your email</a>.
-      This link expires in 24 hours.</p>
+      <p>Open this link to verify it. It expires in 24 hours.</p>
+      <p>${verifyUrl}</p>
       <p>If you didn't create this account, you can safely ignore this email.</p>
    `
 });
