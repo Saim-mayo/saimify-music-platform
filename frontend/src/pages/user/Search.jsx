@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { SongRow } from '@/components/song'
 import { Avatar, Icon } from '@/components/ui'
 import { runtime } from '@/config/runtime'
+import { GENRES } from '@/domain/genres'
 import { getTrackId } from '@/domain/media'
+import useGenres from '@/features/home/useGenres'
 import { useSearchData } from '@/features/user/useSearchData'
 import useUserActions from '@/features/user/useUserActions'
 import useDebouncedValue from '@/hooks/useDebouncedValue'
@@ -11,24 +13,18 @@ import useLocalStorageState from '@/hooks/useLocalStorageState'
 import { SEARCH_FOCUS_EVENT, SEARCH_FOCUS_STORAGE_KEY, usePlayerStore } from '@/store'
 import { dispatchErrorToast, showToast } from '@/utils/toast'
 
-// The kinds friends ask for come first. The number is the hue of the light on the tile.
-const GENRES = [
-  ['Pakistani', 160], ['Punjabi', 350], ['Bollywood', 30], ['Sufi', 300], ['Lofi', 215], ['Pop', 12],
-  ['Hip-Hop', 275], ['Rock', 45], ['Electronic', 190], ['R&B', 85], ['Indie', 250], ['Classical', 120],
-  ['Jazz', 320], ['Folk', 70], ['Other', 0],
-]
-
-const genreOf = (words) => GENRES.find(([name]) => name.toLowerCase() === words.toLowerCase())?.[0] || ''
+const genreOf = (words) => GENRES.find(({ name }) => name.toLowerCase() === words.toLowerCase())?.name || ''
 
 export default function Search() {
   const [params, setParams] = useSearchParams()
   const [text, setText] = useState(params.get('q') || '')
   const [recent, setRecent] = useLocalStorageState('recentSearches', [])
   const input = useRef(null)
+  const genres = useGenres()
   const { getSongsByArtist } = useUserActions()
 
   const query = useDebouncedValue(text.trim(), runtime.searchDebounceMs)
-  // The name of a kind finds all its songs, everything else is searched in the titles.
+  // The name of a kind finds all its songs, other words are searched in titles and singers.
   const genre = genreOf(query)
   const { songs, artists, loading, error, retry } = useSearchData(query, genre)
 
@@ -106,10 +102,10 @@ export default function Search() {
               <button type="button" className="chip chip--quiet" onClick={() => setRecent([])}>Clear</button>
             </section>
           ) : null}
-          <section className="genres" aria-label="Kinds of songs">
-            {GENRES.map(([name, hue]) => (
+          <section className="genres" aria-label="Kinds of songs" aria-busy={!genres}>
+            {genres ? genres.map(({ name, hue }) => (
               <button type="button" className="genre" key={name} style={{ '--h': hue }} onClick={() => setText(name)}>{name}</button>
-            ))}
+            )) : GENRES.slice(0, 8).map(({ name }) => <span className="ghost ghost-genre" key={name} />)}
           </section>
         </>
       ) : (
@@ -129,6 +125,8 @@ export default function Search() {
                   <span>{artist.username}</span>
                 </button>
               ))}
+              {/* The one that was looked for has room for more than a picture. */}
+              {artists.length === 1 && artists[0].bio ? <p className="note" dir="auto">{artists[0].bio}</p> : null}
             </section>
           ) : null}
           {songs.length ? (
@@ -139,7 +137,7 @@ export default function Search() {
           {isEmpty ? (
             <div className="empty">
               <h2>No match for “{query}”</h2>
-              <p>Try a word from the title of the song, or a kind like Punjabi.</p>
+              <p>Try the name of a song or a singer, or a kind like Punjabi.</p>
             </div>
           ) : null}
         </div>

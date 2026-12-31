@@ -9,6 +9,8 @@ const durationMs = (envName, fallbackMinutes) => (
 
 const durationFromMs = (envName, fallbackMs) => positiveNumber(process.env[envName], fallbackMs);
 
+const demoLifetimeMs = durationFromMs('DEMO_LIFETIME_MS', 7 * 24 * 60 * 60 * 1000);
+
 const limits = Object.freeze({
    trustProxyHops: positiveNumber(process.env.TRUST_PROXY_HOPS, 1),
    jsonBodyLimit: process.env.JSON_BODY_LIMIT || '10mb',
@@ -17,7 +19,7 @@ const limits = Object.freeze({
    emailVerificationTtlMs: durationFromMs('EMAIL_VERIFICATION_TTL_MS', 24 * 60 * 60 * 1000),
    refreshTokenTtlMs: durationFromMs('REFRESH_TOKEN_TTL_MS', 30 * 24 * 60 * 60 * 1000),
    refreshReuseGraceMs: durationFromMs('REFRESH_TOKEN_REUSE_GRACE_MS', 10 * 1000),
-   demoLifetimeMs: durationFromMs('DEMO_LIFETIME_MS', 24 * 60 * 60 * 1000),
+   demoLifetimeMs,
    demoMaxAccounts: positiveNumber(process.env.DEMO_MAX_ACCOUNTS, 500),
    global: {
       windowMs: durationMs('GLOBAL_RATE_LIMIT_WINDOW_MINUTES', 15),
@@ -31,6 +33,16 @@ const limits = Object.freeze({
    demo: {
       windowMs: durationMs('DEMO_RATE_LIMIT_WINDOW_MINUTES', 15),
       max: positiveNumber(process.env.DEMO_RATE_LIMIT_MAX, 10),
+   },
+   // The files of one demo account, not the requests.
+   demoUpload: {
+      windowMs: demoLifetimeMs,
+      max: positiveNumber(process.env.DEMO_UPLOAD_MAX, 12),
+   },
+   // The files of all demo accounts together.
+   demoUploadTotal: {
+      windowMs: durationMs('DEMO_UPLOAD_TOTAL_WINDOW_MINUTES', 24 * 60),
+      max: positiveNumber(process.env.DEMO_UPLOAD_TOTAL_MAX, 100),
    },
    refresh: {
       windowMs: durationMs('REFRESH_RATE_LIMIT_WINDOW_MINUTES', 5),

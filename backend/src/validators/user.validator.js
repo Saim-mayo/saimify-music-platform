@@ -1,4 +1,5 @@
 const { body } = require('express-validator');
+const { usernameRule } = require('./auth.validator');
 
 // =====================================
 // UPDATE PROFILE
@@ -6,10 +7,16 @@ const { body } = require('express-validator');
 
 const updateProfileValidator = [
 
-   body('username')
-      .optional()
-      .isLength({ min: 3 })
-      .withMessage('Username too short'),
+   usernameRule(
+      body('username')
+         .optional()
+         .isString()
+         .withMessage('Username must be a text')
+         .bail()
+         // The form sends the name with every new bio, and a name from Google
+         // can hold other letters.
+         .if((username, { req }) => username.trim() !== req.user.username)
+   ),
 
    body('bio').optional()
       .isLength({ max: 500 })

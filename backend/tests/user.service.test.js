@@ -68,7 +68,7 @@ describe('user.service', () => {
       mockSave.mockResolvedValue(true);
 
       await expect(uploadAvatarService('u1', { buffer: Buffer.from('x'), originalname: 'a.png' })).resolves.toEqual({ avatar: 'https://img' });
-      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'a.png', 'avatars');
+      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'a.png', 'avatars', { ownerId: 'u1' });
    });
 
    it('sets a password only for users without one and rejects missing users', async () => {

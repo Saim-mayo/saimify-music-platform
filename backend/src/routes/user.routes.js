@@ -56,7 +56,7 @@ const upload = multer({
  *     tags: [Users]
  *     security: [{ cookieAuth: [] }, { bearerAuth: [] }]
  *     responses:
- *       200: { description: Current user profile (no password/refreshToken) }
+ *       200: { description: "Current user profile (no password/refreshToken). A demo account also gets demoEndsAt, the time when it ends" }
  */
 router.get(
    '/me',
@@ -101,7 +101,7 @@ router.get(
  *           schema:
  *             type: object
  *             properties:
- *               username: { type: string }
+ *               username: { type: string, minLength: 3, maxLength: 20 }
  *               bio: { type: string, maxLength: 500 }
  *     responses:
  *       200: { description: Profile updated successfully }
@@ -143,7 +143,6 @@ router.patch(
 router.post(
    '/me/avatar',
    authMiddleware,
-   blockDemo,
    upload.single('avatar'),
 
    // ✅ validation layer (NEW CLEAN DESIGN)

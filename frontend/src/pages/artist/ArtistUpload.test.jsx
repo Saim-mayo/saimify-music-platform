@@ -146,6 +146,35 @@ describe('Artist Studio', () => {
     })
   })
 
+  it('keeps everything of a demo private, and says so instead of a choice', async () => {
+    useAuthStore.setState({ user: { _id: 'demo-1', username: 'demo_1', isDemo: true } })
+    const note = /only you can see it, and it is deleted with the demo account/
+    await show({ 'GET /music/my-songs': { songs: [{ ...songs[0], visibility: 'private' }] }, 'POST /music/upload': {}, 'POST /music/album': {} })
+
+    await press('Upload song')
+    expect(screen.queryByLabelText('Visibility')).toBeNull()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    choose('Song file', mp3)
+    write('Title', 'Raat')
+    await press('Upload')
+
+    await press('New album')
+    expect(screen.getByText(note)).toBeInTheDocument()
+    write('Title', 'Demos')
+    fireEvent.click(screen.getByLabelText('Song 1'))
+    await press('Create with 1 song')
+
+    fireEvent.click(within(rows('Songs')[0]).getByRole('button'))
+    expect(screen.getByText(note)).toBeInTheDocument()
+    await press('Save')
+
+    expect(requests.map(([name, { visibility }]) => [name, visibility])).toEqual([
+      ['POST /music/upload', 'private'],
+      ['POST /music/album', 'private'],
+      ['PATCH /music/song-1', 'private'],
+    ])
+  })
+
   it('makes an album out of the chosen songs', async () => {
     await show({ 'POST /music/album': { message: 'Album created successfully' } })
     await press('New album')

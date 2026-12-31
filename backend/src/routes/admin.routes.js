@@ -8,13 +8,16 @@ const planAdminController = require('../controllers/planAdmin.controller');
 const {
     adminLimiter
 } = require("../middlewares/rateLimit.middleware");
-const { sendAnnouncementValidator } = require('../validators/notification.validator');
+const { sendAnnouncementValidator, reasonValidator } = require('../validators/notification.validator');
 const { playlistIdParamValidator } = require('../validators/playlist.validator');
 const validate = require('../middlewares/validate.middleware');
 const { reconcileSubscriptions } = require('../services/subscriptionReconciliation.service');
-router.use(adminLimiter);
+const demoAdminRoutes = require('./demoAdmin.routes');
 
-router.post('/subscriptions/reconcile', authMiddleware, requireAdmin, async (req, res, next) => {
+// For every route below. A demo account never gets past demoAdminRoutes.
+router.use(adminLimiter, authMiddleware, demoAdminRoutes, requireAdmin);
+
+router.post('/subscriptions/reconcile', async (req, res, next) => {
     try {
         const report = await reconcileSubscriptions({
             dryRun: req.query.dryRun === 'true'
@@ -73,12 +76,12 @@ router.post('/subscriptions/reconcile', authMiddleware, requireAdmin, async (req
  *       200: { description: Paginated list of users }
  *       403: { description: Admin only }
  */
-router.get('/users', authMiddleware, requireAdmin, adminController.listUsers);
-router.get('/songs', authMiddleware, requireAdmin, adminController.getAdminSongs);
-router.get('/albums', authMiddleware, requireAdmin, adminController.getAdminAlbums);
-router.get('/playlists', authMiddleware, requireAdmin, adminController.getAdminPlaylists);
+router.get('/users', adminController.listUsers);
+router.get('/songs', adminController.getAdminSongs);
+router.get('/albums', adminController.getAdminAlbums);
+router.get('/playlists', adminController.getAdminPlaylists);
 
-router.get('/artists/pending', authMiddleware, requireAdmin, adminController.getPendingArtists);
+router.get('/artists/pending', adminController.getPendingArtists);
 
 /**
  * @openapi
@@ -97,7 +100,7 @@ router.get('/artists/pending', authMiddleware, requireAdmin, adminController.get
  *       400: { description: Artist request not pending }
  *       404: { description: User not found }
  */
-router.patch('/artists/:userId/approve', authMiddleware, requireAdmin, adminController.approveArtist);
+router.patch('/artists/:userId/approve', adminController.approveArtist);
 
 /**
  * @openapi
@@ -116,7 +119,7 @@ router.patch('/artists/:userId/approve', authMiddleware, requireAdmin, adminCont
  *       400: { description: Artist request not pending }
  *       404: { description: User not found }
  */
-router.patch('/artists/:userId/reject', authMiddleware, requireAdmin, adminController.rejectArtist);
+router.patch('/artists/:userId/reject', reasonValidator, validate, adminController.rejectArtist);
 
 // =====================================
 // USER MANAGEMENT
@@ -140,7 +143,7 @@ router.patch('/artists/:userId/reject', authMiddleware, requireAdmin, adminContr
  *       404: { description: User not found }
  *       409: { description: User is already banned }
  */
-router.patch('/users/:userId/ban', authMiddleware, requireAdmin, adminController.banUser);
+router.patch('/users/:userId/ban', reasonValidator, validate, adminController.banUser);
 
 /**
  * @openapi
@@ -159,8 +162,8 @@ router.patch('/users/:userId/ban', authMiddleware, requireAdmin, adminController
  *       404: { description: User not found }
  *       409: { description: User is not banned }
  */
-router.patch('/users/:userId/unban', authMiddleware, requireAdmin, adminController.unbanUser);
-router.delete('/playlists/:playlistId', authMiddleware, requireAdmin, playlistIdParamValidator, validate, adminController.deleteAdminPlaylist);
+router.patch('/users/:userId/unban', adminController.unbanUser);
+router.delete('/playlists/:playlistId', playlistIdParamValidator, validate, adminController.deleteAdminPlaylist);
 
 /**
  * @openapi
@@ -192,7 +195,7 @@ router.delete('/playlists/:playlistId', authMiddleware, requireAdmin, playlistId
  *       200: { description: Paginated audit log entries }
  *       403: { description: Admin only }
  */
-router.get('/audit-log', authMiddleware, requireAdmin, adminController.getAuditLog);
+router.get('/audit-log', adminController.getAuditLog);
 
 /**
  * @openapi
@@ -210,7 +213,27 @@ router.get('/audit-log', authMiddleware, requireAdmin, adminController.getAuditL
  *       200: { description: Subscription cancelled successfully }
  *       404: { description: User or subscription not found }
  */
-router.patch('/users/:userId/subscription/cancel', authMiddleware, requireAdmin, adminController.cancelUserSubscription);
+router.patch('/users/:userId/subscription/cancel', adminController.cancelUserSubscription);
+
+/**
+ * @openapi
+ * /admin/payments:
+ *   get:
+ *     summary: List the payments of all users, newest first (admin only)
+ *     tags: [Admin]
+ *     security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 20 }
+ *     responses:
+ *       200: { description: Paginated list of payments }
+ *       403: { description: Admin only }
+ */
+router.get('/payments', adminController.listPayments);
 
 // =====================================
 // PLAN CATALOG (manual Stripe resync — recovery path, see planAdmin.controller.js)
@@ -226,7 +249,7 @@ router.patch('/users/:userId/subscription/cancel', authMiddleware, requireAdmin,
  *     responses:
  *       200: { description: Plan cache status }
  */
-router.get('/plans/cache', authMiddleware, requireAdmin, planAdminController.getPlanCacheStatus);
+router.get('/plans/cache', planAdminController.getPlanCacheStatus);
 
 /**
  * @openapi
@@ -238,7 +261,7 @@ router.get('/plans/cache', authMiddleware, requireAdmin, planAdminController.get
  *     responses:
  *       200: { description: Product resynced }
  */
-router.post('/plans/resync', authMiddleware, requireAdmin, planAdminController.resyncProduct);
+router.post('/plans/resync', planAdminController.resyncProduct);
 
 /**
  * @openapi
@@ -250,7 +273,7 @@ router.post('/plans/resync', authMiddleware, requireAdmin, planAdminController.r
  *     responses:
  *       200: { description: All products resynced }
  */
-router.post('/plans/resync-all', authMiddleware, requireAdmin, planAdminController.resyncAllProducts);
+router.post('/plans/resync-all', planAdminController.resyncAllProducts);
 
 // =====================================
 // NOTIFICATIONS (ADMIN BROADCAST)
@@ -278,8 +301,6 @@ router.post('/plans/resync-all', authMiddleware, requireAdmin, planAdminControll
  */
 router.post(
    '/announcements',
-   authMiddleware,
-   requireAdmin,
    sendAnnouncementValidator,
    validate,
    require('../controllers/notification.controller').sendAnnouncement

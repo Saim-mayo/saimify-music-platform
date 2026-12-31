@@ -403,8 +403,8 @@ describe('Library', () => {
     })
 
     it('stop with the same key, but only when they play from this list', async () => {
-      usePlayerStore.setState(playing(2))
       await show('/library?show=liked')
+      act(() => usePlayerStore.setState(playing(2)))
 
       await press('Pause')
       expect(usePlayerStore.getState().togglePlay).toHaveBeenCalledOnce()
@@ -416,8 +416,8 @@ describe('Library', () => {
 
     it('are really mixed by the shuffle key, and never begin with the song that plays', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0)
-      usePlayerStore.setState(playing(3))
       await show('/library?show=liked')
+      act(() => usePlayerStore.setState(playing(3)))
 
       await press('Shuffle')
       expect(played()).toEqual([[song(2), newestFirst, 1, from]])

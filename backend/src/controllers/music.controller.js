@@ -23,6 +23,7 @@ const {
 const { getSignedFileUrl } = require('../services/storage.service');
 const { createNotification } = require('../services/notification.service');
 const { canSeePrivateContent } = require('../utils/accessControl');
+const { getUserAgent } = require('../utils/userAgent');
 const {
    recordDownload,
    getUserDownloads
@@ -149,7 +150,7 @@ const downloadSong = asyncHandler(async (req, res) => {
 
       ipAddress: req.ip,
 
-      userAgent: req.get('user-agent') || ''
+      userAgent: getUserAgent(req)
 
    });
 
@@ -220,7 +221,7 @@ const createAlbum = asyncHandler(async (req, res) => {
       musics = [musics].filter(Boolean);
    }
 
-   const coverFile = req.files?.cover?.[0] || req.file || req.body.cover;
+   const coverFile = req.files?.cover?.[0] || req.file;
 
    const album = await createAlbumService({
       title: req.body.title,

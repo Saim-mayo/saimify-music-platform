@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const LikeModel = require('../models/like.model');
 const musicModel = require('../models/music.model');
 const AppError = require('../utils/appError');
+const { visibleTo } = require('../utils/accessControl');
 
 /**
  * =========================================
@@ -17,7 +18,7 @@ const likeSongService = async (userId, songId) => {
    }
 
    // ✅ ensure song exists
-   const song = await musicModel.findById(songId);
+   const song = await musicModel.findOne({ _id: songId, ...visibleTo(userId) });
 
    if (!song) {
       throw new AppError('Song not found', 404);
@@ -135,6 +136,7 @@ const getMyLikedSongsService = async (userId) => {
    const likes = await LikeModel.find({ user: userId })
       .populate({
          path: 'song',
+         match: visibleTo(userId),
          select: `${musicModel.CARD_FIELDS} duration coverFileId`,
          populate: {
             path: 'artist',

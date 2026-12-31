@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LikeButton } from '@/components/song'
-import { BigCover, Icon, PlayPause } from '@/components/ui'
+import { BigCover, Icon, PlayPause, YouTubeSign } from '@/components/ui'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
 import { usePlayerStore } from '@/store'
 import { readCover, tonesOfGenre } from '@/utils/coverLight'
@@ -51,6 +51,7 @@ export default function HomeDeck({ songs, queue }) {
         {songs.map((item, i) => (
           <button type="button" key={getTrackId(item)} onClick={() => playTrack(item, queue, i)} aria-label={`Play ${item.title} by ${getArtistName(item)}`}>
             <BigCover item={item} className="song-cover" />
+            <YouTubeSign source={item.source} />
           </button>
         ))}
       </div>
@@ -58,7 +59,7 @@ export default function HomeDeck({ songs, queue }) {
       <div className="deck-name">
         <div className="stage-name" key={getTrackId(song)} data-size={sizeOf(song.title)}>
           <strong title={song.title} dir="auto">{song.title}</strong>
-          <span>{song.source === 'youtube' ? <i className="youtube-sign" role="img" aria-label="YouTube" /> : null}{artist}</span>
+          <span>{artist}</span>
         </div>
         <LikeButton key={`like-${getTrackId(song)}`} song={song} />
         <button type="button" className="key key--play" onClick={() => playTrack(song, queue, at)} aria-label={`Play ${song.title}`}><PlayPause /></button>

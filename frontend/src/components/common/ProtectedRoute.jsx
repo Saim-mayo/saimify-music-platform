@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store'
+import DemoReminder from './DemoReminder'
 import LoadingSpinner from './LoadingSpinner'
 
 export default function ProtectedRoute({ children }) {
@@ -24,5 +25,6 @@ export default function ProtectedRoute({ children }) {
     return <Navigate to="/welcome" replace state={{ from: location }} />
   }
 
-  return children
+  // The reminder stands beside a page: an address that only leads to another one would take it along.
+  return <>{children}<DemoReminder /></>
 }

@@ -7,6 +7,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--bg);
   overflow-anchor: none; /* the stage keeps the place of the page itself, Safari cannot do it alone */
 }
@@ -68,6 +69,7 @@
   -webkit-touch-callout: none;
   transition: color 200ms ease;
 }
+.main-nav > a:focus-visible { outline-offset: -4px; border-radius: 18px; } /* the bar cuts what is outside of it */
 .main-nav .icon, .main-nav .avatar { transition: scale 160ms var(--motion-ease); }
 .main-nav > :active > .icon, .main-nav > :active > .avatar { scale: 0.88; }
 .main-nav .avatar { width: 24px; height: 24px; font: var(--type-mini); }
@@ -104,7 +106,7 @@
 }
 
 /* A tablet: a bar as wide as its buttons need it, floating over the page. */
-@media (min-width: 600px) and (max-width: 1024px) {
+@media (min-width: 600px) and (max-width: 1024px), (min-width: 560px) and (max-width: 1024px) and (max-height: 500px) {
   :root { --nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
   .main-nav { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 58px; padding: 0; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 24px rgb(0 0 0 / 0.3); }
 }
@@ -113,11 +115,15 @@
 .toast-place {
   position: fixed;
   z-index: 60;
-  inset: auto calc(var(--free-right) + 12px) calc(var(--nav-h) + var(--bar-h) + 12px) 12px;
+  inset: calc(var(--free-top) + 12px) calc(var(--free-right) + 12px) calc(var(--nav-h) + var(--bar-h) + 12px) calc(var(--free-left) + 12px);
   display: grid;
+  grid-template: minmax(0, auto) / minmax(0, 1fr); /* a message in very big letters scrolls, it does not grow over the video */
+  align-content: end;
   justify-items: center;
   pointer-events: none;
 }
+/* An open sheet has a place of its own, see common/Toast.jsx. */
+.sheet > .toast-place { position: absolute; inset: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)) calc(var(--free-left) + 12px); }
 .toast {
   display: flex;
   align-items: center;
@@ -126,6 +132,7 @@
   min-height: 48px;
   padding: 4px 4px 4px 18px;
   border-radius: 24px;
+  overflow-y: auto;
   color: var(--text);
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -136,18 +143,33 @@
   pointer-events: auto;
   transition: translate 320ms var(--motion-ease), opacity 200ms ease;
 }
-.toast > span:first-child { flex: 1; padding: 6px 0; }
+.toast > span:first-child { flex: 1; min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
 .toast-error { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 60%, transparent), 0 12px 32px rgb(0 0 0 / 0.35); }
 .toast-action { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--on-brand); background: var(--brand); font: var(--type-note); font-weight: 600; cursor: pointer; }
 .toast-close { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: none; cursor: pointer; }
 @starting-style { .toast { translate: 0 24px; opacity: 0; } }
+/* Few letters fit into a line (a small phone, or somebody set them big): the button takes a line of its own. */
+@media (max-width: 22em) {
+  .toast:has(.toast-action) { flex-wrap: wrap; }
+  .toast > span:first-child { flex-basis: calc(100% - 60px); }
+  .toast-action { order: 1; margin-bottom: 8px; }
+}
+
+/* ---- for a keyboard: seen only when the Tab key comes to it ---- */
+main:focus { outline: 0; } /* utils/keepFocus.js puts the focus there, it is no button */
+.skip-key { position: fixed; z-index: 95; top: calc(var(--free-top) + 8px); left: calc(var(--free-left) + 12px); } /* under the video, never on it */
+.skip-key:not(:focus-visible) { opacity: 0; pointer-events: none; }
+/* A button that the Tab key reaches comes out from under the player, the search field and the bar. The margin
+   is on the buttons: as "scroll-padding" it would move the page at every letter in the search field. */
+.content-area :is(a, button) { scroll-margin-block: calc(max(var(--over-page), var(--over-search, 0px)) + 10px) calc(var(--nav-h) + var(--bar-h) + 12px); }
 
 .server-wake-notice { top: calc(var(--free-top) + 12px); }
 
 /* ---- nothing here ---- */
-.empty { display: grid; justify-items: center; gap: 12px; padding: 32px var(--side); text-align: center; }
+.empty { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 32px var(--side); text-align: center; }
 .empty h1, .empty h2 { font: var(--type-head); }
 .empty p { max-width: 36ch; margin: 0; font: var(--type-text); color: var(--muted); text-wrap: pretty; }
+.empty :is(h1, h2, p) { min-width: 0; overflow-wrap: anywhere; } /* a search can be one long word */
 
 /* ---- navigation: laptop ---- */
 @media (min-width: 1025px) {

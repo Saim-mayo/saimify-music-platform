@@ -7,12 +7,13 @@ import { getPlanFeatures, getPlanName } from '@/utils/planText'
 const isOnSale = (plan) => plan.key === 'free' || Boolean(plan.prices?.length)
 
 export default function Subscriptions() {
-  const { plans, loading } = useAdminSubscriptions()
+  const { items: plans, loading, error } = useAdminSubscriptions()
 
   return (
     <AdminLayout>
       <div className="admin-section">
         <AdminPageHeader title="Subscription plans" meta={loading ? 'Loading…' : `${plans.length} plans`} />
+        {error ? <p className="error-banner" role="alert">{error}</p> : null}
         <ul className="admin-list">
           {plans.map((p) => (
             <li key={p.key}>
@@ -21,7 +22,7 @@ export default function Subscriptions() {
             </li>
           ))}
         </ul>
-        {!loading && !plans.length ? <p>There are no plans yet.</p> : null}
+        {!loading && !error && !plans.length ? <p>There are no plans yet.</p> : null}
       </div>
     </AdminLayout>
   )

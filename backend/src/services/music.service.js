@@ -6,9 +6,9 @@ const HistoryModel = require('../models/history.model');
 const userModel = require('../models/user.model');
 const AppError = require('../utils/appError');
 const { uploadFile } = require('./storage.service');
-const { canSeePrivateContent } = require('../utils/accessControl');
+const { canSeePrivateContent, visibleTo } = require('../utils/accessControl');
 
-const getSongById = async (songId) => {
+const getSongById = async (songId, userId) => {
 
    if (!mongoose.Types.ObjectId.isValid(songId)) {
       throw new AppError('Invalid song id', 400);
@@ -18,7 +18,8 @@ const getSongById = async (songId) => {
       .findOne({
          _id: songId,
          deletedAt: null,
-         status: 'active'
+         status: 'active',
+         ...visibleTo(userId)
       });
 
    if (!song) {
@@ -59,14 +60,20 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
    const normalizedGenre = normalizeGenre(genre);
 
+   const hasCover = Boolean(cover && cover.buffer);
+
    // Pass the raw Buffer.
-   const result = await uploadFile(file.buffer, file.originalname, 'songs', { isPrivate: true });
+   const result = await uploadFile(file.buffer, file.originalname, 'songs', {
+      ownerId: userId,
+      isPrivate: true,
+      ...(hasCover && { places: 2 })
+   });
 
    if (!result || !result.filePath) {
       throw new AppError('File upload failed', 500);
    }
 
-   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'covers') : null
+   const coverPayload = hasCover ? await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId, places: 0 }) : null
 
    return await musicModel.create({
       fileId: result.fileId,
@@ -88,7 +95,7 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
 const playSongService = async ({ songId, userId }) => {
 
-   await getSongById(songId);
+   await getSongById(songId, userId);
 
    // The database adds the one. If this code read the number, added one and
    // saved it, two people who press play at the same moment would both save
@@ -108,6 +115,9 @@ const playSongService = async ({ songId, userId }) => {
    return song;
 };
 
+// Every word is looked for in every song, so there has to be an end.
+const MAX_SEARCH_WORDS = 8;
+
 const searchSongsService = async (q, genre = null) => {
 
    const trimmedQuery = (q || '').trim();
@@ -123,22 +133,24 @@ const searchSongsService = async (q, genre = null) => {
       visibility: 'public'
    };
 
-   if (trimmedQuery) {
-      const safeQuery = escapeRegex(trimmedQuery);
-      filter.title = { $regex: safeQuery, $options: 'i' };
-   }
-
    if (normalizedGenre) {
       filter.genre = { $regex: `^${escapeRegex(normalizedGenre)}$`, $options: 'i' };
-      if (trimmedQuery && trimmedQuery.toLowerCase() === normalizedGenre.toLowerCase()) {
-         delete filter.title;
-      }
+   }
+
+   // The name of a kind finds all its songs. Of other words each one has to be
+   // in the title or in the name of the singer, so both together find a song too.
+   if (trimmedQuery && trimmedQuery.toLowerCase() !== normalizedGenre?.toLowerCase()) {
+      filter.$and = trimmedQuery.split(/\s+/).slice(0, MAX_SEARCH_WORDS).map((word) => {
+         const part = { $regex: escapeRegex(word), $options: 'i' };
+         return { $or: [{ title: part }, { artistName: part }] };
+      });
    }
 
    return await musicModel
       .find(filter)
       .populate('artist', 'username avatar') // ✅ NO EMAIL
-      .limit(20)
+      .sort(musicModel.KNOWN_FIRST)
+      .limit(50)
       .lean();
 };
 
@@ -155,7 +167,8 @@ const searchArtistsService = async (q) => {
 
    return await userModel.find({
       username: { $regex: safeQuery, $options: 'i' },
-      role: 'artist'
+      role: 'artist',
+      isDemo: { $ne: true }
    })
       .select('username avatar bio')
       .limit(20)
@@ -212,9 +225,7 @@ const createAlbumService = async ({ title, musics, userId, cover, status = 'acti
 
    let coverPayload = null;
    if (cover && cover.buffer) {
-      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
-   } else if (cover && cover.url) {
-      coverPayload = { url: cover.url, fileId: cover.fileId || '' };
+      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId });
    }
 
    return await albumModel.create({
@@ -274,7 +285,7 @@ const updateSongService = async ({ songId, userId, role, title, visibility, prem
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: song.artist });
       song.coverUrl = coverPayload?.url || song.coverUrl;
       song.coverFileId = coverPayload?.fileId || song.coverFileId;
    }
@@ -343,7 +354,7 @@ const updateAlbumService = async ({ albumId, userId, role, title, visibility, ge
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: album.artist });
       album.coverUrl = coverPayload?.url || album.coverUrl;
       album.coverFileId = coverPayload?.fileId || album.coverFileId;
    }
@@ -391,8 +402,9 @@ const getAllSongsService = async ({ page = 1, limit = 20, source }) => {
       deletedAt: null,
       visibility: 'public'
    };
-   // Only this one word: nothing else from the address gets into the query.
+   // Only these two words: nothing else from the address gets into the query.
    if (source === 'youtube') filter.source = source;
+   if (source === 'upload') filter.source = { $ne: 'youtube' }; // old songs have no source
 
    const [songs, total] = await Promise.all([
       musicModel
@@ -591,6 +603,7 @@ const getUserHistoryService = async (userId) => {
       .limit(50)
       .populate({
          path: 'song',
+         match: visibleTo(userId),
          select: `${musicModel.CARD_FIELDS} duration`,
          populate: { path: 'artist', select: 'username avatar' }
       });
@@ -599,7 +612,7 @@ const getUserHistoryService = async (userId) => {
       .map((entry) => entry?.song?._id)
       .filter(Boolean);
    let albumQuery = songIds.length
-      ? albumModel.find({ musics: { $in: songIds }, isDeleted: false })
+      ? albumModel.find({ musics: { $in: songIds }, isDeleted: false, ...visibleTo(userId) })
       : null;
    if (albumQuery?.select) {
       albumQuery = albumQuery.select('title musics');

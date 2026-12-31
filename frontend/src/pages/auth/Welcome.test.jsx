@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/store'
 import Welcome from './Welcome'
 
-const { startDemo } = useAuthStore.getState()
+const { startDemo, fetchMe } = useAuthStore.getState()
 
 const openWelcome = () => render(
   <MemoryRouter initialEntries={['/welcome']}>
@@ -15,7 +15,10 @@ const openWelcome = () => render(
   </MemoryRouter>
 )
 
-afterEach(() => useAuthStore.setState({ startDemo }))
+afterEach(() => {
+  useAuthStore.setState({ startDemo, fetchMe, user: null, serverError: false })
+  window.localStorage.clear()
+})
 
 describe('Welcome screen', () => {
   it('says what the app is and shows the three ways in', () => {
@@ -50,5 +53,37 @@ describe('Welcome screen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You started the demo too often.')
     expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled()
+  })
+
+  // Somebody comes back on another day: a new account would be empty again.
+  it.each([
+    ['goes on with the demo of this browser', { _id: 'demo1', isDemo: true }, 0],
+    ['starts a new one when that demo is over', null, 1],
+    ['starts a new one when somebody else is logged in meanwhile', { _id: 'sam' }, 1],
+  ])('%s', async (what, found, starts) => {
+    const start = vi.fn().mockResolvedValue({ username: 'demo_2' })
+    window.localStorage.setItem('saimify-demo', JSON.stringify({ id: 'demo1' }))
+    useAuthStore.setState({ startDemo: start, fetchMe: vi.fn().mockResolvedValue(found) })
+    openWelcome()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue the demo' }))
+
+    expect(await screen.findByText('Home page')).toBeInTheDocument()
+    expect(start).toHaveBeenCalledTimes(starts)
+  })
+
+  // A new demo would take the place of the old one, with all the playlists in it.
+  it('starts no new demo while the server does not answer', async () => {
+    const start = vi.fn()
+    const noAnswer = async () => { useAuthStore.setState({ serverError: true }); return null }
+    window.localStorage.setItem('saimify-demo', JSON.stringify({ id: 'demo1' }))
+    useAuthStore.setState({ startDemo: start, fetchMe: noAnswer })
+    openWelcome()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue the demo' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We cannot reach the server right now.')
+    expect(screen.getByRole('button', { name: 'Continue the demo' })).toBeEnabled()
+    expect(start).not.toHaveBeenCalled()
   })
 })

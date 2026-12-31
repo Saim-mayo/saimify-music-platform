@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { SongName, SongRow, usePlayAll } from '@/components/song'
-import { Artwork, Icon, PlayPause, Sheet } from '@/components/ui'
+import { Artwork, Icon, PlayPause, Sheet, YouTubeSign } from '@/components/ui'
 import { runtime } from '@/config/runtime'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
+import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import useLibraryData from '@/features/library/useLibraryData'
 import useLocalStorageState from '@/hooks/useLocalStorageState'
 import { useAuthStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
+import { hasWords } from '@/utils/findWords'
 import { showToast } from '@/utils/toast'
 
 const LIKED = 'liked' // the liked songs are a playlist too, at /playlists/liked
 const MANY = 8 // a longer list gets a search field
-const SHORTEST_NAME = 2 // the server wants it
-const LONGEST_NAME = 100
 
 const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 const countSongs = (count) => (count ? `${count} ${count === 1 ? 'song' : 'songs'}` : 'No songs yet')
-
-// "Brahmāstra" is also found with a plain a.
-const toPlain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 // The liked songs stay on top, also from A to Z.
 const sortByName = (list) => [...list].sort((a, b) => (b._id === LIKED) - (a._id === LIKED) || compare(a.title, b.title))
@@ -56,13 +53,9 @@ export default function Library() {
   // The field stays as long as there are words in it, also when the list gets short meanwhile.
   const hasTools = all?.length > MANY || Boolean(text)
   const isByName = hasTools && order === 'name'
-  const words = toPlain(text).split(/\s+/).filter(Boolean)
-  const hasWords = (item) => {
-    const name = toPlain(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`)
-    return words.every((word) => name.includes(word))
-  }
-  const shown = all && (isByName ? sortByName(all) : all).filter(hasWords)
-  const isNotFound = words.length > 0 && !shown?.length
+  const words = text.trim()
+  const shown = all && (isByName ? sortByName(all) : all).filter((item) => hasWords(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`, words))
+  const isNotFound = Boolean(words) && !shown?.length
   const isEmpty = !(isPlaylists ? playlists : all)?.length
 
   // The address keeps the list, so the Back button finds it again.
@@ -102,7 +95,7 @@ export default function Library() {
         // A tap on a chip lets the new list come in. On the way back it is simply there.
         <div className={`library-view${navigationType === 'REPLACE' ? ' is-new' : ''}`} key={view.id}>
           {!isPlaylists && all.length ? (
-            <SongKeys songs={shown} from={from} count={words.length ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
+            <SongKeys songs={shown} from={from} count={words ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
               {view.id === 'songs' ? <Link className="chip library-studio" to="/artist">Artist Studio</Link> : null}
             </SongKeys>
           ) : null}
@@ -119,7 +112,7 @@ export default function Library() {
             </ul>
           )}
 
-          {isNotFound || isEmpty ? <NothingHere view={view.id} words={isNotFound ? text.trim() : ''} onNew={() => setIsNaming(true)} /> : null}
+          {isNotFound || isEmpty ? <NothingHere view={view.id} words={isNotFound ? words : ''} onNew={() => setIsNaming(true)} /> : null}
         </div>
       ) : null}
 
@@ -233,7 +226,9 @@ function SongKeys({ songs, from, count, children }) {
   )
 }
 
-/** A playlist without a cover of its own shows the one of its first song. */
+// A playlist without a cover of its own shows the one of its first song. That picture can come from YouTube.
+const getCoverSource = ({ _id, coverUrl, songs }) => (_id === LIKED || coverUrl ? null : songs[0]?.source)
+
 function PlaylistCover({ playlist, className }) {
   if (playlist._id === LIKED) return <span className={`artwork liked-cover ${className}`}><Icon name="heart" size={24} /></span>
   return <Artwork item={{ title: playlist.title, coverUrl: playlist.coverUrl || getCoverUrl(playlist.songs[0]) }} size="small" className={className} />
@@ -241,15 +236,13 @@ function PlaylistCover({ playlist, className }) {
 
 /** One playlist in the list. A tap opens it, everything else is behind the three dots. */
 function PlaylistRow({ playlist, onMore }) {
-  const { _id, title, coverUrl, songs } = playlist
-  // The picture of a YouTube song carries the sign of YouTube here too.
-  const source = _id === LIKED || coverUrl ? null : songs[0]?.source
+  const { _id, title, songs } = playlist
 
   return (
     <li className="song-row">
       <Link className="song-hit" to={`/playlists/${_id}`} aria-label={`${title}, ${countSongs(songs.length)}`}>
         <PlaylistCover playlist={playlist} className="song-cover library-cover" />
-        <SongName title={title} note={countSongs(songs.length)} source={source} />
+        <SongName title={title} note={countSongs(songs.length)} source={getCoverSource(playlist)} />
       </Link>
       <button type="button" className="key" onClick={onMore} aria-label={`More for ${title}`} aria-haspopup="dialog"><Icon name="more" size={22} /></button>
     </li>
@@ -281,7 +274,7 @@ function PlaylistMenu({ playlist, near, onDelete, onClose }) {
   const head = isAsking ? <h2 className="collection-question">{question}</h2> : (
     <>
       <PlaylistCover playlist={playlist} className="menu-cover" />
-      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note">{countSongs(songs.length)}</p></div>
+      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note"><YouTubeSign source={getCoverSource(playlist)} />{countSongs(songs.length)}</p></div>
     </>
   )
 

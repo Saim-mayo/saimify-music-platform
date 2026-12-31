@@ -1,5 +1,7 @@
 const bcrypt = require('bcrypt');
 
+const limits = require('../config/limits');
+
 const userModel = require('../models/user.model');
 
 const AppError = require('../utils/appError');
@@ -7,6 +9,8 @@ const AppError = require('../utils/appError');
 const { uploadFile } = require('./storage.service');
 
 const { getPlanFeatures } = require('../utils/accessControl');
+
+const { toDemoName } = require('../utils/demoName');
 
 const Download = require('../models/download.model');
 
@@ -30,7 +34,16 @@ const getMyProfileService = async (userId) => {
 
    }
 
-   return user;
+   if (!user.isDemo) return user;
+
+   return {
+
+      ...user.toJSON(),
+
+      demoEndsAt:
+         new Date(user.createdAt.getTime() + limits.demoLifetimeMs)
+
+   };
 };
 
 
@@ -65,8 +78,11 @@ const updateMyProfileService = async (
 
    if (data.username) {
 
-      const username =
-         data.username.trim();
+      const username = user.isDemo
+
+         ? toDemoName(data.username.trim())
+
+         : data.username.trim();
 
       const existingUser =
          await userModel.findOne({
@@ -164,7 +180,9 @@ const uploadAvatarService = async (
 
       file.originalname,
 
-      'avatars'
+      'avatars',
+
+      { ownerId: userId }
 
    );
 

@@ -26,6 +26,7 @@ const Closed = ({ title, text, to = '/home', label = 'Go to Home' }) => (
 export default function RoleGuard({
   children,
   allow = [],
+  allowDemo = false,
   requireArtistApproval = false,
   requireSubscription = false,
   requiredPlan = null,
@@ -33,14 +34,14 @@ export default function RoleGuard({
   const user = useAuthStore((state) => state.user)
   const loading = useAuthStore((state) => state.loading)
 
-  if (loading) return <LoadingSpinner label="Loading your access…" />
-  if (!user) return <Navigate to="/login" replace />
+  // Only while nobody is known. The login is renewed every few minutes, and a form in here would lose what was typed.
+  if (!user) return loading ? <LoadingSpinner label="Loading your access…" /> : <Navigate to="/login" replace />
 
   if (user.isBanned) {
     return <Closed title="Your account has been suspended" text="You cannot open this page." />
   }
 
-  if (allow.length > 0 && !allow.includes(user.role)) {
+  if (allow.length > 0 && !allow.includes(user.role) && !(allowDemo && user.isDemo)) {
     return <Closed title="This page is closed" text="You do not have access to this page." />
   }
 

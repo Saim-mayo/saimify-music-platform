@@ -18,7 +18,7 @@ const createPlaylist = asyncHandler(async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
    }
 
-   const coverFile = req.files?.cover?.[0] || req.file || req.body.cover;
+   const coverFile = req.files?.cover?.[0] || req.file;
 
    const playlist = await createPlaylistService({
       title: req.body.title,
@@ -95,13 +95,14 @@ const getPlaylistById = asyncHandler(async (req, res) => {
 
 const updatePlaylist = asyncHandler(async (req, res) => {
 
-   const coverFile = req.files?.cover?.[0] || req.file || req.body.cover;
+   const coverFile = req.files?.cover?.[0] || req.file;
 
    const playlist = await updatePlaylistService({
       playlistId: req.params.playlistId,
       userId: req.user.userId,
       title: req.body.title,
-      cover: coverFile
+      cover: coverFile,
+      makePrivate: req.user.isDemo
    });
 
    return res.status(200).json({

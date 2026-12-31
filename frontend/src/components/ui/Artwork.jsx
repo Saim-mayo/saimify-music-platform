@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { getInitials } from '@/utils/initials'
+
 const palettes = [
   'artwork-lime',
   'artwork-coral',
@@ -8,27 +11,10 @@ const palettes = [
 
 const getSeed = (value = '') => String(value || '').toLowerCase().trim().split('').reduce((total, char) => total + char.charCodeAt(0), 0)
 
-const getInitials = (value = '') => {
-  const words = String(value)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-
-  if (!words.length) return 'P'
-
-  const initials = words
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() || '')
-    .join('')
-
-  if (!initials.trim()) return 'P'
-  return initials
-}
-
 const getFallbackSymbol = (item = {}) => {
   const title = String(item?.title || item?.name || '').toLowerCase()
   if (title === 'liked songs' || title === 'liked song') return '♥'
-  return getInitials(item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || title)
+  return getInitials(item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || title) || '♪'
 }
 
 const getAvatarSource = (item = {}) => {
@@ -47,8 +33,6 @@ const getAvatarSource = (item = {}) => {
     ''
   )
 }
-
-import { useState } from 'react'
 
 export default function Artwork({ item, size = 'medium', className = '' }) {
   const [failed, setFailed] = useState(false)

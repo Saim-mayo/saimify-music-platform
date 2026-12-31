@@ -15,6 +15,9 @@ HTMLDialogElement.prototype.showModal ??= function showModal() {
   this.querySelector(FOCUSABLE)?.focus()
 }
 
+// Nothing has a place in jsdom, so nothing can scroll.
+Element.prototype.scrollIntoView ??= () => {}
+
 HTMLDialogElement.prototype.close ??= function close() {
   if (!this.open) return
   this.open = false

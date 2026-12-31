@@ -28,7 +28,7 @@ contains the tokens, and `/api-docs` shows the same API in Swagger.
 |---|---|---|
 | `POST /api/auth/register` | everybody | Creates an account and sends the email to confirm it |
 | `POST /api/auth/login` | everybody | Logs in with an email or a username, and a password |
-| `POST /api/auth/demo` | everybody | Makes a demo account for one day and logs in |
+| `POST /api/auth/demo` | everybody | Makes a demo account for 7 days and logs in |
 | `GET /api/auth/google` | everybody | Starts the Google login |
 | `GET /api/auth/google/callback` | everybody | Google sends the browser back to this address |
 | `POST /api/auth/oauth/exchange` | everybody | Turns the one-time code of the Google login into the login cookies |
@@ -39,21 +39,27 @@ contains the tokens, and `/api-docs` shows the same API in Swagger.
 | `POST /api/auth/reset-password` | everybody | Sets a new password with the token from the email, and ends all logins |
 | `POST /api/auth/refresh-token` | everybody | Gives new tokens for a valid refresh token |
 | `POST /api/auth/logout` | everybody | Ends the login on this device |
-| `GET /api/users/me` | user | Your profile |
+| `GET /api/users/me` | user | Your profile. For a demo account also `demoEndsAt`, the time when it ends |
 | `PATCH /api/users/me` | user | Changes your profile |
 | `GET /api/users/me/features` | user | What your plan includes |
 | `POST /api/users/me/avatar` | user | Uploads your picture |
 | `PATCH /api/users/set-password` | user | Sets a password for an account that was made with Google |
 | `POST /api/users/artist/request` | user | Asks to be confirmed as an artist |
 
+A demo account is a *user* and an *artist* with the highest plan. Its songs, albums and
+playlists are always private, and it can upload 12 files. When its room is full, or the room
+of all demo accounts together (100 files in 24 hours), the answer is 429. The *admin*
+addresses show it invented people and change nothing. Paying, setting a password and asking
+to be an artist answer 403.
+
 ## Songs and albums
 
 | Address | Who | What it does |
 |---|---|---|
-| `GET /api/music/all-songs` | everybody | Public songs, page by page |
+| `GET /api/music/all-songs` | everybody | Public songs, page by page. `?source=youtube` gives only the songs that play through YouTube, `?source=upload` only the others |
 | `GET /api/music/all-albums` | everybody | Public albums |
 | `GET /api/music/albums/:albumId` | everybody | One album. A private one only opens for its owner |
-| `GET /api/music/search/songs?q=` | everybody | Searches songs |
+| `GET /api/music/search/songs?q=` | everybody | Searches songs by title and singer |
 | `GET /api/music/search/artists?q=` | everybody | Searches artists |
 | `GET /api/music/trending` | everybody | The songs with the most plays |
 | `GET /api/music/artist/:artistId/songs` | user | The songs of an artist |
@@ -140,6 +146,7 @@ contains the tokens, and `/api-docs` shows the same API in Swagger.
 | `GET /api/admin/albums` | admin | All albums |
 | `GET /api/admin/playlists` | admin | All playlists |
 | `DELETE /api/admin/playlists/:playlistId` | admin | Deletes a playlist |
+| `GET /api/admin/payments` | admin | The payments of everybody |
 | `GET /api/admin/audit-log` | admin | What admins did, and when |
 | `GET /api/admin/plans/cache` | admin | The plans this server instance has in memory |
 | `POST /api/admin/plans/resync` | admin | Reads one product from Stripe again |

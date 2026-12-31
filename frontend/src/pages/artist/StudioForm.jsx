@@ -1,7 +1,9 @@
 import { useId, useRef } from 'react'
 import { Icon } from '@/components/ui'
 import { runtime } from '@/config/runtime'
-import { GENRES, KINDS, VISIBILITY } from './studio'
+import { GENRES, OTHER } from '@/domain/genres'
+import { useAuthStore } from '@/store'
+import { KINDS, VISIBILITY } from './studio'
 
 const SHORTEST_TITLE = 2
 const PICTURES = 'image/jpeg,image/png,image/webp' // what the server takes
@@ -25,7 +27,9 @@ export function StudioForm({ sending, label, busyLabel, isReady = true, leave, c
     <form className="sheet-form studio-form" ref={form} onSubmit={submit}>
       {children}
       {sending.problem ? <p className="error-text" role="alert">{sending.problem}</p> : null}
-      <button type="submit" className="btn btn-primary" disabled={sending.isBusy || !isReady}>{sending.isBusy ? busyLabel : label}</button>
+      <div className="studio-send">
+        <button type="submit" className="btn btn-primary" disabled={sending.isBusy || !isReady}>{sending.isBusy ? busyLabel : label}</button>
+      </div>
     </form>
   )
 }
@@ -72,7 +76,11 @@ export function CoverAndTitle({ kind, draft, onChange }) {
 }
 
 export function Visibility({ kind, value, onChange }) {
+  const isDemo = useAuthStore((state) => Boolean(state.user?.isDemo))
   const note = useId()
+
+  // Anybody can start the demo and upload anything, so the server shows it to nobody else.
+  if (isDemo) return <p className="note">Demo: only you can see it, and it is deleted with the demo account.</p>
   return (
     <>
       <label className="field">
@@ -93,7 +101,8 @@ export function GenreAndVisibility({ kind, draft, onChange }) {
         <span>Genre (optional)</span>
         <select className="input" value={draft.genre} onChange={(event) => onChange({ genre: event.target.value })}>
           <option value="">None</option>
-          {GENRES.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+          {GENRES.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+          <option value={OTHER}>{OTHER}</option>
         </select>
       </label>
       <Visibility kind={kind} value={draft.visibility} onChange={(visibility) => onChange({ visibility })} />

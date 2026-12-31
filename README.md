@@ -8,19 +8,22 @@ subscribe to a plan. React in the browser, Express and MongoDB on the server.
 **Live: [saimify-music-platform.vercel.app](https://saimify-music-platform.vercel.app)**
 
 Press **Try the demo** on the first page to look around. There is no sign-up: you get
-your own account with the highest plan, and it is deleted after a day. Payments run in
-the test mode of Stripe, so no real money moves.
+your own account with every feature open, and it is deleted after 7 days. You can upload
+music in the Artist Studio, and look around the admin area, which shows invented people.
+Payments run in the test mode of Stripe, so no real money moves.
 
 <p>
-  <img src="docs/images/home.webp" width="75%" alt="Home page on a laptop while a song is playing">
-  <img src="docs/images/player-phone.webp" width="20%" alt="Player on a phone">
+  <img src="docs/images/home.webp" width="75%" alt="Home page on a laptop with the known songs">
+  <img src="docs/images/player-phone.webp" width="20%" alt="A song playing on a phone">
 </p>
 
 ## What it does
 
 - **Listeners** search and play songs, like them, keep a queue, build playlists and see
-  what they played. Four plans decide how many songs a day and which downloads they get.
-  Popular Pakistani and Indian songs play in the official YouTube player, free for everybody.
+  what they played. Uploaded songs go on while the phone is locked, with keys on the lock
+  screen. Four plans decide how many songs a day and which downloads they get.
+  Known songs, most of them from Pakistan and India, play in the official YouTube player,
+  free for everybody.
 - **Artists** upload songs and albums, and decide who can see, play or download them.
 - **Admins** confirm artists, ban accounts, look after songs, albums, playlists and
   subscriptions, and send messages to everybody. A log keeps what they did.
@@ -58,7 +61,7 @@ Some problems on the way, and what the app does about them.
 
 ## Quality
 
-- More than 380 server tests with Jest and Supertest. They run against a real MongoDB in
+- More than 500 server tests with Jest and Supertest. They run against a real MongoDB in
   memory, so transactions and unique indexes behave like on the live site.
 - [`security.test.js`](backend/tests/security.test.js) attacks the app: it opens private
   albums, reads the address of a paid song, sends requests from another website, and
@@ -98,9 +101,10 @@ npm run lint                               # both
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): settings, Vercel and Docker
 - [docs/DEMO_CONTENT.md](docs/DEMO_CONTENT.md): where the music comes from
 
-The songs in the demo are public domain music (CC0) by HoliznaCC0 and Komiku from the
-[Free Music Archive](https://freemusicarchive.org/). The artists have nothing to do with
-Saimify.
+The known songs belong to their owners and play in the YouTube player only. The uploaded
+songs of the demo are public domain music (CC0) by HoliznaCC0 and Komiku from the
+[Free Music Archive](https://freemusicarchive.org/). None of the artists has anything to do
+with Saimify.
 
 ## License
 

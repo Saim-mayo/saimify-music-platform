@@ -58,6 +58,7 @@ describe('the small window', () => {
     window.documentPictureInPicture = { requestWindow, get window() { return windowsNow()[0] ?? null } }
     page.lang = 'en'
     page.dataset.theme = 'dark'
+    useAuthStore.setState({ user: { _id: 'me' }, isAuthenticated: true })
     usePlayerStore.setState({ ...start, currentTrack: ours(1), queue: [ours(1), ours(2)], isPlaying: true, progress: 30, duration: 200 })
   })
 
@@ -342,7 +343,6 @@ describe('the small window', () => {
       ['when the user signs out', () => act(async () => { await useAuthStore.getState().logout() })],
       ['when the login has run out', () => act(async () => { useAuthStore.setState({ user: null, isAuthenticated: false }) })],
     ])('%s', async (name, change) => {
-      useAuthStore.setState({ user: { _id: 'me' }, isAuthenticated: true })
       await renderOpen()
 
       await change()

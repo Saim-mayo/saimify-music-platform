@@ -329,6 +329,148 @@ describe('POST /api/queue/set', () => {
    });
 });
 
+describe('a song that has become private', () => {
+   let user;
+   let cookie;
+   let songs; // A, B, C and D of somebody else
+
+   const send = (method, path, body) => request(app)[method](`/api/queue${path}`).set('Cookie', [cookie]).send(body);
+   const idsOf = (list) => list.map(({ _id }) => String(_id));
+   const titlesOf = (list) => list.map(({ title }) => title);
+   const saveQueue = (fields) => Queue.create({ user: user._id, queue: idsOf(songs), ...fields });
+   const savedTitles = async () => titlesOf((await Queue.findOne({ user: user._id }).populate('queue')).queue);
+   const makePrivate = (...titles) => Music.updateMany({ title: { $in: titles } }, { visibility: 'private' });
+   const playing = async () => (await send('get', '/current')).body;
+
+   beforeEach(async () => {
+      ({ user, cookie } = await createAuthedUser());
+      const { user: artist } = await createAuthedUser({ role: 'artist' });
+      songs = [];
+      for (const title of ['A', 'B', 'C', 'D']) songs.push(await createSong(artist._id, { title }));
+   });
+
+   it.each([
+      ['the same song plays', ['A'], 2, 1, 'C'],
+      ['the next one plays when the song itself is gone', ['B'], 1, 1, 'C'],
+      ['the last one plays when nothing comes after it', ['C', 'D'], 3, 1, 'B']
+   ])('is left out of a new queue: %s', async (name, hidden, sentIndex, currentIndex, current) => {
+      await makePrivate(...hidden);
+      const left = ['A', 'B', 'C', 'D'].filter((title) => !hidden.includes(title));
+
+      const res = await send('post', '/set', { queue: idsOf(songs), currentIndex: sentIndex });
+
+      expect(res.status).toBe(200);
+      expect(titlesOf(res.body.queue)).toEqual(left);
+      expect(res.body.currentIndex).toBe(currentIndex);
+      expect(await savedTitles()).toEqual(left);
+      expect(await playing()).toMatchObject({ currentIndex, song: { title: current } });
+   });
+
+   it('stays in the queue of its own artist', async () => {
+      const own = await createSong(user._id, { title: 'Mine', visibility: 'private' });
+
+      const res = await send('post', '/set', { queue: [String(own._id)] });
+
+      expect(titlesOf(res.body.queue)).toEqual(['Mine']);
+      expect(titlesOf((await send('get', '/all')).body.queue)).toEqual(['Mine']);
+   });
+
+   it('is no excuse for an ID that does not exist, or for a queue without any song', async () => {
+      const [a, b] = idsOf(songs);
+      await makePrivate('B');
+
+      for (const queue of [
+         [a, String(new mongoose.Types.ObjectId())],
+         [b],
+         [a, a],
+         [a, a.toUpperCase()]
+      ]) {
+         const res = await send('post', '/set', { queue });
+         expect(res.status).toBe(404);
+         expect(res.body.message).toBe('One or more songs were not found');
+      }
+      expect(await Queue.countDocuments({})).toBe(0);
+   });
+
+   it('is not shown in a saved queue, and is back when it is public again', async () => {
+      await saveQueue({ currentIndex: 2 });
+      await makePrivate('A');
+
+      expect(titlesOf((await send('get', '/all')).body.queue)).toEqual(['B', 'C', 'D']);
+      expect(await playing()).toMatchObject({ currentIndex: 1, song: { title: 'C' } });
+      const added = await send('post', '/add', { songId: idsOf(songs)[1] });
+      expect(titlesOf(added.body.queue)).toEqual(['B', 'C', 'D']);
+
+      await Music.updateMany({}, { visibility: 'public' });
+      expect(titlesOf((await send('get', '/all')).body.queue)).toEqual(['A', 'B', 'C', 'D']);
+      expect(await playing()).toMatchObject({ currentIndex: 2, song: { title: 'C' } });
+   });
+
+   it('is passed over by next and previous, and nothing is lost', async () => {
+      await saveQueue({ currentIndex: 0 });
+      await makePrivate('B', 'C');
+
+      expect((await send('post', '/next')).body.currentIndex).toBe(1);
+      expect(await playing()).toMatchObject({ currentIndex: 1, song: { title: 'D' } });
+      expect((await send('post', '/prev')).body.currentIndex).toBe(0);
+      expect(await playing()).toMatchObject({ currentIndex: 0, song: { title: 'A' } });
+      expect(await savedTitles()).toEqual(['A', 'B', 'C', 'D']);
+   });
+
+   it('does not shift next and previous when it stands in front', async () => {
+      await saveQueue({ currentIndex: 3 });
+      await makePrivate('A');
+
+      expect((await send('post', '/prev')).body.currentIndex).toBe(1);
+      expect(await playing()).toMatchObject({ currentIndex: 1, song: { title: 'C' } });
+      expect((await send('post', '/next')).body.currentIndex).toBe(2);
+      expect(await playing()).toMatchObject({ currentIndex: 2, song: { title: 'D' } });
+   });
+
+   it('does not hold up next and previous when it was the current song', async () => {
+      await saveQueue({ currentIndex: 1 });
+      await makePrivate('B');
+      expect(await playing()).toMatchObject({ currentIndex: 1, song: { title: 'C' } });
+
+      expect((await send('post', '/next')).body.currentIndex).toBe(2);
+      expect(await playing()).toMatchObject({ song: { title: 'D' } });
+
+      await Queue.updateOne({}, { currentIndex: 1, repeatMode: 'one' });
+      expect((await send('post', '/next')).body).toMatchObject({ currentIndex: 1, message: 'Repeating current song' });
+      expect((await send('post', '/prev')).body.currentIndex).toBe(1);
+
+      await Queue.updateOne({}, { currentIndex: 1, repeatMode: 'off' });
+      expect((await send('post', '/prev')).body.currentIndex).toBe(0);
+      expect(await playing()).toMatchObject({ song: { title: 'A' } });
+   });
+
+   it('never comes up in a shuffle, also when only one song is left', async () => {
+      await saveQueue({ currentIndex: 0, isShuffle: true });
+      await makePrivate('B', 'D');
+
+      for (const title of ['C', 'A', 'C', 'A']) {
+         await send('post', '/next');
+         expect((await playing()).song.title).toBe(title);
+      }
+
+      await makePrivate('C');
+      expect((await send('post', '/next')).body.currentIndex).toBe(0);
+   });
+
+   it('leaves an empty queue when all songs are private', async () => {
+      await saveQueue({ currentIndex: 1 });
+      await makePrivate('A', 'B', 'C', 'D');
+
+      expect((await send('get', '/all')).body).toEqual({ queue: [] });
+      expect(await playing()).toEqual({ currentIndex: 0, song: null });
+      for (const path of ['/next', '/prev']) {
+         const res = await send('post', path);
+         expect(res.status).toBe(404);
+         expect(res.body.message).toBe('Queue is empty');
+      }
+   });
+});
+
 describe('DELETE /api/queue/clear', () => {
    it('rejects unauthenticated requests', async () => {
       const res = await request(app).delete('/api/queue/clear');

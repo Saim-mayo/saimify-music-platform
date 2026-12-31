@@ -2,13 +2,15 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { LoadingSpinner, PageBoundary, ProtectedRoute, RoleGuard, Toast } from '@/components/common'
 import ServerWakeNotice from '@/components/common/ServerWakeNotice'
-import { MainNav, Navbar } from '@/components/layout'
+import { MainNav, Navbar, SkipKeys } from '@/components/layout'
 import Player from '@/components/player/Player'
 import { Light } from '@/components/ui'
 import Home from '@/pages/user/Home'
 import { useAuthStore } from '@/store'
 import usePageEnter from '@/hooks/usePageEnter'
+import usePageTitle from '@/hooks/usePageTitle'
 import useSessionRefresh from '@/hooks/useSessionRefresh'
+import keepFocus from '@/utils/keepFocus'
 import { publicPaths } from '@/utils/navigation'
 import { runtime } from '@/config/runtime'
 import { waitForServer } from '@/api/wakeServer'
@@ -49,6 +51,7 @@ function AppFrame() {
   const pageRef = usePageEnter()
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const isPublic = isPublicPath(pathname)
+  usePageTitle(pathname)
 
   useEffect(() => {
     if (!isAuthenticated) return undefined
@@ -65,7 +68,7 @@ function AppFrame() {
         <Suspense fallback={<LoadingSpinner />}>
           <PageBoundary>
             <Routes>
-              <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']}><AdminRoutes /></RoleGuard></ProtectedRoute>} />
+              <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']} allowDemo><AdminRoutes /></RoleGuard></ProtectedRoute>} />
               <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
             </Routes>
           </PageBoundary>
@@ -76,9 +79,11 @@ function AppFrame() {
 
   return (
     <div className={`app-frame${isPublic ? ' is-public' : ' has-nav'}${pathname === '/home' ? ' is-home' : ''}`}>
+      {!isPublic ? <SkipKeys /> : null}
       <Toast />
       {!isPublic ? <Light /> : null}
       {!isPublic ? <Navbar /> : null}
+      {!isPublic ? <MainNav /> : null}
       <div className="main-layout">
         <main className="content-area" ref={pageRef}>
           {/* The old page stays until the new one has arrived: this Suspense is never built again. */}
@@ -110,7 +115,6 @@ function AppFrame() {
           </Suspense>
         </main>
       </div>
-      {!isPublic ? <MainNav /> : null}
       {!isPublic ? <Player /> : null}
     </div>
   )
@@ -127,6 +131,8 @@ export default function App() {
   useEffect(() => {
     waitForServer()
   }, [])
+
+  useEffect(() => keepFocus(), [])
 
   const refreshDelayMs = Math.max(runtime.accessTokenExpiresMs - runtime.accessTokenRefreshLeadMs, runtime.minimumRefreshDelayMs)
 

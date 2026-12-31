@@ -128,8 +128,8 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 
 /* ---- the sign of YouTube, beside every song that comes from there ----
    The official files for small use, not changed (branding rules of YouTube). */
-.youtube-sign { flex: none; display: inline-block; width: 20px; height: 14px; background: url('../assets/youtube/icon-14-light-grey.svg') center / contain no-repeat; }
-.youtube-sign--large { width: 26px; height: 18px; background-image: url('../assets/youtube/icon-18-white.svg'); }
+.youtube-sign { flex: none; display: inline-block; width: 20px; height: 14px; margin-right: 6px; vertical-align: -2px; background: url('../assets/youtube/icon-14-light-grey.svg') center / contain no-repeat; }
+.youtube-sign--large { width: 26px; height: 18px; margin-right: 0; background-image: url('../assets/youtube/icon-18-white.svg'); }
 [data-theme='light'] .youtube-sign { background-image: url('../assets/youtube/icon-14-grey.svg'); }
 [data-theme='light'] .youtube-sign--large { background-image: url('../assets/youtube/icon-18-black.svg'); }
 

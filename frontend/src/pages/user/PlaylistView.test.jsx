@@ -475,6 +475,12 @@ describe('PlaylistView', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('does not blame the connection when the login has ended', async () => {
+    answers['get /playlists/list-1'] = { status: 401 }
+    await open()
+    expect(screen.getByRole('alert')).toHaveTextContent('Your login has ended. Please log in again.')
+  })
+
   it.each([[404, 'deleted'], [403, 'private'], [400, 'a wrong address']])('says that there is none, without a Retry (%i, %s)', async (status) => {
     answers['get /playlists/list-1'] = { status }
     await open()

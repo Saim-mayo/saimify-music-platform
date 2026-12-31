@@ -41,6 +41,9 @@ const isInvalidSessionError = (error) => [401, 403].includes(error?.response?.st
 const isRetryableSessionError = (error) => !isInvalidSessionError(error)
 const sessionBootstrapRetryDelays = [250, 750, 2000, 4000]
 
+// Grows with every log out. An answer to a question from before it belongs to nobody any more.
+let logouts = 0
+
 const loadSession = async () => {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -63,14 +66,18 @@ export const useAuthStore = create((set, get) => ({
   loading: false,
 
   async fetchMe() {
+    const logoutsBefore = logouts
+    const isTooLate = () => logouts !== logoutsBefore
     setSessionActive(true)
     set({ loading: true })
     try {
       const [user, features] = await loadSession()
+      if (isTooLate()) return null
       const normalizedUser = normalizeUser(user)
       set({ user: normalizedUser, features, isAuthenticated: Boolean(normalizedUser), serverError: false, initialized: true, loading: false })
       return normalizedUser
     } catch (error) {
+      if (isTooLate()) return null
       const currentUser = get().user
       const serverError = !isInvalidSessionError(error)
       if (currentUser && serverError) {
@@ -100,7 +107,8 @@ export const useAuthStore = create((set, get) => ({
       const user = await get().fetchMe()
       return { ...data, user }
     } catch (error) {
-      set({ user: null, features: null, isAuthenticated: false, loading: false })
+      // Who was logged in before still is: for example a visitor of the demo who tries a wrong password.
+      set({ loading: false })
       throw error
     }
   },
@@ -121,6 +129,7 @@ export const useAuthStore = create((set, get) => ({
   },
 
   async logout() {
+    logouts += 1
     setSessionActive(false)
     usePlayerStore.getState().resetPlayback()
     set({ loading: true })
@@ -202,3 +211,10 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 }))
+
+/** Runs when another user is logged in, or nobody. What belongs to one user is forgotten there. */
+export const onUserChange = (forget) => useAuthStore.subscribe((now, before) => {
+  if (now.user?._id !== before.user?._id) forget()
+})
+
+onUserChange(() => usePlayerStore.getState().resetPlayback())

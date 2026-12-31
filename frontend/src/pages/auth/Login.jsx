@@ -12,7 +12,7 @@ export default function Login() {
   const { resendVerification } = useAuthActions()
   const navigate = useNavigate()
   const location = useLocation()
-  const { login, loading } = useAuthStore()
+  const { user, login, loading } = useAuthStore()
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [errors, setErrors] = useState({})
   const [isSending, setIsSending] = useState(false)
@@ -83,7 +83,7 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <form className="auth-card" onSubmit={onSubmit} aria-busy={isSending}>
-        <AuthHead title="Log in" back="/welcome" />
+        <AuthHead title="Log in" back={user ? '/home' : '/welcome'} />
         <Input
           id="identifier"
           name="identifier"

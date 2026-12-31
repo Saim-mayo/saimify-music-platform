@@ -1,13 +1,18 @@
 import { useRef, useState } from 'react'
-import { Artwork, Icon, Sheet } from '@/components/ui'
+import { Artwork, Icon, Sheet, YouTubeSign } from '@/components/ui'
 import { getArtistName, getTrackId } from '@/domain/media'
 import { useLikesStore, usePlayerStore } from '@/store'
 import { dispatchErrorToast, showToast } from '@/utils/toast'
 import PlaylistChoice from './PlaylistChoice'
 
 const addToQueue = async (songId) => {
+  const { currentTrack, enqueueTrack } = usePlayerStore.getState()
+  if (currentTrack?._id === songId) {
+    showToast({ message: 'This song is in the player already.' })
+    return
+  }
   try {
-    await usePlayerStore.getState().enqueueTrack(songId)
+    await enqueueTrack(songId)
     showToast({ message: 'Added to queue.', tone: 'success' })
   } catch (error) {
     dispatchErrorToast(error, 'Unable to add to queue.')
@@ -26,7 +31,7 @@ export default function SongMenu({ song, children }) {
   const head = isMenu ? (
     <>
       <Artwork item={song} size="small" className="menu-cover" />
-      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note">{getArtistName(song)}</p></div>
+      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note"><YouTubeSign source={song.source} />{getArtistName(song)}</p></div>
     </>
   ) : (
     <>

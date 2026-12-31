@@ -1,9 +1,10 @@
 const AppError = require('../utils/appError');
 
 /**
- * A demo account is made without an email address and is gone after a day. So
- * it may not do what stays behind or reaches somebody else: files on
- * ImageKit, customers at Stripe, requests to the admin.
+ * The demo shows every feature. But a demo account is made without an email
+ * address and is gone after a few days, so it may not do what reaches somebody
+ * else: customers at Stripe, requests to the admin. It also gets no password,
+ * because nobody can log in to it.
  */
 const blockDemo = (req, res, next) => {
    if (!req.user.isDemo) return next();
@@ -15,9 +16,14 @@ const blockDemo = (req, res, next) => {
    ));
 };
 
-// For routes that also work without a file.
-const blockDemoCover = (req, res, next) => (
-   req.files?.cover ? blockDemo(req, res, next) : next()
-);
+/**
+ * Anybody can start the demo and upload anything, so only the visitor gets to
+ * see the songs, albums and playlists of a demo account. Goes behind multer,
+ * which reads the form.
+ */
+const keepDemoPrivate = (req, res, next) => {
+   if (req.user.isDemo) req.body = { ...req.body, visibility: 'private', isPublic: false };
+   next();
+};
 
-module.exports = { blockDemo, blockDemoCover };
+module.exports = { blockDemo, keepDemoPrivate };

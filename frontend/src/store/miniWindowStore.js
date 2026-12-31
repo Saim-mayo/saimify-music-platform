@@ -2,7 +2,7 @@
 // Chrome, Edge and Firefox on a computer can do it, a phone and Safari cannot.
 // Only for songs of our own: a video of YouTube must be seen in the page while it plays.
 import { create } from 'zustand'
-import { useAuthStore } from './authStore'
+import { onUserChange } from './authStore'
 import { usePlayerStore } from './playerStore'
 import { isYouTubeUrl } from './youtubeMedia'
 
@@ -67,6 +67,4 @@ usePlayerStore.subscribe(({ currentTrack }) => {
   if (isWanted && !canOpenMiniWindow(currentTrack)) useMiniWindowStore.getState().close()
 })
 
-useAuthStore.subscribe((now, before) => {
-  if (now.user?._id !== before.user?._id) useMiniWindowStore.getState().close()
-})
+onUserChange(() => useMiniWindowStore.getState().close())

@@ -95,7 +95,7 @@ describe('music.service', () => {
       await expect(createSongService({ title: 'Song', file: null, userId: 'u1' })).rejects.toMatchObject({ statusCode: 400, message: 'Valid audio file is required' });
 
       const result = await createSongService({ title: ' Song ', file: { buffer: Buffer.from('x'), originalname: 'track.mp3' }, userId: 'u1' });
-      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'track.mp3', 'songs', { isPrivate: true });
+      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'track.mp3', 'songs', { ownerId: 'u1', isPrivate: true });
       expect(mockMusicCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Song', artist: 'u1' }));
       expect(result).toEqual(createdSong);
    });
@@ -163,7 +163,8 @@ describe('music.service', () => {
 
       mockMusicFind.mockResolvedValue([{ _id: 'id1', artist: 'u1' }]);
       mockAlbumCreate.mockResolvedValue({ _id: 'album-2' });
-      await createAlbumService({ title: 'Album', musics: ['id1'], userId: 'u1', cover: { url: 'https://example.com/cover.jpg', fileId: 'cover-1' } });
+      mockUploadFile.mockResolvedValue({ fileId: 'cover-1', url: 'https://example.com/cover.jpg' });
+      await createAlbumService({ title: 'Album', musics: ['id1'], userId: 'u1', cover: { buffer: Buffer.from('y'), originalname: 'cover.jpg' } });
       expect(mockAlbumCreate).toHaveBeenCalledWith(expect.objectContaining({
          coverUrl: 'https://example.com/cover.jpg',
          coverFileId: 'cover-1'
@@ -196,14 +197,19 @@ describe('music.service', () => {
       await expect(searchArtistsService('')).rejects.toMatchObject({ statusCode: 400, message: 'Search query is required' });
    });
 
+   const inTitleOrSinger = (word) => {
+      const part = { $regex: word, $options: 'i' };
+      return { $or: [{ title: part }, { artistName: part }] };
+   };
+
    it('searches songs and artists with safe regex filtering', async () => {
       const songQuery = buildQuery();
       songQuery.lean.mockResolvedValue([{ title: 'My Song' }]);
       mockMusicFind.mockReturnValue(songQuery);
 
-      const songs = await searchSongsService('my', 'Pop');
+      const songs = await searchSongsService('my (song', 'Pop');
       expect(mockMusicFind).toHaveBeenCalledWith(expect.objectContaining({
-         title: { $regex: 'my', $options: 'i' },
+         $and: [inTitleOrSinger('my'), inTitleOrSinger('\\(song')],
          genre: { $regex: '^Pop$', $options: 'i' }
       }));
       expect(songs).toEqual([{ title: 'My Song' }]);
@@ -323,7 +329,7 @@ describe('music.service', () => {
       const songs = await searchSongsService('nomatch');
       expect(songs).toEqual([]);
       expect(mockMusicFind).toHaveBeenCalledWith(expect.objectContaining({
-         title: { $regex: 'nomatch', $options: 'i' },
+         $and: [inTitleOrSinger('nomatch')],
          status: 'active',
          deletedAt: null,
          visibility: 'public'

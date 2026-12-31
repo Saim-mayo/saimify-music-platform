@@ -9,6 +9,7 @@ const musicController = require('../controllers/music.controller');
 // middleware
 const authMiddleware = require('../middlewares/auth.middleware');
 const optionalAuth = require('../middlewares/optionalAuth.middleware');
+const { keepDemoPrivate } = require('../middlewares/demo.middleware');
 const {
    streamLimiter,
    uploadLimiter,
@@ -95,8 +96,8 @@ const upload = multer({
  *         schema: { type: integer, default: 10 }
  *       - in: query
  *         name: source
- *         description: "youtube: only the songs that play through YouTube"
- *         schema: { type: string, enum: [youtube] }
+ *         description: "youtube: only the songs that play through YouTube, upload: only the others"
+ *         schema: { type: string, enum: [youtube, upload] }
  *     responses:
  *       200: { description: Songs fetched successfully }
  */
@@ -148,15 +149,20 @@ router.get(
  * @openapi
  * /music/search/songs:
  *   get:
- *     summary: Search public songs by title
+ *     summary: Search public songs by title and singer
  *     tags: [Music]
  *     parameters:
  *       - in: query
  *         name: q
  *         required: true
+ *         description: Every word has to be in the title or in the name of the singer
+ *         schema: { type: string }
+ *       - in: query
+ *         name: genre
+ *         description: "Only songs of this kind. The same word in q gives all of them"
  *         schema: { type: string }
  *     responses:
- *       200: { description: Matching songs }
+ *       200: { description: "At most 50 matching songs, the ones that play through YouTube first" }
  *       400: { description: Search query required }
  */
 router.get('/search/songs', searchLimiter, musicController.searchSongs);
@@ -334,6 +340,7 @@ router.post(
       { name: 'music', maxCount: 1 },
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    validateAudioFile,
    createSongValidation,
    validate,
@@ -372,6 +379,7 @@ router.post(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    createAlbumValidation,
    validate,
    musicController.createAlbum
@@ -384,6 +392,7 @@ router.patch(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    updateSongValidation,
    validate,
    musicController.updateSong
@@ -404,6 +413,7 @@ router.patch(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    updateAlbumValidation,
    validate,
    musicController.updateAlbum

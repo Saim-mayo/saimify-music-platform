@@ -8,10 +8,12 @@ import GoogleButton from './GoogleButton'
 import PasswordField from './PasswordField'
 
 export default function Register() {
-  const { register, loading } = useAuthStore()
+  const { register, loading, user } = useAuthStore()
   const [form, setForm] = useState({ name: '', username: '', email: '', password: '', confirmPassword: '' })
   const [errors, setErrors] = useState({})
   const [success, setSuccess] = useState('')
+  // A visitor of the demo comes from inside of the app and is still logged in.
+  const back = user ? '/home' : '/welcome'
 
   const onSubmit = async (event) => {
     event.preventDefault()
@@ -48,7 +50,7 @@ export default function Register() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <AuthHead title="Create account" back="/welcome" />
+          <AuthHead title="Create account" back={back} />
           <p className="success-banner" role="status">{success}</p>
           <Link className="btn" to="/login">Go to login</Link>
         </div>
@@ -59,7 +61,7 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <form className="auth-card" onSubmit={onSubmit} aria-busy={loading}>
-        <AuthHead title="Create account" back="/welcome" />
+        <AuthHead title="Create account" back={back} />
         <div className="auth-pair">
           <Input id="name" autoComplete="name" label="Name" {...field('name')} />
           <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck="false" label="Username" {...field('username')} />

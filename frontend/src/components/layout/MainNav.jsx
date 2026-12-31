@@ -3,14 +3,14 @@ import SaimifyLogo from '@/components/SaimifyLogo'
 import { Avatar, Icon } from '@/components/ui'
 import useNavAway from '@/hooks/useNavAway'
 import { requestSearchFocus, useAuthStore, useNotificationStore } from '@/store'
-import { isAdmin, isArtistApproved } from '@/utils/authValidation'
+import { canSeeAdmin, isArtistApproved } from '@/utils/authValidation'
 import { isCalm } from '@/utils/motion'
 import { getActiveRoute, navItems } from '@/utils/navigation'
 
 // Not everybody has these two, and only a laptop has room for them here. The profile page has them, too.
 const extraItemsFor = (user) => [
   isArtistApproved(user) && { to: '/artist', label: 'Artist Studio', icon: 'artist' },
-  isAdmin(user) && { to: '/admin', label: 'Admin', icon: 'admin' },
+  canSeeAdmin(user) && { to: '/admin', label: 'Admin', icon: 'admin' },
 ].filter(Boolean)
 
 /** The way through the app: at the bottom of a phone, on the left of a laptop. */

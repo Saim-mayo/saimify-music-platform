@@ -1,4 +1,5 @@
 const DownloadLog = require('../models/downloadLog.model');
+const { getUserAgent } = require('../utils/userAgent');
 
 const logDownload = async (req, res, next) => {
 
@@ -14,7 +15,7 @@ const logDownload = async (req, res, next) => {
          // Do not fall back to raw headers which can be easily spoofed by an attacker.
          ip: req.ip || 'unknown',
 
-         userAgent: req.headers['user-agent'] || ''
+         userAgent: getUserAgent(req)
 
       });
 

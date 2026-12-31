@@ -8,6 +8,11 @@ const LOADING = { playlist: null, loading: true, error: '' }
 // There is no such playlist, or it is the private one of somebody else. To ask again would not help.
 const isMissing = (error) => [400, 403, 404].includes(error.response?.status)
 
+const sayProblem = (error) => {
+  if (isMissing(error)) return ''
+  return error.response?.status === 401 ? 'Your login has ended. Please log in again.' : 'This playlist did not load. Check your connection.'
+}
+
 const loadPlaylist = async (playlistId) => {
   if (playlistId !== 'liked') return unwrapEntity(await getPlaylistById(playlistId), ['playlist'])
 
@@ -53,7 +58,7 @@ export function usePlaylistData(playlistId) {
     setData(LOADING)
     loadPlaylist(playlistId)
       .then((playlist) => show({ playlist }))
-      .catch((error) => show({ error: isMissing(error) ? '' : 'This playlist did not load. Check your connection.' }))
+      .catch((error) => show({ error: sayProblem(error) }))
     return () => { isOld = true }
   }, [playlistId, tries])
 

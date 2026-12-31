@@ -222,7 +222,7 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
   .welcome { grid-template-rows: auto auto; align-content: center; gap: 28px; }
 }
 /* a phone on its side */
-@media (min-width: 640px) and (max-height: 500px) {
+@media (min-width: 560px) and (max-height: 500px) {
   .welcome { grid-template: 1fr / 1fr 1fr; align-items: center; }
   .lamp { --h: 72px; }
 }
@@ -248,9 +248,12 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .studio .menu-item > .icon { color: var(--muted); }
 .studio .ghost-row { height: 56px; }
 
-.studio-form .btn-primary { position: sticky; bottom: 0; min-height: 48px; }
-/* The list of songs moves behind this button, so it is never transparent. */
-.studio-form .btn-primary:disabled { opacity: 1; color: var(--muted); background: var(--surface-soft); }
+/* The button stays at the lower edge, a long list of songs fades out behind it. */
+.studio-send { position: sticky; bottom: 0; display: grid; margin: -12px -20px 0; padding: 12px 20px 0; }
+.studio-send::before { content: ''; position: absolute; z-index: -1; inset: 0 0 calc(-20px - env(safe-area-inset-bottom, 0px)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); -webkit-mask-image: linear-gradient(transparent, #000 20px); mask-image: linear-gradient(transparent, #000 20px); }
+.studio-send .btn { min-height: 48px; }
+.studio-send .btn:disabled { opacity: 1; color: var(--muted); background: var(--surface-soft); }
+.sheet-body:has(.studio-form) { scroll-padding-bottom: 72px; } /* a field that the Tab key reaches must not hide behind it */
 .studio-form .note { margin-top: -4px; }
 /* The file input lies over its label, so a file can also be dropped on it. */
 .studio-form input[type='file'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -264,7 +267,7 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .studio-cover { display: grid; place-content: center; justify-items: center; gap: 2px; width: 76px; height: 76px; overflow: hidden; color: var(--muted); font: var(--type-mini); }
 .studio-cover img { width: 76px; height: 76px; object-fit: cover; }
 .studio-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 10px 12px; }
-.studio-pair .note { grid-column: 1 / -1; }
+.studio-pair > :is(.note, .field:only-of-type) { grid-column: 1 / -1; }
 
 .studio-checks { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .studio-songs { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -284,20 +287,25 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 
 /* ---- admin pages: a frame of their own, without the player ---- */
 .app-frame.admin-route { background: var(--light), var(--bg); }
+.admin-route :is(a, button) { scroll-margin: 8px; } /* room for the ring around a button that the Tab key reaches */
+.admin-demo { margin: 0 0 12px; }
 .admin-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: calc(56px + var(--safe-top)); padding: var(--safe-top) var(--side) 0; }
 .admin-bar a { padding: 12px 0; color: var(--muted); font: var(--type-note); font-weight: 600; text-decoration: none; }
+.admin-bar a:focus-visible { outline-offset: 0; } /* the bar ends at the edge of the screen */
 .admin-bar strong { color: var(--text); font: var(--type-head); letter-spacing: -0.01em; }
-.admin-nav { position: relative; display: flex; gap: 8px; padding: 4px var(--side) 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.admin-nav { position: relative; display: flex; gap: 8px; margin-top: -1px; padding: 5px var(--side) 12px; scroll-padding-inline: var(--side); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .admin-nav::-webkit-scrollbar { display: none; }
 .admin-link { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--field); font: var(--type-note); font-weight: 500; text-decoration: none; transition: background-color 160ms ease, color 160ms ease; }
 .admin-link.is-active { color: var(--on-brand); background: var(--brand); }
 .admin-content { min-width: 0; padding: 0 var(--side) calc(env(safe-area-inset-bottom, 0px) + 32px); }
+.admin-demo { margin: 0 0 12px; }
 .admin-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1120px; }
 .admin-section p { margin: 0; }
 .admin-section h2 { margin: 8px 0; }
 .admin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 
-.admin-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-filters, .admin-search { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-search { flex: 2 1 240px; flex-wrap: nowrap; }
 .admin-filters .input { flex: 1 1 124px; width: auto; min-width: 0; }
 .admin-filters .btn { min-height: 48px; }
 .admin-pagination { display: flex; align-items: center; gap: 12px; }
@@ -311,6 +319,8 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .table th { color: var(--muted); font-weight: 500; }
 .table td { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .table td:first-child { max-width: 240px; overflow: hidden; font: var(--type-song); text-align: left; text-overflow: ellipsis; }
+/* A long address must not push the buttons out of the screen of a laptop. */
+.table td:nth-child(2) { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .table .row-actions { flex-wrap: nowrap; gap: 8px; }
 
 .admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -332,7 +342,7 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .admin-status:is(.admin-status--inactive, .admin-status--failed) { color: var(--text-danger); background: var(--status-danger-bg); }
 
 @media (max-width: 599px) {
-  .admin-filters:has(select) input.input { flex-basis: 100%; }
+  .admin-search { flex-basis: 100%; }
   .admin-cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (min-width: 1025px) {

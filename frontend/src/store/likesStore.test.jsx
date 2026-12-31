@@ -115,6 +115,55 @@ describe('the likes of the user', () => {
     expect(liked()).toHaveLength(2)
   })
 
+  it('reach the server in the order of the taps, also when the first request is slow', async () => {
+    const { promise, resolve: answer } = Promise.withResolvers()
+    held['/likes/like'] = promise
+    showHearts(1)
+    await settle()
+
+    await tap(notLiked()[0])
+    await tap(liked()[0])
+    await settle()
+    expect(requests).not.toContain('/likes/unlike')
+
+    answer()
+    await settle()
+    expect(requests.slice(-2)).toEqual(['/likes/like', '/likes/unlike'])
+    expect(notLiked()).toHaveLength(1)
+  })
+
+  it('believe the last tap when an older one fails', async () => {
+    const { promise, resolve: answer } = Promise.withResolvers()
+    answers['/likes/like'] = 500
+    held['/likes/like'] = promise
+    showHearts(1)
+    await settle()
+
+    await tap(notLiked()[0])
+    await tap(liked()[0])
+    answer()
+    await settle()
+
+    expect(notLiked()).toHaveLength(1)
+    expect(messages).toEqual([])
+  })
+
+  it('go back to what the server has when two quick taps both fail', async () => {
+    const { promise, resolve: answer } = Promise.withResolvers()
+    Object.assign(answers, { '/likes/user': { songs: [song(0)] }, '/likes/unlike': 500, '/likes/like': 500 })
+    held['/likes/unlike'] = promise
+    showHearts(1)
+    await vi.waitFor(() => expect(liked()).toHaveLength(1))
+
+    await tap(liked()[0])
+    await tap(notLiked()[0])
+    answer()
+    await settle()
+
+    expect(liked()).toHaveLength(1)
+    expect(messages).toHaveLength(1)
+  })
+
   describe('belong to one user', () => {
     it('so the next one starts empty and gets the own ones', async () => {
       answers['/likes/user'] = { songs: [song(0)] }

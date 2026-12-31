@@ -1,12 +1,15 @@
 const mongoose = require('mongoose');
 const Playlist = require('../models/playlist.model');
 const AppError = require('../utils/appError');
+const { visibleTo } = require('../utils/accessControl');
 const { uploadFile } = require('./storage.service');
 
-// The songs of a playlist as the app shows them. For a query and for a document.
-const populateSongs = (playlist) => playlist.populate({
+// The songs of a playlist as the app shows them to a user, without the private
+// ones of somebody else. For a query and for a document.
+const populateSongs = (playlist, userId) => playlist.populate({
     path: 'songs',
     select: require('../models/music.model').CARD_FIELDS,
+    match: visibleTo(userId),
     populate: { path: 'artist', select: 'username avatar' }
 });
 
@@ -37,9 +40,7 @@ const createPlaylistService = async ({
     // the frontend falls back to a generated placeholder (same as albums).
     let coverPayload = null;
     if (cover && cover.buffer) {
-        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
-    } else if (cover && cover.url) {
-        coverPayload = { url: cover.url, fileId: cover.fileId || '' };
+        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });
     }
 
     return await Playlist.create({
@@ -102,7 +103,7 @@ const addSongToPlaylistService = async ({
     playlist.songs.push(songId);
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 const removeSongFromPlaylistService = async ({
@@ -143,7 +144,7 @@ const removeSongFromPlaylistService = async ({
 
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
@@ -152,7 +153,7 @@ const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
     const filter = { user: userId };
 
     const [playlists, total] = await Promise.all([
-        populateSongs(Playlist.find(filter))
+        populateSongs(Playlist.find(filter), userId)
             .sort({ createdAt: -1 })
             .skip((pageNum - 1) * limitNum)
             .limit(limitNum),
@@ -174,7 +175,7 @@ const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
  * 🔧 UPDATE PLAYLIST
  * =========================
  */
-const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
+const updatePlaylistService = async ({ playlistId, userId, title, cover, makePrivate = false }) => {
 
     if (!mongoose.Types.ObjectId.isValid(playlistId)) {
         throw new AppError('Invalid playlistId', 400);
@@ -194,15 +195,18 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
         playlist.title = String(title).trim();
     }
 
+    // The lists that a demo account has from before 31 December 2026 are public.
+    if (makePrivate) playlist.isPublic = false;
+
     if (cover && cover.buffer) {
-        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
+        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });
         playlist.coverUrl = coverPayload?.url || playlist.coverUrl;
         playlist.coverFileId = coverPayload?.fileId || playlist.coverFileId;
     }
 
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 /**
@@ -216,7 +220,7 @@ const getPlaylistByIdService = async (playlistId, userId) => {
         throw new AppError('Invalid playlistId', 400);
     }
 
-    const playlist = await populateSongs(Playlist.findById(playlistId))
+    const playlist = await populateSongs(Playlist.findById(playlistId), userId)
         .populate('user', 'username avatar');
 
     if (!playlist) {

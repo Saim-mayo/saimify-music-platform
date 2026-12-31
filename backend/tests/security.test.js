@@ -29,6 +29,7 @@ jest.mock('../src/services/stripe.service', () => ({
 const stripeService = require('../src/services/stripe.service');
 const Music = require('../src/models/music.model');
 const Album = require('../src/models/album.model');
+const Playlist = require('../src/models/playlist.model');
 const User = require('../src/models/user.model');
 
 let app;
@@ -230,6 +231,79 @@ describe('Private songs and albums stay private', () => {
       expect(asGuest.body.album.musics.map((song) => song.title)).toEqual(['Public Track']);
       expect(asArtist.body.album.musics.map((song) => song.title)).toEqual(['Public Track', 'Private Track']);
       expect(JSON.stringify(list.body)).not.toContain('Private Track');
+   });
+
+   it('leaves private songs out of a public playlist for other people', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const stranger = await createAuthedUser();
+      const open = await createSong(artist.user._id, { title: 'Public Track' });
+      const hidden = await createSong(artist.user._id, { title: 'Private Track', visibility: 'private' });
+      const playlist = await Playlist.create({ title: 'Mixed', user: artist.user._id, songs: [open._id, hidden._id] });
+
+      const titles = async ({ cookie }) => {
+         const res = await request(app).get(`/api/playlists/${playlist._id}`).set('Cookie', [cookie]);
+         return res.body.playlist.songs.map((song) => song.title);
+      };
+
+      expect(await titles(stranger)).toEqual(['Public Track']);
+      expect(await titles(artist)).toEqual(['Public Track', 'Private Track']);
+   });
+
+   it('gives a private song into the queue, the likes and the history only of its artist', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const stranger = await createAuthedUser();
+      const { _id: songId } = await createSong(artist.user._id, { title: 'Private Track', visibility: 'private' });
+
+      for (const [path, body] of [
+         ['/queue/add', { songId }],
+         ['/queue/set', { queue: [songId] }],
+         ['/likes/like', { songId }],
+         [`/music/play/${songId}`, {}]
+      ]) {
+         const send = async ({ cookie }) => (await request(app).post(`/api${path}`).set('Cookie', [cookie]).send(body)).status;
+
+         expect({ path, status: await send(stranger) }).toEqual({ path, status: 404 });
+         expect({ path, isDone: await send(artist) < 300 }).toEqual({ path, isDone: true });
+      }
+   });
+
+   it('shows a song that has become private in the history only to its artist', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const listener = await createAuthedUser();
+      const songs = [
+         await createSong(artist.user._id, { title: 'First Track' }),
+         await createSong(artist.user._id, { title: 'Second Track' })
+      ];
+      for (const { cookie } of [artist, listener]) {
+         for (const { _id } of songs) await request(app).post(`/api/music/play/${_id}`).set('Cookie', [cookie]).expect(200);
+      }
+      const titles = async ({ cookie }) => {
+         const res = await request(app).get('/api/music/history').set('Cookie', [cookie]).expect(200);
+         return res.body.history.map(({ song }) => song.title);
+      };
+
+      await Music.updateOne({ _id: songs[1]._id }, { title: 'Secret Track', visibility: 'private' });
+      expect(await titles(listener)).toEqual(['First Track']);
+      expect(await titles(artist)).toEqual(['Secret Track', 'First Track']);
+
+      await Music.updateOne({ _id: songs[1]._id }, { visibility: 'public' });
+      expect(await titles(listener)).toEqual(['Secret Track', 'First Track']);
+   });
+
+   it('names a private album in the history only for its artist', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const listener = await createAuthedUser();
+      const { _id: songId } = await createSong(artist.user._id, { title: 'Public Track' });
+      await Album.create({ title: 'Secret Album', artist: artist.user._id, musics: [songId], visibility: 'private' });
+
+      const albumTitle = async ({ cookie }) => {
+         await request(app).post(`/api/music/play/${songId}`).set('Cookie', [cookie]).expect(200);
+         const res = await request(app).get('/api/music/history').set('Cookie', [cookie]);
+         return res.body.history[0].song.albumTitle;
+      };
+
+      expect(await albumTitle(listener)).toBeNull();
+      expect(await albumTitle(artist)).toBe('Secret Album');
    });
 });
 

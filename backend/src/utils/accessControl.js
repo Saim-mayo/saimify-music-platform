@@ -216,6 +216,15 @@ const canSeePrivateContent = (viewer, artistId) => {
    );
 };
 
+/**
+ * The songs that play for a user, as a part of a query. A private song only
+ * plays for its artist, see mediaAccess.middleware.js. Without this it gets into
+ * the queue or the likes of somebody else and shows its title there.
+ */
+const visibleTo = (userId) => ({
+   $or: [{ visibility: { $ne: 'private' } }, { artist: userId }]
+});
+
 module.exports = {
    isEntitled,
    getEffectiveLevel,
@@ -225,5 +234,6 @@ module.exports = {
    canDownloadSong,
    canUpload,
    canCreateContent,
-   canSeePrivateContent
+   canSeePrivateContent,
+   visibleTo
 };

@@ -5,6 +5,8 @@ const express = require('express');
 // Remembers where every router is mounted, Express does not tell it later.
 const use = jest.spyOn(express.Router.prototype, 'use');
 const app = require('../src/app');
+// The admin addresses once more, for a demo account. demoAdmin.test.js checks them.
+const demoAdminRoutes = require('../src/routes/demoAdmin.routes');
 
 const listRoutes = (router, base = '') => {
    const own = router.stack
@@ -18,7 +20,7 @@ const listRoutes = (router, base = '') => {
    const mounted = use.mock.calls.flatMap((args, index) => {
       if (use.mock.contexts[index] !== router) return [];
       const mountPath = typeof args[0] === 'string' ? args[0] : '';
-      return args.filter((handler) => handler?.stack)
+      return args.filter((handler) => handler?.stack && handler !== demoAdminRoutes)
          .flatMap((child) => listRoutes(child, base + mountPath));
    });
 
