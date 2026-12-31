@@ -13,8 +13,8 @@ music in the Artist Studio, and look around the admin area, which shows invented
 Payments run in the test mode of Stripe, so no real money moves.
 
 <p>
-  <img src="docs/images/home.webp" width="75%" alt="Home page on a laptop while a song is playing">
-  <img src="docs/images/player-phone.webp" width="20%" alt="Player on a phone">
+  <img src="docs/images/home.webp" width="75%" alt="Home page on a laptop with the known songs">
+  <img src="docs/images/player-phone.webp" width="20%" alt="A song playing on a phone">
 </p>
 
 ## What it does
