@@ -38,7 +38,7 @@
 
 .sheet-head { position: relative; flex: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 14px 8px 4px 20px; }
 .sheet-head::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--overlay-light-28); }
-.sheet-head h2 { flex: 1; min-width: 0; font: var(--type-head); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.sheet-head h2 { flex: 1; min-width: 0; outline: 0; font: var(--type-head); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .sheet-head .key { color: var(--muted); }
 .sheet-body { min-height: 0; padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 

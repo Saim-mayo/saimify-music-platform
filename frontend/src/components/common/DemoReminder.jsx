@@ -25,7 +25,7 @@ export default function DemoReminder() {
   if (!isOpen || !user?.isDemo) return null
 
   return (
-    <Sheet title={`Your demo ends ${sayWhen(daysLeft(user.demoEndsAt))}`} onClose={() => setIsOpen(false)}>
+    <Sheet title={`Your demo ends ${sayWhen(daysLeft(user.demoEndsAt))}`} isUnasked onClose={() => setIsOpen(false)}>
       {(leave) => (
         <div className="sheet-form">
           <p className="sheet-text">Then its playlists, likes and uploads are deleted. An account of your own is free, and it stays.</p>

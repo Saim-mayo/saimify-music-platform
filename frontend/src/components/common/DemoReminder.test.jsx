@@ -53,6 +53,13 @@ describe('DemoReminder', () => {
     expect(screen.getByRole('link', { name: 'Create a free account' })).toHaveAttribute('href', '/register')
   })
 
+  it('opens by itself, so no button in it looks chosen already', async () => {
+    goTo(25)
+    await look()
+
+    expect(screen.getByRole('heading', { name: 'Your demo ends in 6 days' })).toHaveFocus()
+  })
+
   it('comes once a day, and again on the next one', async () => {
     goTo(25)
     const first = await look()

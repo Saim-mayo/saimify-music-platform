@@ -36,10 +36,13 @@ const Content = ({ children, leave }) => (typeof children === 'function' ? child
  * It starts under the video, so it never lies over it (rule of YouTube).
  *
  * children may be a function: it gets `leave`, which closes the sheet.
+ * isUnasked: it opens by itself. Then the focus goes to its title, a ring around the cross would
+ * look like an answer that is chosen already.
  */
-export default function Sheet({ title, head, near, onClose, children }) {
+export default function Sheet({ title, head, near, isUnasked = false, onClose, children }) {
   const dialog = useRef(null)
   const panel = useRef(null)
+  const heading = useRef(null)
   const body = useRef(null)
   const drag = useRef(null)
   const { pathname, search } = useLocation()
@@ -58,10 +61,11 @@ export default function Sheet({ title, head, near, onClose, children }) {
   useLayoutEffect(() => {
     const node = dialog.current
     node.showModal()
+    if (isUnasked) heading.current?.focus()
     if (near?.current && isWide()) placeAt(near.current, panel.current)
     // Only close() gives the focus back to the button, taking the dialog out of the page does not.
     return () => node.close()
-  }, [near])
+  }, [near, isUnasked])
 
   // Another page: the sheet belongs to the old one.
   useEffect(() => {
@@ -134,7 +138,7 @@ export default function Sheet({ title, head, near, onClose, children }) {
     >
       <div className="sheet-panel" ref={panel} onPointerDown={hold} onPointerMove={pull} onPointerUp={letGo} onPointerCancel={letGo}>
         <header className="sheet-head">
-          {head || <h2>{title}</h2>}
+          {head || <h2 ref={heading} tabIndex={isUnasked ? -1 : undefined}>{title}</h2>}
           <button type="button" className="key" onClick={leave} aria-label="Close"><Icon name="close" size={22} /></button>
         </header>
         <div className="sheet-body" ref={body}>
