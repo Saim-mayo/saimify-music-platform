@@ -6,7 +6,7 @@ const readHistory = (data) => unwrapCollection(data, ['history']).map((entry) =>
 const readSongs = (data) => unwrapCollection(data, ['songs'])
 
 const LISTS = {
-  popular: { ask: () => getSongsFrom('youtube', 100), read: readSongs, problem: 'Unable to load songs right now.' },
+  popular: { ask: () => getSongsFrom('youtube', 300), read: readSongs, problem: 'Unable to load songs right now.' },
   history: { ask: getHistory, read: readHistory, problem: 'Unable to load your recent listens.' },
   // Without these two Home is complete, so they have no error text.
   own: { ask: () => getSongsFrom('upload', 30), read: readSongs },
