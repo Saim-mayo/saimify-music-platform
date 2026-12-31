@@ -9,9 +9,11 @@ const musicController = require('../controllers/music.controller');
 // middleware
 const authMiddleware = require('../middlewares/auth.middleware');
 const optionalAuth = require('../middlewares/optionalAuth.middleware');
+const { keepDemoPrivate } = require('../middlewares/demo.middleware');
 const {
    streamLimiter,
    uploadLimiter,
+   demoUploadLimiter,
    searchLimiter
 } = require("../middlewares/rateLimit.middleware");
 
@@ -334,9 +336,11 @@ router.post(
       { name: 'music', maxCount: 1 },
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    validateAudioFile,
    createSongValidation,
    validate,
+   demoUploadLimiter,
    musicController.createSong
 );
 
@@ -372,8 +376,10 @@ router.post(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    createAlbumValidation,
    validate,
+   demoUploadLimiter,
    musicController.createAlbum
 );
 
@@ -384,8 +390,10 @@ router.patch(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    updateSongValidation,
    validate,
+   demoUploadLimiter,
    musicController.updateSong
 );
 
@@ -404,8 +412,10 @@ router.patch(
    upload.fields([
       { name: 'cover', maxCount: 1 }
    ]),
+   keepDemoPrivate,
    updateAlbumValidation,
    validate,
+   demoUploadLimiter,
    musicController.updateAlbum
 );
 

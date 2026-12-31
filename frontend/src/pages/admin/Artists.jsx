@@ -1,9 +1,11 @@
 import { useAdminArtists } from '@/features/admin/useAdminData'
 import AdminLayout from './components/AdminLayout'
 import AdminPageHeader from './components/AdminPageHeader'
+import AdminPagination from './components/AdminPagination'
 
 export default function Artists() {
-  const { items: pending, page, setPage, loading, error, pagination, decideArtist } = useAdminArtists()
+  const list = useAdminArtists()
+  const { items: pending, loading, error, pagination, decideArtist } = list
 
   return (
     <AdminLayout>
@@ -21,23 +23,9 @@ export default function Artists() {
             </li>
           ))}
         </ul>
-        {!loading && pending.length === 0 ? <p>No artist waits for an answer.</p> : null}
+        {pending.length === 0 && !loading && !error ? <p>No artist waits for an answer.</p> : null}
 
-        <div className="admin-pagination">
-          <button
-            type="button"
-            className="btn btn-ghost btn-compact"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >Previous</button>
-          <span className="subtitle">Page {pagination.currentPage || page} / {pagination.totalPages || 1}</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-compact"
-            disabled={page >= (pagination.totalPages || 1)}
-            onClick={() => setPage((current) => current + 1)}
-          >Next</button>
-        </div>
+        <AdminPagination list={list} />
       </div>
     </AdminLayout>
   )

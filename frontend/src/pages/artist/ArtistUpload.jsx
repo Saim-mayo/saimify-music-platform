@@ -8,8 +8,8 @@ import { CoverAndTitle, GenreAndVisibility, SongFile, StudioForm } from './Studi
 import { useDraft, useSending, VISIBILITY } from './studio'
 
 const SHOWN = 6
-const NEW_SONG = { music: null, cover: null, title: '', genre: '', visibility: 'public', premiumOnly: false, allowDownload: true }
-const NEW_ALBUM = { cover: null, title: '', genre: '', visibility: 'public', songs: [] }
+const NEW_SONG = { music: null, cover: null, title: '', genre: '', premiumOnly: false, allowDownload: true }
+const NEW_ALBUM = { cover: null, title: '', genre: '', songs: [] }
 
 const say = (message) => showToast({ message, tone: 'success' })
 
@@ -59,8 +59,9 @@ export default function ArtistUpload() {
   const { songs, albums, loading, error, reload, uploadTrack, createAlbum, editSong, removeSong, editAlbum, removeAlbum } = useArtistContent(String(user?._id || user?.id || ''))
   const [open, setOpen] = useState('') // '', 'song' or 'album': the form for a new one
   const [chosen, setChosen] = useState(null) // { kind, item } of the release that is changed
-  const [song, changeSong, clearSong] = useDraft(NEW_SONG)
-  const [album, changeAlbum, clearAlbum] = useDraft(NEW_ALBUM)
+  const visibility = user?.isDemo ? 'private' : 'public'
+  const [song, changeSong, clearSong] = useDraft({ ...NEW_SONG, visibility })
+  const [album, changeAlbum, clearAlbum] = useDraft({ ...NEW_ALBUM, visibility })
   const [percent, setPercent] = useState(0)
   // Somebody may have deleted a song that was already chosen for the album.
   const albumSongs = album.songs.filter((id) => songs.some(({ _id }) => _id === id))

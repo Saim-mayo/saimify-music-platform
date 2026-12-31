@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react'
 import { Icon } from '@/components/ui'
 import { runtime } from '@/config/runtime'
+import { useAuthStore } from '@/store'
 import { GENRES, KINDS, VISIBILITY } from './studio'
 
 const SHORTEST_TITLE = 2
@@ -72,7 +73,11 @@ export function CoverAndTitle({ kind, draft, onChange }) {
 }
 
 export function Visibility({ kind, value, onChange }) {
+  const isDemo = useAuthStore((state) => Boolean(state.user?.isDemo))
   const note = useId()
+
+  // Anybody can start the demo and upload anything, so the server shows it to nobody else.
+  if (isDemo) return <p className="note">Demo: only you can see it, and it is deleted after a day.</p>
   return (
     <>
       <label className="field">

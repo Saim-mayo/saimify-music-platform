@@ -65,7 +65,7 @@ function AppFrame() {
         <Suspense fallback={<LoadingSpinner />}>
           <PageBoundary>
             <Routes>
-              <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']}><AdminRoutes /></RoleGuard></ProtectedRoute>} />
+              <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']} allowDemo><AdminRoutes /></RoleGuard></ProtectedRoute>} />
               <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
             </Routes>
           </PageBoundary>

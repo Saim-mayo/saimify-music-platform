@@ -1,11 +1,12 @@
 const mockUpload = jest.fn();
+const mockDeleteFolder = jest.fn();
 
-// Only the upload is replaced. Links are signed by the real library, that needs
-// no network.
+// Only what needs the network is replaced. Links are signed by the real library.
 jest.mock('@imagekit/nodejs', () => {
    const ImageKit = jest.requireActual('@imagekit/nodejs');
    return jest.fn((options) => ({
       files: { upload: mockUpload },
+      folders: { delete: mockDeleteFolder },
       helper: new ImageKit(options).helper
    }));
 });
@@ -16,12 +17,17 @@ jest.mock('../src/config/env', () => ({
    IMAGE_KIT_URL_ENDPOINT: 'https://ik.example.com/my-id'
 }));
 
+const { NotFoundError, APIConnectionTimeoutError } = jest.requireActual('@imagekit/nodejs');
+const { fileTypeFromBuffer } = require('file-type');
+const User = require('../src/models/user.model');
+
 describe('storage.service', () => {
    let uploadFile;
+   let deleteDemoFolder;
    let getSignedFileUrl;
 
    beforeAll(() => {
-      ({ uploadFile, getSignedFileUrl } = require('../src/services/storage.service'));
+      ({ uploadFile, deleteDemoFolder, getSignedFileUrl } = require('../src/services/storage.service'));
    });
 
    beforeEach(() => {
@@ -55,6 +61,61 @@ describe('storage.service', () => {
 
       await uploadFile(Buffer.from('abc'), 'song.mp3', 'songs', { isPrivate: true });
       expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: 'songs', isPrivateFile: true }));
+   });
+
+   describe('files of a demo account', () => {
+      beforeEach(() => {
+         mockUpload.mockResolvedValue({ fileId: 'file_123' });
+         jest.spyOn(User, 'exists').mockImplementation(async ({ _id, isDemo }) => (
+            isDemo === true && _id === 'demo-user' ? { _id } : null
+         ));
+      });
+
+      afterEach(() => {
+         User.exists.mockRestore();
+         fileTypeFromBuffer.mockResolvedValue(null);
+      });
+
+      it('get a folder of their own, the files of real people stay where they were', async () => {
+         fileTypeFromBuffer.mockResolvedValue({ mime: 'image/png', ext: 'png' });
+
+         await uploadFile(Buffer.from('png'), 'cover.png', 'covers', { ownerId: 'demo-user' });
+         expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: '/demo/demo-user/covers' }));
+
+         await uploadFile(Buffer.from('png'), 'cover.png', 'covers', { ownerId: 'real-user' });
+         expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: 'covers' }));
+      });
+
+      it('must be images when they get a public address, whatever the browser says', async () => {
+         const uploadCover = () => uploadFile(Buffer.from('x'), 'cover.png', 'covers', { ownerId: 'demo-user' });
+         const uploadSong = () => uploadFile(Buffer.from('x'), 'song.mp3', 'songs', { ownerId: 'demo-user', isPrivate: true });
+
+         await expect(uploadCover()).rejects.toMatchObject({ statusCode: 400 });
+         fileTypeFromBuffer.mockResolvedValue({ mime: 'audio/mpeg', ext: 'mp3' });
+         await expect(uploadCover()).rejects.toMatchObject({ statusCode: 400 });
+         expect(mockUpload).not.toHaveBeenCalled();
+
+         await uploadSong();
+         expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: '/demo/demo-user/songs', isPrivateFile: true }));
+      });
+
+      it('are deleted with one short try, and nothing outside of the folder', async () => {
+         await deleteDemoFolder('demo-user');
+
+         expect(mockDeleteFolder).toHaveBeenCalledTimes(1);
+         expect(mockDeleteFolder).toHaveBeenCalledWith(
+            { folderPath: '/demo/demo-user' },
+            { timeout: 5000, maxRetries: 0 }
+         );
+      });
+
+      it('count as deleted when there is no folder, but not when ImageKit does not answer', async () => {
+         mockDeleteFolder.mockRejectedValueOnce(new NotFoundError(404, {}, 'No folder found'));
+         await expect(deleteDemoFolder('demo-user')).resolves.toBeUndefined();
+
+         mockDeleteFolder.mockRejectedValueOnce(new APIConnectionTimeoutError());
+         await expect(deleteDemoFolder('demo-user')).rejects.toThrow('Request timed out');
+      });
    });
 
    describe('getSignedFileUrl', () => {

@@ -96,11 +96,13 @@ describe('Profile', () => {
     expect(screen.getByText(text)).toBeInTheDocument()
   })
 
-  it('has no address to show in the demo', async () => {
-    await show({ isDemo: true, email: 'demo-1234@example.com' })
+  it('leads a visitor of the demo to everything, and shows no address', async () => {
+    await show({ isDemo: true, email: 'demo-1234@example.com', role: 'artist', artistVerification: { status: 'approved' } })
 
     expect(screen.getByText('Demo account')).toBeInTheDocument()
     expect(screen.queryByText(/demo-1234/)).toBeNull()
+    expect(link(/^Artist Studio/)).toHaveAttribute('href', '/artist')
+    expect(link(/^Admin/)).toHaveAttribute('href', '/admin')
   })
 
   it('shows the first letters when the picture does not load', async () => {

@@ -11,6 +11,9 @@ export const isArtistApproved = (user) => (
 
 export const isAdmin = (user) => user?.role === 'admin'
 
+// The demo shows the admin pages, too: with invented people, and no button there changes anything.
+export const canSeeAdmin = (user) => isAdmin(user) || Boolean(user?.isDemo)
+
 export const validateEmail = (email = '') => EMAIL_REGEX.test(String(email).trim())
 
 export const validateUsername = (username = '') => {

@@ -1,6 +1,7 @@
 const rateLimit = require("express-rate-limit");
 const env = require('../config/env');
 const limits = require('../config/limits');
+const AppError = require('../utils/appError');
 const SharedRateLimitStore = require('../utils/sharedRateLimitStore');
 // Jest sets NODE_ENV=test (see package.json "test" script). Rate limiting
 // is irrelevant to what the test suite verifies, and worse, actively breaks
@@ -82,6 +83,28 @@ const adminLimiter = rateLimit({
     message: { success: false, message: "Admin rate exceeded." }
 });
 
+const demoUploadStore = new SharedRateLimitStore('demo-upload');
+demoUploadStore.init(limits.demoUpload);
+
+// Not a rateLimit() like the others: that counts requests, and a song with a
+// cover is two files. It also counts in tests and in development, because the
+// key is one demo account and nobody else is slowed down.
+const demoUploadLimiter = async (req, res, next) => {
+    const files = req.file ? [req.file] : Object.values(req.files ?? {}).flat();
+    if (!req.user.isDemo || !files.length) return next();
+
+    const key = req.user.userId;
+    const counts = await Promise.all(files.map(() => demoUploadStore.increment(key)));
+    if (counts.every(({ totalHits }) => totalHits <= limits.demoUpload.max)) return next();
+
+    // Nothing gets stored, so these files give their room back.
+    await Promise.all(files.map(() => demoUploadStore.decrement(key)));
+    return next(new AppError(
+        `The demo has room for ${limits.demoUpload.max} files. Create a free account to upload more.`,
+        429
+    ));
+};
+
 module.exports = {
     authLimiter,
     demoLimiter,
@@ -90,5 +113,6 @@ module.exports = {
     streamLimiter,
     uploadLimiter,
     paymentLimiter,
-    adminLimiter
+    adminLimiter,
+    demoUploadLimiter
 };

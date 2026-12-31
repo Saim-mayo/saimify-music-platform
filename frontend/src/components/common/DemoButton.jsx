@@ -32,7 +32,7 @@ export default function DemoButton({ variant }) {
       </Button>
       {error
         ? <small className="error-text" role="alert">{error}</small>
-        : <small>No sign-up needed. You get your own account for a day.</small>}
+        : <small>No sign-up needed. For a day, every feature is open.</small>}
     </div>
   )
 }

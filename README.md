@@ -8,8 +8,9 @@ subscribe to a plan. React in the browser, Express and MongoDB on the server.
 **Live: [saimify-music-platform.vercel.app](https://saimify-music-platform.vercel.app)**
 
 Press **Try the demo** on the first page to look around. There is no sign-up: you get
-your own account with the highest plan, and it is deleted after a day. Payments run in
-the test mode of Stripe, so no real money moves.
+your own account with every feature open, and it is deleted after a day. You can upload
+music in the Artist Studio, and look around the admin area, which shows invented people.
+Payments run in the test mode of Stripe, so no real money moves.
 
 <p>
   <img src="docs/images/home.webp" width="75%" alt="Home page on a laptop while a song is playing">

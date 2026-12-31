@@ -5,7 +5,7 @@ const AppError = require('../utils/appError');
 
 const playlistController = require('../controllers/playlist.controller');
 const authMiddleware = require('../middlewares/auth.middleware');
-const { blockDemoCover } = require('../middlewares/demo.middleware');
+const { demoUploadLimiter } = require('../middlewares/rateLimit.middleware');
 const validate = require('../middlewares/validate.middleware');
 const {
    createPlaylistValidator,
@@ -60,9 +60,9 @@ router.post(
    '/',
    authMiddleware,
    upload.fields([{ name: 'cover', maxCount: 1 }]),
-   blockDemoCover,
    createPlaylistValidator,
    validate,
+   demoUploadLimiter,
    playlistController.createPlaylist
 );
 
@@ -155,7 +155,7 @@ router.get('/user', authMiddleware, playlistController.getMyPlaylists);
  *       404: { description: Playlist not found }
  */
 // 📄 get by id
-router.put('/:playlistId', authMiddleware, upload.fields([{ name: 'cover', maxCount: 1 }]), blockDemoCover, updatePlaylistValidator, validate, playlistController.updatePlaylist);
+router.put('/:playlistId', authMiddleware, upload.fields([{ name: 'cover', maxCount: 1 }]), updatePlaylistValidator, validate, demoUploadLimiter, playlistController.updatePlaylist);
 router.get('/:playlistId', authMiddleware,playlistIdParamValidator,validate, playlistController.getPlaylistById);
 
 /**

@@ -1,12 +1,14 @@
 const mongoose = require('mongoose');
 const Playlist = require('../models/playlist.model');
 const AppError = require('../utils/appError');
+const { visibleTo } = require('../utils/accessControl');
 const { uploadFile } = require('./storage.service');
 
 // The songs of a playlist as the app shows them. For a query and for a document.
-const populateSongs = (playlist) => playlist.populate({
+const populateSongs = (playlist, match = {}) => playlist.populate({
     path: 'songs',
     select: require('../models/music.model').CARD_FIELDS,
+    match,
     populate: { path: 'artist', select: 'username avatar' }
 });
 
@@ -37,7 +39,7 @@ const createPlaylistService = async ({
     // the frontend falls back to a generated placeholder (same as albums).
     let coverPayload = null;
     if (cover && cover.buffer) {
-        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
+        coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });
     } else if (cover && cover.url) {
         coverPayload = { url: cover.url, fileId: cover.fileId || '' };
     }
@@ -195,7 +197,7 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
     }
 
     if (cover && cover.buffer) {
-        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers');
+        const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });
         playlist.coverUrl = coverPayload?.url || playlist.coverUrl;
         playlist.coverFileId = coverPayload?.fileId || playlist.coverFileId;
     }
@@ -216,7 +218,8 @@ const getPlaylistByIdService = async (playlistId, userId) => {
         throw new AppError('Invalid playlistId', 400);
     }
 
-    const playlist = await populateSongs(Playlist.findById(playlistId))
+    // A public playlist can hold private songs of its owner.
+    const playlist = await populateSongs(Playlist.findById(playlistId), visibleTo(userId))
         .populate('user', 'username avatar');
 
     if (!playlist) {

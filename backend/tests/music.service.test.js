@@ -95,7 +95,7 @@ describe('music.service', () => {
       await expect(createSongService({ title: 'Song', file: null, userId: 'u1' })).rejects.toMatchObject({ statusCode: 400, message: 'Valid audio file is required' });
 
       const result = await createSongService({ title: ' Song ', file: { buffer: Buffer.from('x'), originalname: 'track.mp3' }, userId: 'u1' });
-      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'track.mp3', 'songs', { isPrivate: true });
+      expect(mockUploadFile).toHaveBeenCalledWith(Buffer.from('x'), 'track.mp3', 'songs', { ownerId: 'u1', isPrivate: true });
       expect(mockMusicCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Song', artist: 'u1' }));
       expect(result).toEqual(createdSong);
    });

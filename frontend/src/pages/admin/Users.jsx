@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import AdminLayout from './components/AdminLayout'
 import AdminPageHeader from './components/AdminPageHeader'
+import AdminPagination from './components/AdminPagination'
 import { useAdminUsers } from '@/features/admin/useAdminData'
 
 export default function Users() {
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
-  const { items: users, page, setPage, loading, error, pagination, reload, toggleBan, cancelSubscription } = useAdminUsers({ search, role, status })
+  const list = useAdminUsers({ search, role, status })
+  const { items: users, loading, error, pagination, toggleBan, cancelSubscription } = list
 
   return (
     <AdminLayout>
@@ -26,7 +28,7 @@ export default function Users() {
             <option value="false">Active</option>
             <option value="true">Banned</option>
           </select>
-          <button type="button" className="btn btn-ghost" onClick={() => { setPage(1); void reload() }}>Search</button>
+          <button type="button" className="btn btn-ghost" onClick={list.reload}>Search</button>
         </div>
         {error ? <p className="error-banner" role="alert">{error}</p> : null}
         <div className="table-scroll">
@@ -52,7 +54,7 @@ export default function Users() {
                 <td>
                   <div className="row-actions">
                     <button type="button" className={`btn btn-compact ${u.isBanned ? 'btn-ghost' : 'btn-danger'}`} onClick={() => toggleBan(u)}>{u.isBanned ? 'Unban' : 'Ban'}</button>
-                    <button type="button" className="btn btn-ghost btn-compact" onClick={() => cancelSubscription(u)} disabled={!u.subscription?.stripeSubscriptionId}>Cancel subscription</button>
+                    <button type="button" className="btn btn-ghost btn-compact" onClick={() => cancelSubscription(u)} disabled={!u.subscription?.stripeSubscriptionId || u.subscription.status === 'canceled'}>Cancel subscription</button>
                   </div>
                 </td>
               </tr>
@@ -61,21 +63,9 @@ export default function Users() {
           </table>
         </div>
 
-        <div className="admin-pagination">
-          <button
-            type="button"
-            className="btn btn-ghost btn-compact"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >Previous</button>
-          <span className="subtitle">Page {pagination.currentPage || page} / {pagination.totalPages || 1}</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-compact"
-            disabled={page >= (pagination.totalPages || 1)}
-            onClick={() => setPage((current) => current + 1)}
-          >Next</button>
-        </div>
+        {users.length === 0 && !loading && !error ? <p>No accounts found.</p> : null}
+
+        <AdminPagination list={list} />
       </div>
     </AdminLayout>
   )

@@ -6,9 +6,9 @@ const HistoryModel = require('../models/history.model');
 const userModel = require('../models/user.model');
 const AppError = require('../utils/appError');
 const { uploadFile } = require('./storage.service');
-const { canSeePrivateContent } = require('../utils/accessControl');
+const { canSeePrivateContent, visibleTo } = require('../utils/accessControl');
 
-const getSongById = async (songId) => {
+const getSongById = async (songId, userId) => {
 
    if (!mongoose.Types.ObjectId.isValid(songId)) {
       throw new AppError('Invalid song id', 400);
@@ -18,7 +18,8 @@ const getSongById = async (songId) => {
       .findOne({
          _id: songId,
          deletedAt: null,
-         status: 'active'
+         status: 'active',
+         ...visibleTo(userId)
       });
 
    if (!song) {
@@ -60,13 +61,13 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
    const normalizedGenre = normalizeGenre(genre);
 
    // Pass the raw Buffer.
-   const result = await uploadFile(file.buffer, file.originalname, 'songs', { isPrivate: true });
+   const result = await uploadFile(file.buffer, file.originalname, 'songs', { ownerId: userId, isPrivate: true });
 
    if (!result || !result.filePath) {
       throw new AppError('File upload failed', 500);
    }
 
-   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'covers') : null
+   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId }) : null
 
    return await musicModel.create({
       fileId: result.fileId,
@@ -88,7 +89,7 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
 const playSongService = async ({ songId, userId }) => {
 
-   await getSongById(songId);
+   await getSongById(songId, userId);
 
    // The database adds the one. If this code read the number, added one and
    // saved it, two people who press play at the same moment would both save
@@ -155,7 +156,8 @@ const searchArtistsService = async (q) => {
 
    return await userModel.find({
       username: { $regex: safeQuery, $options: 'i' },
-      role: 'artist'
+      role: 'artist',
+      isDemo: { $ne: true }
    })
       .select('username avatar bio')
       .limit(20)
@@ -212,7 +214,7 @@ const createAlbumService = async ({ title, musics, userId, cover, status = 'acti
 
    let coverPayload = null;
    if (cover && cover.buffer) {
-      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
+      coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId });
    } else if (cover && cover.url) {
       coverPayload = { url: cover.url, fileId: cover.fileId || '' };
    }
@@ -274,7 +276,7 @@ const updateSongService = async ({ songId, userId, role, title, visibility, prem
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: song.artist });
       song.coverUrl = coverPayload?.url || song.coverUrl;
       song.coverFileId = coverPayload?.fileId || song.coverFileId;
    }
@@ -343,7 +345,7 @@ const updateAlbumService = async ({ albumId, userId, role, title, visibility, ge
    }
 
    if (cover && cover.buffer) {
-      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers');
+      const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: album.artist });
       album.coverUrl = coverPayload?.url || album.coverUrl;
       album.coverFileId = coverPayload?.fileId || album.coverFileId;
    }

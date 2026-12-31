@@ -264,7 +264,7 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .studio-cover { display: grid; place-content: center; justify-items: center; gap: 2px; width: 76px; height: 76px; overflow: hidden; color: var(--muted); font: var(--type-mini); }
 .studio-cover img { width: 76px; height: 76px; object-fit: cover; }
 .studio-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 10px 12px; }
-.studio-pair .note { grid-column: 1 / -1; }
+.studio-pair > :is(.note, .field:only-of-type) { grid-column: 1 / -1; }
 
 .studio-checks { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .studio-songs { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -292,6 +292,7 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 .admin-link { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--field); font: var(--type-note); font-weight: 500; text-decoration: none; transition: background-color 160ms ease, color 160ms ease; }
 .admin-link.is-active { color: var(--on-brand); background: var(--brand); }
 .admin-content { min-width: 0; padding: 0 var(--side) calc(env(safe-area-inset-bottom, 0px) + 32px); }
+.admin-demo { margin: 0 0 12px; }
 .admin-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1120px; }
 .admin-section p { margin: 0; }
 .admin-section h2 { margin: 8px 0; }

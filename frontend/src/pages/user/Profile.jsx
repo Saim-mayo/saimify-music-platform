@@ -5,7 +5,7 @@ import { Avatar, Icon, Sheet } from '@/components/ui'
 import { getArtistName, getTrackId } from '@/domain/media'
 import useProfileData from '@/features/profile/useProfileData'
 import { useAuthStore, useThemeStore } from '@/store'
-import { isAdmin, isArtistApproved } from '@/utils/authValidation'
+import { canSeeAdmin, isAdmin, isArtistApproved } from '@/utils/authValidation'
 import { getPlanName } from '@/utils/planText'
 import { getRenewal } from '@/utils/renewal'
 import { dispatchErrorToast, showToast } from '@/utils/toast'
@@ -146,9 +146,8 @@ export default function Profile() {
           <Line icon="edit" title="Edit profile" note="Username and bio" onOpen={() => setOpen('profile')} />
           {/* Somebody who signed up with email already has a password. */}
           {user.provider === 'google' ? <Line icon="lock" title="Set a password" note="Log in with your email too" onOpen={() => setOpen('password')} /> : null}
-          {isAdmin(user) ? (
-            <Line icon="admin" title="Admin" note="Users, songs and payments" to="/admin" />
-          ) : isArtistApproved(user) ? (
+          {canSeeAdmin(user) ? <Line icon="admin" title="Admin" note="Users, songs and payments" to="/admin" /> : null}
+          {isAdmin(user) ? null : isArtistApproved(user) ? (
             <Line icon="artist" title="Artist Studio" note="Upload music and manage your releases" to="/artist" />
           ) : WAITING.includes(artistStatus) ? (
             <Line icon="artist" title="Artist access" note="Your request waits for an answer" />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AdminLayout from './components/AdminLayout'
 import AdminPageHeader from './components/AdminPageHeader'
+import AdminPagination from './components/AdminPagination'
 import { ConfirmAction } from '@/components/common'
 import { Sheet } from '@/components/ui'
 import { useAdminCatalog } from '@/features/admin/useAdminData'
@@ -9,7 +10,8 @@ export default function Playlists() {
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState(null)
   const [toDelete, setToDelete] = useState(null)
-  const { items: playlists, page, setPage, loading, error, pagination, reload, remove } = useAdminCatalog('playlists', search)
+  const list = useAdminCatalog('playlists', search)
+  const { items: playlists, loading, error, pagination, remove } = list
 
   return (
     <AdminLayout>
@@ -18,7 +20,7 @@ export default function Playlists() {
 
         <div className="admin-filters">
           <input className="input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by title or owner" aria-label="Search by title or owner" />
-          <button type="button" className="btn btn-ghost" onClick={() => { setPage(1); void reload() }}>Search</button>
+          <button type="button" className="btn btn-ghost" onClick={list.reload}>Search</button>
         </div>
 
         {error ? <p className="error-banner" role="alert">{error}</p> : null}
@@ -55,13 +57,9 @@ export default function Playlists() {
           </table>
         </div>
 
-        {playlists.length === 0 && !loading ? <p>No playlists found.</p> : null}
+        {playlists.length === 0 && !loading && !error ? <p>No playlists found.</p> : null}
 
-        <div className="admin-pagination">
-          <button type="button" className="btn btn-ghost btn-compact" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</button>
-          <span className="subtitle">Page {pagination.currentPage || page} / {pagination.totalPages || 1}</span>
-          <button type="button" className="btn btn-ghost btn-compact" disabled={page >= (pagination.totalPages || 1)} onClick={() => setPage((current) => current + 1)}>Next</button>
-        </div>
+        <AdminPagination list={list} />
 
         {chosen ? (
           <Sheet title={chosen.title || 'Untitled'} onClose={() => setChosen(null)}>

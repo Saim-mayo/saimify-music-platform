@@ -6,6 +6,7 @@ export {
 	deletePlaylistAdmin,
 	deleteSongAdmin,
 	getAdminAlbums,
+	getAdminPayments,
 	getAdminPlaylists,
 	getAdminSongs,
 	getAuditLog,

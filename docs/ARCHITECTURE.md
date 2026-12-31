@@ -105,11 +105,21 @@ Code: `middlewares/crossSite.middleware.js`. Test: `security.test.js`.
 
 One demo account for everybody would be simple, but two visitors would change each other's
 queue and playlists, and whoever changes the password locks out the rest. So **Try the demo**
-makes an account for each visitor. It has the highest plan and some playlists. It cannot
-upload files, pay, or ask to become an artist. When somebody starts the demo, accounts older
-than a day are removed with all their data.
+makes an account for each visitor, with the highest plan, some playlists and the Artist
+Studio. When somebody starts the demo, accounts older than a day are removed with all their
+data and files.
 
-Code: `services/demo.service.js`, `middlewares/demo.middleware.js`. Test: `demo.test.js`.
+Every feature is open, but anybody can press the button, so the server sets the limits:
+
+- **Uploads** are always private, at most 12 files for each account, and an image has to be
+  an image. They lie in a folder of the account, so the clean-up can delete them together.
+- **The admin area is a show.** A demo account never gets the role `admin`. It has its own
+  routes in front of the real ones: they answer with invented people, and no button changes
+  anything. A real admin route that is added later is closed for the demo without a change.
+- **Paying is closed.** It would leave a customer at Stripe for every visitor.
+
+Code: `services/demo.service.js`, `middlewares/demo.middleware.js`,
+`routes/demoAdmin.routes.js`. Tests: `demo.test.js`, `demoAdmin.test.js`.
 
 ## Popular songs come from YouTube
 

@@ -164,7 +164,9 @@ const uploadAvatarService = async (
 
       file.originalname,
 
-      'avatars'
+      'avatars',
+
+      { ownerId: userId }
 
    );
 

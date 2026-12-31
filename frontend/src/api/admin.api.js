@@ -1,7 +1,7 @@
 import apiClient from './client'
 import { pagination } from '@/config/pagination'
 
-export const getPendingArtists = async (page = pagination.firstPage, limit = pagination.adminPageSize) => {
+export const getPendingArtists = async ({ page = pagination.firstPage, limit = pagination.adminPageSize } = {}) => {
   const { data } = await apiClient.get('/admin/artists/pending', { params: { page, limit } })
   return data
 }
@@ -50,6 +50,11 @@ export const getAuditLog = async ({ page = pagination.firstPage, limit = paginat
       to
     }
   })
+  return data
+}
+
+export const getAdminPayments = async ({ page = pagination.firstPage, limit = pagination.adminPageSize } = {}) => {
+  const { data } = await apiClient.get('/admin/payments', { params: { page, limit } })
   return data
 }
 

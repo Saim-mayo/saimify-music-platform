@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore, useSubscriptionStore } from '@/store'
 import { Icon } from '@/components/ui'
+import { formatMoney } from '@/utils/money'
 import { getPlanFeatures, getPlanName } from '@/utils/planText'
 import { getRenewal } from '@/utils/renewal'
 
@@ -77,15 +78,7 @@ const BillingPage = () => {
   }, [loadPlans, loadSubscriptionStatus, loadHistory, searchParams])
 
   /* Helpers */
-  const formatAmount = (amount, currency) => {
-    if (amount === null || amount === undefined) return 'Included'
-    try {
-      return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(amount / 100 || amount)
-    } catch (err) {
-      console.error(err)
-      return `${amount} ${currency || ''}`
-    }
-  }
+  const formatAmount = (amount, currency) => (amount === null || amount === undefined ? 'Included' : formatMoney(amount, currency))
 
   const formatHistoryDate = (value) => {
     if (!value) return ''

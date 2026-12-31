@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const QueueModel = require('../models/queue.model');
 const MusicModel = require('../models/music.model');
 const AppError = require('../utils/appError');
+const { visibleTo } = require('../utils/accessControl');
 
 const populateQueueDocument = async (queueDoc) => {
    if (!queueDoc) return queueDoc
@@ -20,7 +21,7 @@ const addToQueueService = async ({ userId, songId }) => {
    }
 
    // ✅ CHECK SONG EXISTS
-   const song = await MusicModel.findById(songId).lean();
+   const song = await MusicModel.findOne({ _id: songId, ...visibleTo(userId) }).lean();
    if (!song) {
       throw new AppError('Song not found', 404);
    }
@@ -267,7 +268,7 @@ const setQueueService = async ({ userId, queue, currentIndex = 0 }) => {
       throw new AppError('Queue items must be valid song IDs', 400);
    }
 
-   const validCount = await MusicModel.countDocuments({ _id: { $in: queue } });
+   const validCount = await MusicModel.countDocuments({ _id: { $in: queue }, ...visibleTo(userId) });
    if (validCount !== queue.length) {
       throw new AppError('One or more songs were not found', 404);
    }

@@ -64,6 +64,7 @@ describe('MainNav', () => {
     ['an artist', artist, ['/artist']],
     ['an artist who still waits', { ...artist, artistVerification: { status: 'pending' } }, []],
     ['an admin', admin, ['/admin']],
+    ['a visitor of the demo', { ...artist, isDemo: true }, ['/artist', '/admin']],
   ])('has five places, and on a laptop also what only %s has', (who, user, more) => {
     open('/home', { user })
 
