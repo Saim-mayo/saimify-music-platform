@@ -24,9 +24,15 @@ test('a face does not win against the colour of the clothes', () => {
   assert.ok(isNear(first[0], 265), `blue, not ${first[0]}`)
 })
 
-test('a black and white cover gives a quiet light without a colour', () => {
-  assert.deepEqual(tonesOf(picture([GREY, 2000], [[0, 0, 0], 500])), [[80, 0.02]])
-  assert.deepEqual(tonesOf([]), [[80, 0.02]])
+test('a cover without a colour gets a warm lamp, dimmer than the one of an empty room', () => {
+  const lamp = tonesOf([])
+  const [hue, chroma] = lamp[0]
+
+  assert.equal(hue, tonesOfGenre()[0][0])
+  assert.ok(chroma > 0.05 && chroma < tonesOfGenre()[0][1], `not ${chroma}`)
+  assert.deepEqual(tonesOf(picture([GREY, 2000], [[0, 0, 0], 500])), lamp)
+  // A few blue pixels are not the colour of a cover.
+  assert.deepEqual(tonesOf(picture([GREY, 2000], [BLUE, 30])), lamp)
 })
 
 test('a loud cover stays below the limit, so the light cannot blind', () => {

@@ -22,6 +22,11 @@ const toOklch = (red, green, blue) => {
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(x, y), toHue(x, y)]
 }
 
+// The lamp of an empty room, and what a song gets when its cover cannot be read.
+const LAMP = 62
+// For a cover without a colour of its own. A grey light would make the whole app grey.
+const DIM_LAMP = [[LAMP, 0.09], [40, 0.08], [75, 0.06]]
+
 /**
  * pixels: RGBA bytes. Returns up to three tones [hue, chroma], the strongest first.
  * Skin counts little: there is a face on most covers, and without this rule nearly all are orange.
@@ -46,18 +51,13 @@ export const tonesOf = (pixels) => {
   }
 
   const strongest = [...groups.values()].sort((a, b) => b.weight - a.weight).slice(0, 3)
-  const tones = strongest.map((group) => [
+  if (!strongest.length || strongest[0].weight <= 12) return DIM_LAMP
+
+  return strongest.map((group) => [
     Math.round(toHue(group.x, group.y)),
     Number(Math.min(group.chroma / group.weight, 0.2).toFixed(3)),
   ])
-
-  // A black and white cover: a quiet light instead of a wrong colour.
-  if (!strongest.length || strongest[0].weight <= 12) return [[tones[0]?.[0] ?? 80, 0.02]]
-  return tones
 }
-
-// The lamp of an empty room, and what a song gets when its cover cannot be read.
-const LAMP = 62
 
 export const tonesOfGenre = (genre) => [[hueOfGenre(genre) ?? LAMP, 0.14]]
 
