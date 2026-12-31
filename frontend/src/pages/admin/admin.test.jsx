@@ -143,6 +143,47 @@ describe('Admin pages', () => {
       expect(screen.getByText('1 requests')).toBeInTheDocument()
     })
 
+    it('is sent once after two quick taps', async () => {
+      const saved = Promise.withResolvers()
+      await show('artists', admin, { 'GET /admin/artists/pending': waiting('ali'), 'PATCH /admin/artists/id-ali/approve': saved.promise })
+
+      await press('Approve', row('ali'))
+      await press('Approve', row('ali'))
+      await act(async () => saved.resolve({}))
+
+      expect(changes()).toEqual(['PATCH /admin/artists/id-ali/approve'])
+    })
+
+    describe('on one of two pages', () => {
+      const list = 'GET /admin/artists/pending'
+      const twoPages = (first, second) => ({ page }) => ({ ...waiting(...(page === 1 ? first : second)), ...pages(first.length + second.length, page, second.length ? 2 : 1) })
+
+      it('is saved while the admin is on the next page already', async () => {
+        const saved = Promise.withResolvers()
+        await show('artists', admin, { [list]: twoPages(['ali', 'mina'], ['zain']), 'PATCH /admin/artists/id-ali/approve': saved.promise })
+
+        await press('Approve', row('ali'))
+        await press('Next')
+        await act(async () => saved.resolve({}))
+
+        expect(screen.getByText('Page 2 / 2')).toBeInTheDocument()
+        expect(row('zain')).toBeInTheDocument()
+        expect(row('mina')).toBeUndefined()
+      })
+
+      it('takes the page with it when it was the only one there', async () => {
+        await show('artists', admin, { [list]: twoPages(['ali', 'mina'], ['zain']) })
+        await press('Next')
+        answers[list] = twoPages(['ali', 'mina'], [])
+
+        await press('Approve', row('zain'))
+
+        expect(screen.getByText('Page 1 / 1')).toBeInTheDocument()
+        expect(row('ali')).toBeInTheDocument()
+        expect(row('zain')).toBeUndefined()
+      })
+    })
+
     it('stays when the server refuses', async () => {
       await show('artists', admin, { 'GET /admin/artists/pending': waiting('ali'), 'PATCH /admin/artists/id-ali/reject': { status: 500 } })
 

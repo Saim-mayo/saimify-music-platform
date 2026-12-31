@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { usePlayerStore } from '@/store'
 import { formatDuration, formatRemainingTime } from '@/utils/formatDuration'
 
+// Seconds for one press. The step of the line is one second, that would be many presses.
+const ARROWS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }
+
 /** Where the song is. It has its own component, because it changes four times a second. */
 export default function TimeLine() {
   const progress = usePlayerStore((state) => state.progress)
@@ -37,8 +40,16 @@ export default function TimeLine() {
 
   const change = (event) => {
     const next = Number(event.target.value)
-    if (held === null) seekTo(next) // the arrow keys
+    if (held === null) seekTo(next) // the keys Home, End and Page
     else setHeld(next)
+  }
+
+  const jump = (event) => {
+    const seconds = ARROWS[event.key]
+    // Alt and an arrow is the way back in the browser.
+    if (!seconds || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    seekTo(Math.min(Math.max(now + seconds, 0), length))
   }
 
   return (
@@ -54,6 +65,7 @@ export default function TimeLine() {
         style={{ '--at': `${length > 0 ? (now / length) * 100 : 0}%` }}
         onPointerDown={hold}
         onChange={change}
+        onKeyDown={jump}
         onPointerUp={letGo}
         onPointerCancel={cancel}
         aria-label="Seek"

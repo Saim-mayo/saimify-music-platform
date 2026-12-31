@@ -133,6 +133,16 @@ describe('Home', () => {
       expect(titlesIn(kinds())).toEqual(['Song 1', 'Song 3'])
     })
 
+    it('start with the first one, also when the known songs came only after "Retry"', () => {
+      const { rerender } = show({ own: [own(1)], errors: { popular: 'Unable to load the songs.' } })
+      expect(titlesIn(kinds())).toEqual(['Own 1'])
+
+      useHomeData.mockReturnValue({ popular, history: [], own: [own(1)], albums: [], errors: {}, isLoading: false, reload })
+      rerender(<MemoryRouter><Home /></MemoryRouter>)
+
+      expect(within(kinds()).getByRole('button', { name: 'Pakistani' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
     it('play as a whole at one click', () => {
       show({ popular })
 
@@ -230,6 +240,18 @@ describe('Home', () => {
     show({ isLoading: true, popular })
     expect(screen.queryByRole('status', { name: 'Loading songs' })).toBeNull()
     expect(deck()).toBeInTheDocument()
+  })
+
+  it('says that there are no songs only when it is sure', () => {
+    const { unmount } = show()
+    expect(screen.getByRole('heading', { name: 'No songs yet' })).toBeInTheDocument()
+    unmount()
+
+    for (const data of [{ isLoading: true }, { errors: { popular: 'Unable to load the songs.' } }, { own: [own(1)] }]) {
+      const page = show(data)
+      expect(screen.queryByText('No songs yet')).toBeNull()
+      page.unmount()
+    }
   })
 
   it('says what did not load, shows the rest and tries again', () => {

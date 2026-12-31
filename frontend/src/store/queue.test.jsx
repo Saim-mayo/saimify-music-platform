@@ -140,7 +140,7 @@ describe('the queue', () => {
     expect(saved.map(({ title }) => title)).toEqual(['Song 5', 'Song 6'])
   })
 
-  it('gets a new song at its end, also when another list has started meanwhile', async () => {
+  it('gets a new song after the one that plays, also when another list has started meanwhile', async () => {
     await play([song(1), song(2)])
     const answer = hold('/queue/add')
     const adding = store().enqueueTrack(song(9)._id)
@@ -150,8 +150,67 @@ describe('the queue', () => {
     await adding
     await nextTick(20)
 
-    expect(titles()).toEqual(['Song 5', 'Song 6', 'Song 9'])
-    expect(saved.map(({ title }) => title)).toEqual(['Song 5', 'Song 6', 'Song 9'])
+    expect(titles()).toEqual(['Song 5', 'Song 9', 'Song 6'])
+    expect(saved.map(({ title }) => title)).toEqual(['Song 5', 'Song 9', 'Song 6'])
+  })
+
+  // The queue is often the list of all known songs. At its end nobody would ever hear what was added.
+  it.each([
+    ['is new', 9, ['Song 3', 'Song 9', 'Song 4', 'Song 5']],
+    ['stands far behind', 5, ['Song 3', 'Song 5', 'Song 4']],
+    ['has played already', 1, ['Song 3', 'Song 1', 'Song 4', 'Song 5']],
+  ])('plays a song next that %s', async (name, number, coming) => {
+    await play([song(1), song(2), song(3), song(4), song(5)], 2)
+    first.playedTo(40)
+
+    await store().enqueueTrack(song(number)._id)
+
+    expect(titles().slice(store().currentIndex)).toEqual(coming)
+    expect(store()).toMatchObject({ currentTrack: { title: 'Song 3' }, progress: 40 })
+    expect(first).toMatchObject({ paused: false, currentTime: 40 })
+    await store().skipNext()
+    expect(store().currentTrack.title).toBe(coming[1])
+  })
+
+  it('keeps the order of the songs that were added', async () => {
+    await play([song(1), song(2)])
+
+    await store().enqueueTrack(song(9)._id)
+    await store().enqueueTrack(song(8)._id)
+    await store().skipNext()
+    await store().enqueueTrack(song(7)._id)
+
+    expect(titles()).toEqual(['Song 1', 'Song 9', 'Song 8', 'Song 7', 'Song 2'])
+  })
+
+  it('plays what was added before shuffle draws, also after a tap in the queue', async () => {
+    usePlayerStore.setState({ shuffleEnabled: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    await play([song(1), song(2), song(3), song(4), song(5)])
+    await store().enqueueTrack(song(5)._id)
+    await store().enqueueTrack(song(4)._id)
+
+    const { queue } = store()
+    store().playTrack(song(3), queue, titles().indexOf('Song 3'))
+    const heardNext = []
+    for (let step = 0; step < 3; step += 1) {
+      await store().skipNext()
+      heardNext.push(store().currentTrack.title)
+    }
+
+    expect(heardNext).toEqual(['Song 5', 'Song 4', 'Song 2'])
+  })
+
+  it('forgets what was added when another list starts', async () => {
+    usePlayerStore.setState({ shuffleEnabled: true })
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    await play([song(1), song(2), song(3)])
+    await store().enqueueTrack(song(3)._id)
+
+    await play([song(6), song(2), song(3)])
+    await store().skipNext()
+
+    expect(store().currentTrack.title).toBe('Song 2')
   })
 
   it('does not get the same song twice', async () => {

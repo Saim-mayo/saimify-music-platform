@@ -9,6 +9,8 @@ let loading = null
 const tapped = new Map()
 // The last request of a song. The next one waits for it: two quick taps could arrive in the wrong order.
 const requests = new Map()
+// What the server has. After quick taps that all failed the heart goes back to this, not to the tap before.
+const saved = new Map()
 
 const getUserId = () => useAuthStore.getState().user?._id
 
@@ -51,16 +53,20 @@ export const useLikesStore = create((set, get) => ({
       set({ ids })
     }
 
+    if (!requests.has(songId)) saved.set(songId, isLiked)
     show(!isLiked)
     const send = () => (isLiked ? unlikeSong : likeSong)({ songId })
     const request = (requests.get(songId) ?? Promise.resolve()).then(send, send)
     requests.set(songId, request)
     try {
       await request
+      saved.set(songId, !isLiked)
     } catch (error) {
-      // 409: another window was faster, so it already is what the user wants. And a later tap has its own answer.
+      // 409: another window was faster, so it already is what the user wants.
+      if (error?.response?.status === 409) saved.set(songId, !isLiked)
+      // And a later tap has its own answer.
       if (error?.response?.status === 409 || requests.get(songId) !== request) return
-      show(isLiked)
+      show(saved.get(songId))
       showToast({ message: 'Unable to update your like right now.', tone: 'error' })
     }
   },
@@ -71,5 +77,6 @@ onUserChange(() => {
   loading = null
   tapped.clear()
   requests.clear()
+  saved.clear()
   useLikesStore.setState({ ids: new Set() })
 })

@@ -25,7 +25,7 @@ const CHANGE_AT = 0.5
 let drawn = {}
 
 // The place in the queue that plays after this one. undefined: nothing comes any more.
-const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled }) => {
+const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled, wanted }) => {
   const places = [...queue.keys()]
   const others = [...places.slice(currentIndex + 1), ...places.slice(0, currentIndex)]
   const coming = shuffleEnabled || repeatEnabled ? others : places.slice(currentIndex + 1)
@@ -34,6 +34,9 @@ const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled }) =
   // A queue of one song that repeats: it starts again.
   if (!playable.length) return repeatEnabled ? currentIndex : undefined
   if (!shuffleEnabled) return playable[0]
+  // What somebody has put into the queue comes before the draw.
+  const [wantedPlace] = wanted.flatMap((id) => playable.filter((place) => queue[place]._id === id))
+  if (wantedPlace !== undefined) return wantedPlace
   // Shuffle draws once for each song. The next one is loaded early, and a video cannot be: with a new draw
   // at every try, only a song of our own would ever come.
   const drawnPlace = () => playable.find((place) => queue[place] === drawn.track)
@@ -133,17 +136,19 @@ const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false) => {
 // A jump that is not finished belongs to the old song.
 const stopSeeking = (get) => get()._seekCleanup?.()
 
+const without = (ids, songId) => ids.filter((id) => id !== songId)
+
 // Plays another place of the queue. The list is already here, so nobody has to
 // ask the server what comes next. It only gets to know the new place.
 const playFromQueue = async (set, get, index) => {
-  const { queue, currentIndex } = get()
+  const { queue, currentIndex, wanted } = get()
   if (index === currentIndex) {
     get().seekTo(0)
     return
   }
 
   stopSeeking(get)
-  set({ currentTrack: queue[index], currentIndex: index, progress: 0, duration: 0, isPlaying: true, isStageOpen: true, error: '' })
+  set({ currentTrack: queue[index], currentIndex: index, wanted: without(wanted, queue[index]._id), progress: 0, duration: 0, isPlaying: true, isStageOpen: true, error: '' })
   saveQueue(get())
   await ensureCurrentTrackLoaded(set, get, true)
 }
@@ -152,6 +157,8 @@ export const usePlayerStore = create((set, get) => ({
   currentTrack: null,
   queue: [],
   currentIndex: 0,
+  // The ids of the songs that somebody has put into the queue. They play before the rest of the list, in this order.
+  wanted: [],
   isPlaying: false,
   progress: 0,
   duration: 0,
@@ -352,6 +359,7 @@ export const usePlayerStore = create((set, get) => ({
       currentTrack: null,
       queue: [],
       currentIndex: 0,
+      wanted: [],
       isPlaying: false,
       progress: 0,
       duration: 0,
@@ -395,10 +403,12 @@ export const usePlayerStore = create((set, get) => ({
     // A new choice: videos that failed before do not count any more.
     videosFailed = 0
     if (!goesOn) stopSeeking(get)
+    const { queue, wanted } = get()
     set({
       queue: normalizedTracks,
       currentTrack: selectedTrack,
       currentIndex: safeIndex,
+      wanted: tracks === queue ? without(wanted, selectedTrack._id) : [], // a tap in the queue keeps them, a new list does not
       ...(goesOn ? { isPlaying: true } : { isPlaying: false, progress: 0, duration: 0 }),
       isStageOpen: true,
       error: '',
@@ -643,6 +653,8 @@ export const usePlayerStore = create((set, get) => ({
     set({ queue: (queue || []).map(normalizeTrack).filter(Boolean), currentIndex: index, error: '' })
   },
 
+  // The song plays after the current one and after the others that were added by hand. The queue is often a
+  // long list, for example all known songs: at the end of it nobody would ever hear the song.
   async enqueueTrack(songId) {
     if (!songId) {
       const message = 'Invalid song selected for queue.'
@@ -651,20 +663,30 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     try {
-      const before = get().queue
       const response = await inOrder(() => addToQueue({ songId }))
       const saved = (response?.queue || []).map(normalizeTrack).filter(Boolean)
-      const { queue, currentTrack } = get()
+      // Read after the answer: the list can be another one since the question was sent.
+      const { queue, currentTrack, currentIndex, wanted } = get()
+      const added = saved.find((track) => track._id === songId)
 
       if (!currentTrack) {
         // The first song of an empty player waits in the small bar. Without it nobody would see that it is there.
         set({ queue: saved, currentTrack: saved[0] || null, currentIndex: 0, error: '' })
+      } else if (added && songId !== currentTrack._id) {
+        const isOther = (track) => track._id !== songId
+        const before = queue.slice(0, currentIndex).filter(isOther)
+        const after = queue.slice(currentIndex + 1).filter(isOther)
+        const rest = after.findIndex((track) => !wanted.includes(track._id))
+        const place = rest < 0 ? after.length : rest
+        set({
+          queue: [...before, queue[currentIndex] || currentTrack, ...after.slice(0, place), added, ...after.slice(place)],
+          currentIndex: before.length,
+          wanted: [...without(wanted, songId), songId],
+          error: '',
+        })
+        saveQueue(get())
       } else {
-        // Only the new song: the list can be another one since the question was sent.
-        const added = saved.find((track) => track._id === songId)
-        const isNew = added && !queue.some((track) => track._id === songId)
-        set({ queue: isNew ? [...queue, added] : queue, error: '' })
-        if (queue !== before) saveQueue(get())
+        set({ error: '' })
       }
       return response
     } catch (error) {
@@ -738,6 +760,7 @@ export const usePlayerStore = create((set, get) => ({
         currentTrack: normalizeTrack(current),
         queue: Array.isArray(queue) ? queue.map(normalizeTrack).filter(Boolean) : [],
         currentIndex,
+        wanted: [],
         loadingQueue: false,
       })
       return { currentData, fullQueueData }

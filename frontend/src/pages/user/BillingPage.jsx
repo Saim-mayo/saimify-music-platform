@@ -39,7 +39,9 @@ const BillingPage = () => {
   const [pendingCancel, setPendingCancel] = useState(false)
   const [selectedIntervals, setSelectedIntervals] = useState({})
   // Until the server has said it, nobody knows the plan. "Free" would be wrong for somebody who pays.
-  const [isPlanKnown, setIsPlanKnown] = useState(Boolean(subscription))
+  const [planAnswer, setPlanAnswer] = useState(subscription ? 'here' : 'coming') // or 'failed'
+  const isPlanKnown = planAnswer === 'here'
+  const [isHistoryKnown, setIsHistoryKnown] = useState(false)
 
   // Derived values
   const currentPlanKey = subscription?.planKey || subscription?.plan || 'free'
@@ -56,12 +58,18 @@ const BillingPage = () => {
       const loadPlanOfUser = async () => {
         try {
           await loadSubscriptionStatus?.()
-        } finally {
-          if (mounted) setIsPlanKnown(true)
+          if (mounted) setPlanAnswer('here')
+        } catch (problem) {
+          if (mounted) setPlanAnswer((before) => (before === 'here' ? before : 'failed'))
+          throw problem
         }
       }
+      const loadPayments = async () => {
+        await loadHistory?.()
+        if (mounted) setIsHistoryKnown(true)
+      }
       try {
-        await Promise.all([loadPlans?.(), loadPlanOfUser(), loadHistory?.()])
+        await Promise.all([loadPlans?.(), loadPlanOfUser(), loadPayments()])
 
         if (searchParams.get('checkout') === 'success') {
           setMessage('Payment received. Syncing your subscription…')
@@ -311,7 +319,7 @@ const BillingPage = () => {
     <div className="content-shell billing">
       <p className="demo-notice">
         {isDemo
-          ? `Your demo account has the ${currentPlanName} plan for 7 days, without a payment. To try the checkout, create a free account.`
+          ? `Your demo account has ${isPlanKnown ? `the ${currentPlanName} plan` : 'every feature'} for 7 days, without a payment. To try the checkout, create a free account.`
           : 'Payments run in test mode, no real money is taken. Pay with the card number 4242 4242 4242 4242, any future date and any CVC.'}
       </p>
       {message ? <p className="billing-message" role="status">{message}</p> : null}
@@ -351,38 +359,40 @@ const BillingPage = () => {
       ) : null}
 
       {/* While it loads, the same block without its words: so nothing moves when they come. */}
-      <section className={`billing-now${isPlanKnown ? '' : ' ghost'}`} aria-label="Your plan" aria-busy={!isPlanKnown}>
-        <div>
-          <h2>{currentPlanName}</h2>
-          <p className="note">
-            <span>Status: <span className={`billing-status${String(subscription?.status || 'none').toLowerCase() === 'active' ? ' is-active' : ''}`}>{subscription?.status || 'No subscription'}</span></span>
-            {renewal ? <span>{renewal.label} {renewal.date}</span> : null}
+      {planAnswer === 'failed' ? null : (
+        <section className={`billing-now${isPlanKnown ? '' : ' ghost'}`} aria-label="Your plan" aria-busy={!isPlanKnown}>
+          <div>
+            <h2>{currentPlanName}</h2>
+            <p className="note">
+              <span>Status: <span className={`billing-status${String(subscription?.status || 'none').toLowerCase() === 'active' ? ' is-active' : ''}`}>{subscription?.status || 'No subscription'}</span></span>
+              {renewal ? <span>{renewal.label} {renewal.date}</span> : null}
+            </p>
+          </div>
+          <p className="billing-price">
+            <strong>{(() => {
+              const plan = plans.find((p) => getPlanKey(p) === currentPlanKey)
+              const price = plan ? getPriceByInterval(plan, currentInterval) : null
+              return price && !isDemo ? formatAmount(price.amount, price.currency) : 'Included'
+            })()}</strong>
+            <span>{subscription?.billingInterval || 'monthly'}</span>
           </p>
-        </div>
-        <p className="billing-price">
-          <strong>{(() => {
-            const plan = plans.find((p) => getPlanKey(p) === currentPlanKey)
-            const price = plan ? getPriceByInterval(plan, currentInterval) : null
-            return price && !isDemo ? formatAmount(price.amount, price.currency) : 'Included'
-          })()}</strong>
-          <span>{subscription?.billingInterval || 'monthly'}</span>
-        </p>
-        {features || !isPlanKnown ? (
-          <dl className="billing-facts">
-            <div><dt>Songs a day</dt><dd>{features?.dailyPlayLimit ?? 'unlimited'}</dd></div>
-            <div><dt>Downloads remaining</dt><dd>{features?.downloadsRemaining ?? 'unlimited'}</dd></div>
-            <div><dt>Ad-free</dt><dd>{features?.showAds === false ? 'Yes' : 'No'}</dd></div>
-          </dl>
-        ) : null}
-        <div className="billing-keys">
-          {hasActiveStripeSubscription ? (
-            <button type="button" className="btn btn-ghost btn-compact" onClick={handleCancel} disabled={submitting}>Cancel subscription</button>
+          {features || !isPlanKnown ? (
+            <dl className="billing-facts">
+              <div><dt>Songs a day</dt><dd>{features?.dailyPlayLimit ?? 'unlimited'}</dd></div>
+              <div><dt>Downloads remaining</dt><dd>{features?.downloadsRemaining ?? 'unlimited'}</dd></div>
+              <div><dt>Ad-free</dt><dd>{features?.showAds === false ? 'Yes' : 'No'}</dd></div>
+            </dl>
           ) : null}
-          {subscription?.cancelAtPeriodEnd && hasActiveStripeSubscription ? (
-            <button type="button" className="btn btn-ghost btn-compact" onClick={handleResume} disabled={submitting}>Resume subscription</button>
-          ) : null}
-        </div>
-      </section>
+          <div className="billing-keys">
+            {hasActiveStripeSubscription ? (
+              <button type="button" className="btn btn-ghost btn-compact" onClick={handleCancel} disabled={submitting}>Cancel subscription</button>
+            ) : null}
+            {subscription?.cancelAtPeriodEnd && hasActiveStripeSubscription ? (
+              <button type="button" className="btn btn-ghost btn-compact" onClick={handleResume} disabled={submitting}>Resume subscription</button>
+            ) : null}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="head">Plans</h2>
@@ -396,7 +406,7 @@ const BillingPage = () => {
             const planStatus = getPlanStatus(plan, activeInterval)
             const previewDirection = pendingChange?.plan?.key === key && pendingChange?.interval === activeInterval ? pendingChange.direction : null
             const actionLabel = getActionLabel(plan, activeInterval, previewDirection)
-            const isCurrentSelection = isDemo ? key === currentPlanKey : planStatus === 'current'
+            const isCurrentSelection = isPlanKnown && (isDemo ? key === currentPlanKey : planStatus === 'current')
             const canUseInterval = (interval) => Array.isArray(plan.prices) && plan.prices.some((price) => price?.interval === interval)
 
             return (
@@ -430,7 +440,7 @@ const BillingPage = () => {
                   ) : null}
                   {isCurrentSelection ? (
                     <span className="plan-current"><Icon name="check" size={16} />Current</span>
-                  ) : isDemo ? null : planStatus === 'no-action' ? (
+                  ) : isDemo || !isPlanKnown ? null : planStatus === 'no-action' ? (
                     <span className="note">Cancel your subscription to go back to Free.</span>
                   ) : (
                     <button type="button" className="btn btn-primary" onClick={() => (planStatus === 'checkout' ? handleCheckout(plan, activeInterval) : handlePlanChange(plan, activeInterval))} disabled={submitting}>
@@ -460,7 +470,7 @@ const BillingPage = () => {
               </li>
             ))}
           </ul>
-        ) : isPlanKnown ? <p className="note">No payment history yet.</p> : null}
+        ) : isHistoryKnown ? <p className="note">No payment history yet.</p> : null}
       </section>
     </div>
   )

@@ -193,6 +193,16 @@ describe('a song on a page', () => {
       expect(menu()).toBeNull()
     })
 
+    it('does not add the song that is in the player', async () => {
+      usePlayerStore.setState({ currentTrack: normalizeTrack(own), queue: songs, isStageOpen: true })
+      await open()
+
+      await press('Add to queue')
+
+      expect(messages).toEqual(['This song is in the player already.'])
+      expect(requests.map(([url]) => url)).not.toContain('/queue/add')
+    })
+
     it('says why the song did not get into the queue', async () => {
       answers['/queue/add'] = { status: 404, message: 'Song not found' }
       await open()

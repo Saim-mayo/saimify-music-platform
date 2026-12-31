@@ -188,6 +188,7 @@
 .artists { gap: 14px; }
 .artists button { flex: none; display: grid; justify-items: center; gap: 6px; width: 72px; padding: 0; border: 0; color: inherit; background: none; font: var(--type-note); cursor: pointer; }
 .artists button span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artists .note { flex: 1; align-self: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; max-width: 60ch; margin: 0; overflow-wrap: anywhere; }
 .artists .avatar { width: 64px; height: 64px; font: var(--type-head); transition: scale 160ms var(--motion-ease); }
 .artists button:active .avatar { scale: 0.95; }
 

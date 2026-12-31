@@ -6,8 +6,13 @@ import { dispatchErrorToast, showToast } from '@/utils/toast'
 import PlaylistChoice from './PlaylistChoice'
 
 const addToQueue = async (songId) => {
+  const { currentTrack, enqueueTrack } = usePlayerStore.getState()
+  if (currentTrack?._id === songId) {
+    showToast({ message: 'This song is in the player already.' })
+    return
+  }
   try {
-    await usePlayerStore.getState().enqueueTrack(songId)
+    await enqueueTrack(songId)
     showToast({ message: 'Added to queue.', tone: 'success' })
   } catch (error) {
     dispatchErrorToast(error, 'Unable to add to queue.')

@@ -24,6 +24,7 @@ export default function Home() {
   const recent = useMemo(() => withoutTwins(history).slice(0, SHELF), [history])
   const hot = useMemo(() => mostPlayed(popular).slice(0, SHELF), [popular])
   const problem = errors.popular || errors.history
+  const isEmpty = !isLoading && !problem && !isStageOpen && !deck.length && !kinds.length && !recent.length
 
   return (
     <div className="content-shell home">
@@ -47,6 +48,8 @@ export default function Home() {
       {hot.length ? (
         <Shelf title="Most played">{hot.map((song) => <SongCard key={getTrackId(song)} song={song} songs={hot} />)}</Shelf>
       ) : null}
+
+      {isEmpty ? <div className="empty"><h2>No songs yet</h2><p>New songs show up here.</p></div> : null}
 
       <DemoNotice />
     </div>

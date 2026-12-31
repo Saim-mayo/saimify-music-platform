@@ -124,6 +124,7 @@
 .keys .key--play { width: 60px; height: 60px; }
 .keys .key--play .play-pause { width: 24px; height: 24px; }
 .loudness { display: none; }
+.loudness .btn { flex: none; white-space: nowrap; }
 
 /* ---- a song that waits ---- */
 .resume-bar {
@@ -162,14 +163,25 @@
     position: sticky;
     top: 0;
     z-index: 41;
-    background: var(--light), var(--bg);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
+  .light { top: -60px; } /* also behind the title and the keys beside the video */
   .stage-back { grid-column: 1 / -1; background: none; }
   .stage-video { grid-row: 2 / 4; width: var(--video-w); }
   .stage-title, .stage-more { grid-column: 2; }
   .stage-title { position: static; padding-top: 0; padding-bottom: 0; }
   .stage-title.is-over { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .keys .key:not(.key--play) { flex: 0 1 48px; min-width: 0; }
+}
+/* The same width with a mouse is a window, for example half of a big screen. It gets the volume. A tablet has keys for it. */
+@media (min-width: 600px) and (max-width: 1024px) and (min-height: 501px) and (hover: hover) and (pointer: fine) {
+  :root[data-stage='video'] { --over-page: max(var(--free-top), var(--safe-top) + 252px); }
+  .stage.is-open .stage-more { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+  .stage-more > * { flex: 1 0 100%; }
+  .stage-more .keys { flex: 1 1 240px; margin: 0; }
+  .stage-more .loudness { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; max-width: 420px; }
 }
 
 /* ---- laptop, and a phone on its side: the stage is a column on the right ---- */

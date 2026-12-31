@@ -55,7 +55,7 @@ describe('BillingPage', () => {
 
   it('does not say "Free" before the server has said which plan it is', async () => {
     let answer
-    await show({ subscription: null, plans: [], loadSubscriptionStatus: () => new Promise((resolve) => { answer = resolve }) })
+    await show({ subscription: null, plans: [], loadSubscriptionStatus: () => new Promise((resolve) => { answer = resolve }), loadHistory: () => new Promise(() => {}) })
     const plan = screen.getByRole('region', { name: 'Your plan' })
     expect(plan).toHaveAttribute('aria-busy', 'true')
     expect(plan).toHaveClass('ghost')
@@ -69,6 +69,31 @@ describe('BillingPage', () => {
     expect(plan).toHaveAttribute('aria-busy', 'false')
     expect(plan).not.toHaveClass('ghost')
     expect(within(plan).getByRole('heading')).toHaveTextContent('Pro')
+  })
+
+  // Somebody who pays would read "Free" and "No payment history yet."
+  it('says nothing about the plan and the payments when the server did not say it', async () => {
+    const noAnswer = vi.fn().mockRejectedValue(new Error('500'))
+    await show({ subscription: null, loadSubscriptionStatus: noAnswer, loadHistory: noAnswer })
+
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your plan' })).toBeNull()
+    expect(screen.queryByText('No payment history yet.')).toBeNull()
+    expect(planOf('Pro')).toHaveTextContent(money(9.99))
+    for (const text of ['Current', 'Choose plan', 'Upgrade', 'Downgrade']) expect(screen.queryByText(text)).toBeNull()
+  })
+
+  it('waits for the payments without an empty message', async () => {
+    await show({ loadHistory: () => new Promise(() => {}) })
+
+    expect(screen.queryByText('No payment history yet.')).toBeNull()
+  })
+
+  it('keeps the plan of the last visit when the server does not answer', async () => {
+    await show({ subscription: pro, loadSubscriptionStatus: vi.fn().mockRejectedValue(new Error('500')) })
+
+    expect(within(screen.getByRole('region', { name: 'Your plan' })).getByRole('heading')).toHaveTextContent('Pro')
+    expect(planOf('Pro')).toHaveTextContent('Current')
   })
 
   it('shows every plan with its price and what is in it, and that no real money is taken', async () => {

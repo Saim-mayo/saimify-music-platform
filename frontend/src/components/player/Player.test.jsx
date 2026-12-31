@@ -359,8 +359,22 @@ describe('Player', () => {
       expect(line()).toHaveAttribute('aria-valuetext', '0:30 of 3:20')
     })
 
-    // An arrow key changes the value of the line, and no finger is on it.
-    it('moves the song with the arrow keys', async () => {
+    it('moves the song five seconds with each press of an arrow key', async () => {
+      const audio = await renderLoaded()
+
+      fireEvent.keyDown(line(), { key: 'ArrowRight' })
+      fireEvent.keyDown(line(), { key: 'ArrowRight' })
+      expect(audio.currentTime).toBeCloseTo(40.4)
+
+      fireEvent.keyDown(line(), { key: 'ArrowLeft' })
+      expect(audio.currentTime).toBeCloseTo(35.4)
+
+      fireEvent.keyDown(line(), { key: 'ArrowLeft', altKey: true }) // the way back in the browser
+      expect(audio.currentTime).toBeCloseTo(35.4)
+    })
+
+    // Home, End and Page change the value of the line, and no finger is on it.
+    it('goes where the other keys lead', async () => {
       const audio = await renderLoaded()
 
       fireEvent.change(line(), { target: { value: '31' } })
@@ -478,6 +492,17 @@ describe('Player', () => {
       await act(async () => { await usePlayerStore.getState().skipNext() })
 
       expect(named).toContain(usePlayerStore.getState().currentTrack.title)
+    })
+
+    it('shows what was added by hand before the songs that shuffle picks from', async ({ onTestFinished }) => {
+      usePlayerStore.setState({ shuffleEnabled: true })
+      onTestFinished(() => usePlayerStore.setState({ shuffleEnabled: false }))
+      await renderPlaying()
+      act(() => usePlayerStore.setState({ wanted: [thirdSong._id] }))
+
+      const list = screen.getByRole('region', { name: 'Up next' })
+      expect(within(list).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Up next', 'Shuffled from these'])
+      expect(nextSongs(list)).toEqual(['Third song', 'Second song'])
     })
 
     it('has the keys in its sheet that the stage of a phone has no room for', async () => {

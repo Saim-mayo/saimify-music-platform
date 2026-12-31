@@ -144,6 +144,12 @@ describe('AlbumDetail', () => {
     expect(rows()).toHaveLength(2)
   })
 
+  it('does not blame the connection when the login has ended', async () => {
+    answers['/music/albums/album-1'] = { status: 401 }
+    await open()
+    expect(screen.getByRole('alert')).toHaveTextContent('Your login has ended. Please log in again.')
+  })
+
   it('says that there is none, without a Retry', async () => {
     answers['/music/albums/album-1'] = { status: 404 }
     await open()

@@ -125,6 +125,8 @@ export default function Search() {
                   <span>{artist.username}</span>
                 </button>
               ))}
+              {/* The one that was looked for has room for more than a picture. */}
+              {artists.length === 1 && artists[0].bio ? <p className="note" dir="auto">{artists[0].bio}</p> : null}
             </section>
           ) : null}
           {songs.length ? (

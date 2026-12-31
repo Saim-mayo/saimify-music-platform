@@ -9,6 +9,7 @@ import useLibraryData from '@/features/library/useLibraryData'
 import useLocalStorageState from '@/hooks/useLocalStorageState'
 import { useAuthStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
+import { hasWords } from '@/utils/findWords'
 import { showToast } from '@/utils/toast'
 
 const LIKED = 'liked' // the liked songs are a playlist too, at /playlists/liked
@@ -17,9 +18,6 @@ const MANY = 8 // a longer list gets a search field
 const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 const countSongs = (count) => (count ? `${count} ${count === 1 ? 'song' : 'songs'}` : 'No songs yet')
-
-// "Brahmāstra" is also found with a plain a.
-const toPlain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 // The liked songs stay on top, also from A to Z.
 const sortByName = (list) => [...list].sort((a, b) => (b._id === LIKED) - (a._id === LIKED) || compare(a.title, b.title))
@@ -55,13 +53,9 @@ export default function Library() {
   // The field stays as long as there are words in it, also when the list gets short meanwhile.
   const hasTools = all?.length > MANY || Boolean(text)
   const isByName = hasTools && order === 'name'
-  const words = toPlain(text).split(/\s+/).filter(Boolean)
-  const hasWords = (item) => {
-    const name = toPlain(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`)
-    return words.every((word) => name.includes(word))
-  }
-  const shown = all && (isByName ? sortByName(all) : all).filter(hasWords)
-  const isNotFound = words.length > 0 && !shown?.length
+  const words = text.trim()
+  const shown = all && (isByName ? sortByName(all) : all).filter((item) => hasWords(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`, words))
+  const isNotFound = Boolean(words) && !shown?.length
   const isEmpty = !(isPlaylists ? playlists : all)?.length
 
   // The address keeps the list, so the Back button finds it again.
@@ -101,7 +95,7 @@ export default function Library() {
         // A tap on a chip lets the new list come in. On the way back it is simply there.
         <div className={`library-view${navigationType === 'REPLACE' ? ' is-new' : ''}`} key={view.id}>
           {!isPlaylists && all.length ? (
-            <SongKeys songs={shown} from={from} count={words.length ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
+            <SongKeys songs={shown} from={from} count={words ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
               {view.id === 'songs' ? <Link className="chip library-studio" to="/artist">Artist Studio</Link> : null}
             </SongKeys>
           ) : null}
@@ -118,7 +112,7 @@ export default function Library() {
             </ul>
           )}
 
-          {isNotFound || isEmpty ? <NothingHere view={view.id} words={isNotFound ? text.trim() : ''} onNew={() => setIsNaming(true)} /> : null}
+          {isNotFound || isEmpty ? <NothingHere view={view.id} words={isNotFound ? words : ''} onNew={() => setIsNaming(true)} /> : null}
         </div>
       ) : null}
 

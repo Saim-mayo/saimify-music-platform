@@ -21,6 +21,18 @@ const send = async (request) => {
   else await request()
 }
 
+// Two quick taps on one button are one answer. The second one would only come back with an error.
+const busy = new Set()
+const once = async (id, work) => {
+  if (busy.has(id)) return
+  busy.add(id)
+  try {
+    await work()
+  } finally {
+    busy.delete(id)
+  }
+}
+
 /** One page of a list. name: where the list stands in the answer. filter: what the admin looks for. */
 function useAdminList({ load, name, filter = {}, limit = pagination.adminPageSize, problem }) {
   const filterKey = useDebouncedValue(JSON.stringify(filter), runtime.searchDebounceMs)
@@ -44,6 +56,12 @@ function useAdminList({ load, name, filter = {}, limit = pagination.adminPageSiz
     try {
       const answer = await load({ page, limit, ...JSON.parse(filterKey) })
       if (isOld()) return
+      // The last entry of the last page is gone, and the page with it.
+      const last = Math.max(pagination.firstPage, answer?.pagination?.totalPages || 0)
+      if (page > last) {
+        setPlace({ filterKey, page: last })
+        return
+      }
       setItems(answer?.[name] || [])
       setPages(answer?.pagination || { ...NO_PAGES, currentPage: page })
     } catch (requestError) {
@@ -53,7 +71,10 @@ function useAdminList({ load, name, filter = {}, limit = pagination.adminPageSiz
     }
   }, [filterKey, limit, load, name, page, problem])
 
+  // An answer can come when the admin is on another page already. Then that page is asked for again.
+  const newest = useRef(reload)
   useEffect(() => {
+    newest.current = reload
     void reload()
   }, [reload])
 
@@ -63,7 +84,7 @@ function useAdminList({ load, name, filter = {}, limit = pagination.adminPageSiz
   const takeAway = async (id, request) => {
     await send(request)
     if (!isDemo()) {
-      await reload()
+      await newest.current()
       return
     }
     setItems((now) => now.filter((item) => item._id !== id))
@@ -81,23 +102,23 @@ export function useAdminUsers({ search, role, status }) {
     problem: 'Unable to load the users.',
   })
 
-  const toggleBan = async ({ _id, isBanned }) => {
+  const toggleBan = ({ _id, isBanned }) => once(_id, async () => {
     try {
       await send(() => (isBanned ? api.unbanUser(_id) : api.banUser(_id)))
       change(_id, { isBanned: !isBanned })
     } catch (error) {
       dispatchErrorToast(error, `Unable to ${isBanned ? 'unban' : 'ban'} this account right now.`)
     }
-  }
+  })
 
-  const cancelSubscription = async ({ _id, subscription }) => {
+  const cancelSubscription = ({ _id, subscription }) => once(_id, async () => {
     try {
       await send(() => api.cancelUserSubscription(_id))
       change(_id, { subscription: { ...subscription, status: 'canceled' } })
     } catch (error) {
       dispatchErrorToast(error, 'Unable to cancel this subscription right now.')
     }
-  }
+  })
 
   return { ...list, toggleBan, cancelSubscription }
 }
@@ -109,13 +130,13 @@ export function useAdminArtists() {
     problem: 'Unable to load the artist requests.',
   })
 
-  const decideArtist = async (id, isApproved) => {
+  const decideArtist = (id, isApproved) => once(id, async () => {
     try {
       await takeAway(id, () => (isApproved ? api.approveArtist(id) : api.rejectArtist(id)))
     } catch (error) {
       dispatchErrorToast(error, 'Unable to save your answer right now.')
     }
-  }
+  })
 
   return { ...list, decideArtist }
 }

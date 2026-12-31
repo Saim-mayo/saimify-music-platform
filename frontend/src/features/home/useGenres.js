@@ -4,10 +4,10 @@ import { useHomeStore } from '@/store'
 
 /**
  * The kinds that have songs: a tile that leads to an empty page helps nobody. It is null as long as
- * the songs are on their way. When they do not come, all kinds are there.
+ * the songs are on their way. When the known songs do not come, all kinds are there.
  */
 export default function useGenres() {
-  const { popular, own, isLoading, load } = useHomeStore()
+  const { popular, own, errors, isLoading, load } = useHomeStore()
 
   useEffect(() => {
     if (!useHomeStore.getState().popular.length) void load()
@@ -15,8 +15,8 @@ export default function useGenres() {
 
   return useMemo(() => {
     const songs = [...popular, ...own]
-    if (!songs.length) return isLoading ? null : GENRES
+    if (errors.popular || !songs.length) return isLoading ? null : GENRES
     const used = new Set(songs.map((song) => song.genre))
     return GENRES.filter(({ name }) => used.has(name))
-  }, [popular, own, isLoading])
+  }, [popular, own, errors, isLoading])
 }

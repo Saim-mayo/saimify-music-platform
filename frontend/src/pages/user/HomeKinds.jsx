@@ -13,7 +13,7 @@ const FIRST_SONGS = 12
  * A kind has a name and songs. More is possible: a note, albums, and the address of all its songs.
  */
 export default function HomeKinds({ kinds }) {
-  const [name, setName] = useState(kinds[0].name)
+  const [name, setName] = useState('') // nothing was tapped: the first kind, also when more of them arrive later
   const { playTrack } = usePlayerStore.getState()
   const kind = kinds.find((item) => item.name === name) || kinds[0]
   const { songs, note, albums = [], address } = kind

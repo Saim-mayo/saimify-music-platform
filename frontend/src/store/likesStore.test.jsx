@@ -148,6 +148,22 @@ describe('the likes of the user', () => {
     expect(messages).toEqual([])
   })
 
+  it('go back to what the server has when two quick taps both fail', async () => {
+    const { promise, resolve: answer } = Promise.withResolvers()
+    Object.assign(answers, { '/likes/user': { songs: [song(0)] }, '/likes/unlike': 500, '/likes/like': 500 })
+    held['/likes/unlike'] = promise
+    showHearts(1)
+    await vi.waitFor(() => expect(liked()).toHaveLength(1))
+
+    await tap(liked()[0])
+    await tap(notLiked()[0])
+    answer()
+    await settle()
+
+    expect(liked()).toHaveLength(1)
+    expect(messages).toHaveLength(1)
+  })
+
   describe('belong to one user', () => {
     it('so the next one starts empty and gets the own ones', async () => {
       answers['/likes/user'] = { songs: [song(0)] }

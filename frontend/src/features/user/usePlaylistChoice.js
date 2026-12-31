@@ -6,8 +6,11 @@ import { onUserChange } from '@/store/authStore'
 const MOST = 50
 
 // The lists from the last time. They stand there at once, so the sheet does not grow under the finger.
+// After a change on another page they are wrong: a deleted playlist, or a song that is not in it any more.
 let known = []
-onUserChange(() => { known = [] })
+const forget = () => { known = [] }
+onUserChange(forget)
+window.addEventListener('library:refresh', forget)
 
 /** The playlists of the user, and which of them have the song. */
 export default function usePlaylistChoice(songId) {

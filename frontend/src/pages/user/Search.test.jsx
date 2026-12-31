@@ -142,6 +142,13 @@ describe('Search', () => {
 
       expect(kinds()).toHaveLength(GENRES.length)
     })
+
+    it('are all there when only the known songs did not come', () => {
+      useHomeStore.setState({ popular: [], own: [ofKind('Lofi')], errors: { popular: 'broken' }, isLoading: false, load: async () => {} })
+      open()
+
+      expect(kinds()).toHaveLength(GENRES.length)
+    })
   })
 
   it('plays a song with the others that were found after it', async () => {
@@ -269,6 +276,18 @@ describe('Search', () => {
 
   describe('an artist', () => {
     beforeEach(() => { answers[ARTISTS] = { results: [{ _id: 'band', username: 'Band' }] } })
+
+    it('tells about the artist when it is the only one', async () => {
+      const band = { _id: 'band', username: 'Band', bio: 'Songs for the road' }
+      answers[ARTISTS] = { results: [band] }
+      open()
+      await search('band')
+      expect(screen.getByText('Songs for the road')).toBeInTheDocument()
+
+      answers[ARTISTS] = { results: [band, { _id: 'bandits', username: 'Bandits' }] }
+      await search('ban')
+      expect(screen.queryByText('Songs for the road')).toBeNull()
+    })
 
     it('plays all own songs at one tap', async () => {
       const play = vi.fn()

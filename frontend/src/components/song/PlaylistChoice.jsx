@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Artwork, Icon, YouTubeSign } from '@/components/ui'
 import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import usePlaylistChoice from '@/features/user/usePlaylistChoice'
+import { hasWords } from '@/utils/findWords'
+
+const MANY = 8 // a longer list gets a search field, like the library
 
 const countSongs = (count) => `${count} ${count === 1 ? 'song' : 'songs'}`
 
@@ -10,6 +13,8 @@ export default function PlaylistChoice({ songId }) {
   const { playlists, loading, busyId, error, hasSong, toggle, createWithSong } = usePlaylistChoice(songId)
   const [isNaming, setIsNaming] = useState(false)
   const [name, setName] = useState('')
+  const [words, setWords] = useState('')
+  const shown = playlists.filter(({ title }) => hasWords(title, words.trim()))
 
   const create = async (event) => {
     event.preventDefault()
@@ -35,8 +40,14 @@ export default function PlaylistChoice({ songId }) {
           <button type="submit" className="btn btn-primary" disabled={Boolean(busyId)}>Create</button>
         </form>
       ) : null}
+      {playlists.length > MANY ? (
+        <div className="sheet-form">
+          <input className="input" type="search" value={words} onChange={(event) => setWords(event.target.value)} placeholder="Search your playlists" aria-label="Search your playlists" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck="false" enterKeyHint="search" />
+        </div>
+      ) : null}
+      {words.trim() && !shown.length ? <p className="sheet-note" role="status">No playlist with these words.</p> : null}
       <ul className="menu" aria-busy={loading}>
-        {playlists.map((playlist) => {
+        {shown.map((playlist) => {
           const isIn = hasSong(playlist)
           return (
             <li key={playlist._id}>
