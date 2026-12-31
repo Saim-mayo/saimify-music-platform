@@ -31,11 +31,11 @@ test('uploads have one place of their own, after the four kinds that most people
   const albums = [{ title: 'album' }]
   const names = (list) => list.map(({ name }) => name)
 
-  assert.deepEqual(names(withOwnSongs(kinds, own, albums)), ['a', 'b', 'c', 'd', 'Background play', 'e', 'f'])
+  assert.deepEqual(names(withOwnSongs(kinds, own, albums)), ['a', 'Background play', 'b', 'c', 'd', 'e', 'f'])
   assert.deepEqual(names(withOwnSongs(kinds.slice(0, 1), own)), ['a', 'Background play'])
   assert.deepEqual(names(withOwnSongs([], own)), ['Background play'])
-  assert.deepEqual(withOwnSongs(kinds, own, albums)[4].songs, own)
-  assert.deepEqual(withOwnSongs(kinds, own, albums)[4].albums, albums)
+  assert.deepEqual(withOwnSongs(kinds, own, albums)[1].songs, own)
+  assert.deepEqual(withOwnSongs(kinds, own, albums)[1].albums, albums)
   assert.equal(withOwnSongs(kinds, [], albums), kinds)
 })
 
