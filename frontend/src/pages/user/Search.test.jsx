@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError } from 'axios'
 import { apiClient } from '@/api'
 import { runtime } from '@/config/runtime'
-import { usePlayerStore } from '@/store'
+import { GENRES } from '@/domain/genres'
+import { useHomeStore, usePlayerStore } from '@/store'
 import Search from './Search'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
 
 const SONGS = '/music/search/songs'
 const ARTISTS = '/music/search/artists'
+const ALL = '/music/all-songs'
 
 describe('Search', () => {
   const { adapter } = apiClient.defaults
@@ -42,7 +44,7 @@ describe('Search', () => {
     isHere = null
     answers = { [SONGS]: { results: [song('Tera Hua'), song('Tera Ghata')] }, [ARTISTS]: { results: [] } }
     apiClient.defaults.adapter = async (config) => {
-      if (config.url.startsWith('/music')) requests.push([config.url, config.params])
+      if (config.url.startsWith('/music/search')) requests.push([config.url, config.params])
       const data = answers[config.url] || {}
       await isHere
       if (data.status) throw new AxiosError('failed', 'ERR', config, null, { status: data.status, data })
@@ -53,6 +55,7 @@ describe('Search', () => {
   afterEach(() => {
     vi.useRealTimers()
     usePlayerStore.setState({ playTrack })
+    useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
   })
 
@@ -99,6 +102,7 @@ describe('Search', () => {
 
   it('finds all songs of a kind by one tap on it, or by its name in small letters', async () => {
     open()
+    await wait(0)
 
     await press('Punjabi')
     await wait(runtime.searchDebounceMs)
@@ -108,6 +112,36 @@ describe('Search', () => {
     requests = []
     await search('sufi')
     expect(requests[0]).toEqual([SONGS, { q: 'sufi', genre: 'Sufi' }])
+  })
+
+  describe('the kinds of songs', () => {
+    const kinds = () => within(screen.getByRole('region', { name: 'Kinds of songs' })).queryAllByRole('button').map((tile) => tile.textContent)
+    const ofKind = (genre) => ({ ...song(genre), genre })
+
+    it('are only those that have songs, in the order friends look for them', async () => {
+      answers[ALL] = { songs: [ofKind('Jazz'), ofKind('Sufi'), ofKind('Punjabi'), ofKind('Sufi'), ofKind('Other')] }
+      open()
+      expect(kinds()).toEqual([]) // nobody knows yet
+
+      await wait(0)
+
+      expect(kinds()).toEqual(['Punjabi', 'Sufi', 'Jazz'])
+    })
+
+    it('are there at once for somebody who comes from Home', () => {
+      useHomeStore.setState({ popular: [ofKind('Bollywood')], own: [ofKind('Hip-Hop')], isLoading: false })
+      open()
+
+      expect(kinds()).toEqual(['Bollywood', 'Hip-Hop'])
+    })
+
+    it('are all there when the songs do not come', async () => {
+      answers[ALL] = { status: 500, message: 'broken' }
+      open()
+      await wait(0)
+
+      expect(kinds()).toHaveLength(GENRES.length)
+    })
   })
 
   it('plays a song with the others that were found after it', async () => {

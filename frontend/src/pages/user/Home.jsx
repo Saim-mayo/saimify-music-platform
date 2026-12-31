@@ -1,28 +1,29 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
 import { DemoNotice } from '@/components/common'
 import UpNext from '@/components/player/UpNext'
 import { Shelf, SongCard } from '@/components/song'
-import { Artwork } from '@/components/ui'
-import { getArtistName, getTrackId } from '@/domain/media'
+import { getTrackId } from '@/domain/media'
 import useHomeData from '@/features/home/useHomeData'
 import { usePlayerStore } from '@/store'
 import HomeDeck from './HomeDeck'
 import HomeKinds from './HomeKinds'
-import { groupByGenre, withoutTwins } from './homeShelves'
+import { groupByGenre, mostPlayed, pickOfTheDay, withOwnSongs, withoutTwins } from './homeShelves'
 
 const DECK = 8
+const DECK_KINDS = 6 // what most people look for stands at the top
 const SHELF = 10
 
 export default function Home() {
   const isStageOpen = usePlayerStore((state) => state.isStageOpen && Boolean(state.currentTrack))
-  const { history, albums, trending, popular, isLoading, errors, reload } = useHomeData()
+  const { popular, history, own, albums, isLoading, errors, reload } = useHomeData()
 
-  const deck = useMemo(() => popular.slice(0, DECK), [popular])
-  const kinds = useMemo(() => groupByGenre(popular), [popular])
+  const byGenre = useMemo(() => groupByGenre(popular), [popular])
+  const kinds = useMemo(() => withOwnSongs(byGenre, own, albums), [byGenre, own, albums])
+  const deck = useMemo(() => pickOfTheDay(byGenre.slice(0, DECK_KINDS), DECK), [byGenre])
+  const queue = useMemo(() => [...deck, ...popular.filter((song) => !deck.includes(song))], [deck, popular])
   const recent = useMemo(() => withoutTwins(history).slice(0, SHELF), [history])
-  const hot = useMemo(() => trending.slice(0, SHELF), [trending])
-  const problem = errors.trending || errors.albums || errors.history
+  const hot = useMemo(() => mostPlayed(popular).slice(0, SHELF), [popular])
+  const problem = errors.popular || errors.history
 
   return (
     <div className="content-shell home">
@@ -30,7 +31,7 @@ export default function Home() {
 
       {isLoading && !popular.length ? <HomeGhost isShort={isStageOpen} /> : null}
       {/* The song that plays is the big thing now, and its next ones follow. */}
-      {isStageOpen ? <UpNext className="home-next" /> : deck.length ? <HomeDeck songs={deck} queue={popular} /> : null}
+      {isStageOpen ? <UpNext className="home-next" /> : deck.length ? <HomeDeck songs={deck} queue={queue} /> : null}
       {kinds.length ? <HomeKinds kinds={kinds} /> : null}
 
       {problem ? (
@@ -44,18 +45,7 @@ export default function Home() {
         <Shelf title="Recently played">{recent.map((song) => <SongCard key={getTrackId(song)} song={song} songs={recent} />)}</Shelf>
       ) : null}
       {hot.length ? (
-        <Shelf title="Trending">{hot.map((song) => <SongCard key={getTrackId(song)} song={song} songs={hot} />)}</Shelf>
-      ) : null}
-      {albums.length ? (
-        <Shelf title="Albums">
-          {albums.map((album) => (
-            <Link className="album-tile" key={album._id} to={`/albums/${encodeURIComponent(album._id)}`}>
-              <Artwork item={album} className="album-cover" />
-              <strong title={album.title} dir="auto">{album.title || 'Untitled'}</strong>
-              <small>{getArtistName(album)}</small>
-            </Link>
-          ))}
-        </Shelf>
+        <Shelf title="Most played">{hot.map((song) => <SongCard key={getTrackId(song)} song={song} songs={hot} />)}</Shelf>
       ) : null}
 
       <DemoNotice />

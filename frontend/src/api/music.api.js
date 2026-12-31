@@ -12,9 +12,9 @@ export const getAllSongs = async (page = pagination.firstPage, limit = paginatio
   return data
 }
 
-// The songs that play through YouTube, for their own row on Home.
-export const getVideoSongs = async (limit = pagination.catalogPageSize) => {
-  const { data } = await apiClient.get('/music/all-songs', { params: { source: 'youtube', limit } })
+/** source: 'youtube' are the known songs, 'upload' are the files of our own artists. */
+export const getSongsFrom = async (source, limit = pagination.catalogPageSize) => {
+  const { data } = await apiClient.get('/music/all-songs', { params: { source, limit } })
   return data
 }
 
@@ -47,11 +47,6 @@ export const searchSongs = async (q, genre = null) => {
 
 export const searchArtists = async (q) => {
   const { data } = await apiClient.get('/music/search/artists', { params: { q } })
-  return data
-}
-
-export const getTrending = async () => {
-  const { data } = await apiClient.get('/music/trending')
   return data
 }
 

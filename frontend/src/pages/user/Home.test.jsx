@@ -12,6 +12,8 @@ vi.mock('@/features/home/useHomeData', () => ({ default: vi.fn() }))
 
 const song = (n, genre) => ({ _id: `song-${n}`, title: `Song ${n}`, source: 'youtube', youtubeId: `video-${n}`, artistName: 'Singer', genre })
 const popular = [song(1, 'Bollywood'), song(2, 'Pakistani'), song(3, 'Bollywood'), song(4, 'Pakistani')]
+const own = (n) => ({ _id: `own-${n}`, title: `Own ${n}`, artist: { username: 'Band' } })
+const album = { _id: 'album/1', title: 'First album', artist: { username: 'Band' } }
 
 describe('Home', () => {
   const { playTrack } = usePlayerStore.getState()
@@ -20,17 +22,20 @@ describe('Home', () => {
   const reload = vi.fn()
 
   const show = (data = {}, user = {}) => {
-    useHomeData.mockReturnValue({ history: [], albums: [], trending: [], popular: [], errors: {}, isLoading: false, reload, ...data })
+    useHomeData.mockReturnValue({ popular: [], history: [], own: [], albums: [], errors: {}, isLoading: false, reload, ...data })
     useAuthStore.setState({ user })
     return render(<MemoryRouter><Home /></MemoryRouter>)
   }
 
   const deck = () => screen.queryByRole('region', { name: 'Popular songs' })
   const kinds = () => screen.queryByRole('region', { name: 'Songs by kind' })
+  const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((node) => node.textContent)
   const titlesIn = (place) => [...place.querySelectorAll('.song-name strong')].map((title) => title.textContent)
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // The big covers of this day: 2 (Pakistani), 1 (Bollywood), 4, 3.
+    vi.spyOn(Date, 'now').mockReturnValue(0)
     vi.spyOn(youtubeMedia, 'prepare').mockImplementation(() => {})
     apiClient.defaults.adapter = async (config) => ({ data: {}, status: 200, headers: {}, config })
     usePlayerStore.setState({ playTrack: play })
@@ -54,13 +59,17 @@ describe('Home', () => {
     }
 
     it('play at one click, with the whole list after them', () => {
-      show({ popular })
+      const many = [...popular, ...[5, 6, 7, 8, 9, 10].map((n) => song(n, 'Bollywood'))]
+      show({ popular: many })
+      const covers = within(deck()).getAllByRole('button', { name: /^Play Song \d+ by Singer$/ })
+      expect(covers.map((cover) => cover.getAttribute('aria-label').match(/\d+/)[0])).toEqual(['2', '1', '4', '3', '5', '6', '7', '8'])
 
-      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 1 by Singer' }))
-      expect(play).toHaveBeenLastCalledWith(popular[0], popular, 0)
+      fireEvent.click(covers[2])
 
-      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 3 by Singer' }))
-      expect(play).toHaveBeenLastCalledWith(popular[2], popular, 2)
+      const [track, queue, place] = play.mock.lastCall
+      expect(track).toBe(popular[3])
+      expect(queue.map((item) => item.title)).toEqual([2, 1, 4, 3, 5, 6, 7, 8, 9, 10].map((n) => `Song ${n}`))
+      expect(place).toBe(2)
     })
 
     it('say under every one of them that the song comes from YouTube', () => {
@@ -72,16 +81,17 @@ describe('Home', () => {
     it('change the name, the heart, the play button and the light when somebody swipes', async () => {
       const light = () => document.documentElement.style.getPropertyValue('--song-h')
       await act(async () => { show({ popular }) })
-      expect(deck()).toHaveTextContent('Song 1')
-      expect(light()).toBe('30')
+      expect(deck()).toHaveTextContent('Song 2')
+      expect(light()).toBe('160')
 
       swipeTo(1)
 
-      expect(deck()).toHaveTextContent('Song 2')
-      expect(deck()).not.toHaveTextContent('Song 1')
-      expect(light()).toBe('165')
-      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 2' }))
-      expect(play).toHaveBeenLastCalledWith(popular[1], popular, 1)
+      expect(deck()).toHaveTextContent('Song 1')
+      expect(deck()).not.toHaveTextContent('Song 2')
+      expect(light()).toBe('30')
+      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 1' }))
+      expect(play.mock.lastCall[0]).toBe(popular[0])
+      expect(play.mock.lastCall[2]).toBe(1)
     })
 
     it('turn with two keys on a laptop, which end with the list', () => {
@@ -135,12 +145,52 @@ describe('Home', () => {
     })
   })
 
-  describe('the shelves', () => {
-    const own = (n) => ({ _id: `own-${n}`, title: `Own ${n}`, artist: { username: 'Band' } })
-    const album = { _id: 'album/1', title: 'First album', artist: { username: 'Band' } }
+  describe('a kind with many songs', () => {
+    const many = Array.from({ length: 13 }, (_, i) => song(i + 1, 'Punjabi'))
 
+    it('shows the first twelve and the way to all of them, and plays them all', () => {
+      show({ popular: many })
+      expect(titlesIn(kinds())).toHaveLength(12)
+      expect(within(kinds()).getByRole('link', { name: 'All 13 Punjabi songs' })).toHaveAttribute('href', '/search?q=Punjabi')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Play all of Punjabi' }))
+
+      expect(play.mock.lastCall[1]).toHaveLength(13)
+    })
+
+    it('needs no such way when all of them are there', () => {
+      show({ popular: many.slice(1) })
+
+      expect(titlesIn(kinds())).toHaveLength(12)
+      expect(within(kinds()).queryByRole('link')).toBeNull()
+    })
+  })
+
+  describe('the songs that artists have uploaded', () => {
+    it('stand only behind their button, with their albums and what they are good for', () => {
+      show({ popular, own: [own(1), own(2)], albums: [album] })
+      expect(screen.queryByText('Own 1')).toBeNull()
+      expect(screen.queryByText('First album')).toBeNull()
+
+      fireEvent.click(within(kinds()).getByRole('button', { name: 'Background play' }))
+
+      expect(titlesIn(kinds())).toEqual(['Own 1', 'Own 2'])
+      expect(within(kinds()).getByText(/play on when the screen is off/)).toBeInTheDocument()
+      expect(within(kinds()).getByRole('link', { name: /First album/ })).toHaveAttribute('href', '/albums/album%2F1')
+    })
+
+    it('are there at once in an app without any other song', () => {
+      show({ own: [own(1)], albums: [album] })
+
+      expect(deck()).toBeNull()
+      expect(titlesIn(kinds())).toEqual(['Own 1'])
+      expect(youtubeMedia.prepare).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the shelves', () => {
     it('show a song of the history once, and play it with its shelf', () => {
-      show({ history: [own(1), own(2), own(1)], trending: [own(3)], albums: [album] })
+      show({ history: [own(1), own(2), own(1)] })
       const recent = screen.getByRole('region', { name: 'Recently played' })
       expect(titlesIn(recent)).toEqual(['Own 1', 'Own 2'])
 
@@ -151,20 +201,17 @@ describe('Home', () => {
       expect(play.mock.lastCall[2]).toBe(1)
     })
 
-    it('work without any popular song', () => {
-      show({ history: [own(1)], trending: [own(3)], albums: [album] })
+    it('show what is played most, the first place first', () => {
+      show({ popular: [{ ...popular[0], playCount: 2 }, { ...popular[1], playCount: 0 }, { ...popular[2], playCount: 9 }], history: [own(1)] })
 
-      expect(deck()).toBeNull()
-      expect(kinds()).toBeNull()
-      expect(youtubeMedia.prepare).not.toHaveBeenCalled()
-      expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['Recently played', 'Trending', 'Albums'])
-      expect(screen.getByRole('link', { name: /First album/ })).toHaveAttribute('href', '/albums/album%2F1')
+      expect(headings()).toEqual(['Recently played', 'Most played'])
+      expect(titlesIn(screen.getByRole('region', { name: 'Most played' }))).toEqual(['Song 3', 'Song 1'])
     })
 
     it('are not there without songs, so no heading stands over nothing', () => {
-      show({ popular })
+      show({ popular, own: [own(1)], albums: [album] })
 
-      expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+      expect(headings()).toEqual([])
     })
   })
 
@@ -186,8 +233,8 @@ describe('Home', () => {
   })
 
   it('says what did not load, shows the rest and tries again', () => {
-    show({ popular, errors: { albums: 'Unable to load albums right now.' } })
-    expect(screen.getByText('Unable to load albums right now.')).toBeInTheDocument()
+    show({ popular, errors: { history: 'Unable to load your recent listens.' } })
+    expect(screen.getByText('Unable to load your recent listens.')).toBeInTheDocument()
     expect(deck()).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))

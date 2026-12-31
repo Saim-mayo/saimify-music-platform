@@ -165,4 +165,9 @@ const Music = mongoose.model('Music', musicSchema);
 // What a list of songs needs to show and play one.
 Music.CARD_FIELDS = 'title artist artistName source youtubeId coverUrl';
 
+// For a sort: first the songs everybody knows, which play through YouTube, and
+// of these the ones that are played most. 'youtube' comes before 'upload' and
+// before no source at all, as old songs have it.
+Music.KNOWN_FIRST = { source: -1, playCount: -1, _id: 1 };
+
 module.exports = Music;

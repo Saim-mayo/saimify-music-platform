@@ -161,11 +161,12 @@ const createDemoUser = () => {
   });
 };
 
-// Without this the library and the home page of a new account are empty.
+// Without this the library and the home page of a new account are empty. With
+// songs nobody knows it looks like a test account.
 const addDemoContent = async (userId) => {
   const popular = await Music
     .find({ status: 'active', visibility: 'public', isDeleted: false })
-    .sort({ playCount: -1, _id: 1 })
+    .sort(Music.KNOWN_FIRST)
     .limit(10)
     .select('_id')
     .lean();

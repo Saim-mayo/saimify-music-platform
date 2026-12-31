@@ -144,3 +144,7 @@ The rules of YouTube shape the code:
 The player of Saimify drives one "media element". Behind it is an `<audio>` element or the
 YouTube player with the same methods and events, so play, next, repeat and counting are
 written once. A video that was removed or may not be shown is skipped.
+
+These songs come first (`Music.KNOWN_FIRST`): on Home, in the search, and in the playlists of
+a new demo account. The songs that artists have uploaded have a shelf of their own,
+"Background play", because only they may go on while the screen is off.

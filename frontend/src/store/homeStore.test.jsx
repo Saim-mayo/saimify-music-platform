@@ -9,13 +9,14 @@ vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
 
 const HISTORY = '/music/history'
 const ALBUMS = '/music/all-albums'
-const TRENDING = '/music/trending'
-const POPULAR = '/music/all-songs'
+const POPULAR = '/music/all-songs youtube'
+const OWN = '/music/all-songs upload'
 
 describe('the lists of Home', () => {
   const { adapter } = apiClient.defaults
   const item = (title) => ({ _id: title, title })
   const titles = (list) => list.map((entry) => entry.title)
+  const lists = ({ popular, history, own, albums }) => [popular, history, own, albums]
   const login = (id) => act(() => useAuthStore.setState({ user: id && { _id: id } }))
   // Long enough for every answer that is on its way.
   const settle = () => act(() => new Promise((resolve) => { setTimeout(resolve) }))
@@ -41,11 +42,11 @@ describe('the lists of Home', () => {
     answers = {
       [HISTORY]: { history: [{ song: item('Heard') }] },
       [ALBUMS]: { albums: [item('Album')] },
-      [TRENDING]: { songs: [item('Hot')] },
       [POPULAR]: { songs: [item('Popular')] },
+      [OWN]: { songs: [item('Own')] },
     }
     apiClient.defaults.adapter = async (config) => {
-      const answer = answers[config.url]
+      const answer = answers[[config.url, config.params?.source].filter(Boolean).join(' ')]
       await isHere
       if (typeof answer === 'number') throw new AxiosError('Network Error', 'ERR', config, null, { status: answer, data: {} })
       return { data: answer, status: 200, headers: {}, config }
@@ -66,7 +67,7 @@ describe('the lists of Home', () => {
     await settle()
 
     expect(home().isLoading).toBe(false)
-    expect([home().history, home().albums, home().trending, home().popular].map(titles)).toEqual([['Heard'], ['Album'], ['Hot'], ['Popular']])
+    expect(lists(home()).map(titles)).toEqual([['Popular'], ['Heard'], ['Own'], ['Album']])
     expect(home().errors).toEqual({})
   })
 
@@ -76,49 +77,48 @@ describe('the lists of Home', () => {
     first.leave()
 
     const answer = holdServer()
-    answers[TRENDING] = { songs: [item('New')] }
+    answers[POPULAR] = { songs: [item('New')] }
     const { home } = visit()
-    expect(titles(home().trending)).toEqual(['Hot'])
-    expect(titles(home().popular)).toEqual(['Popular'])
+    expect(lists(home()).map(titles)).toEqual([['Popular'], ['Heard'], ['Own'], ['Album']])
 
     answer()
     await settle()
-    expect(titles(home().trending)).toEqual(['New'])
+    expect(titles(home().popular)).toEqual(['New'])
   })
 
   it('stay when the news do not come, and nobody hears of the problem', async () => {
     const { home } = visit()
     await settle()
 
-    answers = { [HISTORY]: 500, [ALBUMS]: 500, [TRENDING]: 500, [POPULAR]: 500 }
+    answers = { [HISTORY]: 500, [ALBUMS]: 500, [POPULAR]: 500, [OWN]: 500 }
     await act(() => home().reload())
 
-    expect([home().history, home().albums, home().trending, home().popular].map(titles)).toEqual([['Heard'], ['Album'], ['Hot'], ['Popular']])
+    expect(lists(home()).map(titles)).toEqual([['Popular'], ['Heard'], ['Own'], ['Album']])
     expect(home().errors).toEqual({})
     expect(home().isLoading).toBe(false)
   })
 
   it('say what did not load at the first visit, and forget it after a good try', async () => {
-    answers[ALBUMS] = 500
-    const { home } = visit()
-    await settle()
-    expect(home().errors).toEqual({ albums: 'Unable to load albums right now.' })
-    expect(titles(home().trending)).toEqual(['Hot'])
-
-    answers[ALBUMS] = { albums: [item('Album')] }
-    await act(() => home().reload())
-
-    expect(home().errors).toEqual({})
-    expect(titles(home().albums)).toEqual(['Album'])
-  })
-
-  // Without them Home is complete.
-  it('need no popular songs: there is no error text for them', async () => {
     answers[POPULAR] = 500
     const { home } = visit()
     await settle()
+    expect(home().errors).toEqual({ popular: 'Unable to load songs right now.' })
+    expect(titles(home().history)).toEqual(['Heard'])
 
-    expect(home().popular).toEqual([])
+    answers[POPULAR] = { songs: [item('Popular')] }
+    await act(() => home().reload())
+
+    expect(home().errors).toEqual({})
+    expect(titles(home().popular)).toEqual(['Popular'])
+  })
+
+  // Without them Home is complete.
+  it('need no uploads and no albums: there is no error text for them', async () => {
+    Object.assign(answers, { [OWN]: 500, [ALBUMS]: 500 })
+    const { home } = visit()
+    await settle()
+
+    expect(lists(home()).map(titles)).toEqual([['Popular'], ['Heard'], [], []])
     expect(home().errors).toEqual({})
   })
 
@@ -140,7 +140,7 @@ describe('the lists of Home', () => {
 
       login('zoe')
 
-      expect([home().history, home().albums, home().trending, home().popular]).toEqual([[], [], [], []])
+      expect(lists(home())).toEqual([[], [], [], []])
       expect(home().isLoading).toBe(true)
     })
 
@@ -153,7 +153,7 @@ describe('the lists of Home', () => {
       answer()
       await settle()
 
-      expect([home().history, home().albums, home().trending, home().popular]).toEqual([[], [], [], []])
+      expect(lists(home())).toEqual([[], [], [], []])
     })
   })
 })

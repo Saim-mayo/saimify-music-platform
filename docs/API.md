@@ -56,10 +56,10 @@ to be an artist answer 403.
 
 | Address | Who | What it does |
 |---|---|---|
-| `GET /api/music/all-songs` | everybody | Public songs, page by page |
+| `GET /api/music/all-songs` | everybody | Public songs, page by page. `?source=youtube` gives only the songs that play through YouTube, `?source=upload` only the others |
 | `GET /api/music/all-albums` | everybody | Public albums |
 | `GET /api/music/albums/:albumId` | everybody | One album. A private one only opens for its owner |
-| `GET /api/music/search/songs?q=` | everybody | Searches songs |
+| `GET /api/music/search/songs?q=` | everybody | Searches songs by title and singer |
 | `GET /api/music/search/artists?q=` | everybody | Searches artists |
 | `GET /api/music/trending` | everybody | The songs with the most plays |
 | `GET /api/music/artist/:artistId/songs` | user | The songs of an artist |

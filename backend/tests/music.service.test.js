@@ -197,14 +197,19 @@ describe('music.service', () => {
       await expect(searchArtistsService('')).rejects.toMatchObject({ statusCode: 400, message: 'Search query is required' });
    });
 
+   const inTitleOrSinger = (word) => {
+      const part = { $regex: word, $options: 'i' };
+      return { $or: [{ title: part }, { artistName: part }] };
+   };
+
    it('searches songs and artists with safe regex filtering', async () => {
       const songQuery = buildQuery();
       songQuery.lean.mockResolvedValue([{ title: 'My Song' }]);
       mockMusicFind.mockReturnValue(songQuery);
 
-      const songs = await searchSongsService('my', 'Pop');
+      const songs = await searchSongsService('my (song', 'Pop');
       expect(mockMusicFind).toHaveBeenCalledWith(expect.objectContaining({
-         title: { $regex: 'my', $options: 'i' },
+         $and: [inTitleOrSinger('my'), inTitleOrSinger('\\(song')],
          genre: { $regex: '^Pop$', $options: 'i' }
       }));
       expect(songs).toEqual([{ title: 'My Song' }]);
@@ -324,7 +329,7 @@ describe('music.service', () => {
       const songs = await searchSongsService('nomatch');
       expect(songs).toEqual([]);
       expect(mockMusicFind).toHaveBeenCalledWith(expect.objectContaining({
-         title: { $regex: 'nomatch', $options: 'i' },
+         $and: [inTitleOrSinger('nomatch')],
          status: 'active',
          deletedAt: null,
          visibility: 'public'

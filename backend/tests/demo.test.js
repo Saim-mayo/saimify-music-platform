@@ -229,6 +229,30 @@ describe('POST /api/auth/demo', () => {
       expect(await getUser(real)).toEqual(await read(real));
    });
 
+   it('starts with the songs everybody knows, the most played ones first', async () => {
+      const [{ artist }] = await seedSongs(12);
+      await Music.updateMany({}, { playCount: 900 });
+      const known = await Music.insertMany(Array.from({ length: 11 }, (_, index) => ({
+         source: 'youtube',
+         youtubeId: `known-${String(index).padStart(5, '0')}`,
+         title: `Known ${index}`,
+         artistName: 'A singer',
+         artist,
+         status: 'active',
+         playCount: index
+      })));
+
+      const { id } = await startDemo();
+
+      const mostPlayed = known.reverse().map((song) => String(song._id));
+      const playlists = await Playlist.find({ user: id }).sort({ _id: 1 });
+      expect(playlists.flatMap(({ songs }) => songs.map(String))).toEqual(mostPlayed.slice(0, 10));
+      const likes = await Like.find({ user: id });
+      expect(likes.map(({ song }) => String(song)).sort()).toEqual(mostPlayed.slice(0, 4).sort());
+      const plays = await History.find({ user: id }).sort({ playedAt: -1 });
+      expect(plays.map(({ song }) => String(song))).toEqual(mostPlayed.slice(0, 6));
+   });
+
    it('does not offer private or deleted songs', async () => {
       const [hidden, deleted, visible] = await seedSongs(3);
       await Music.updateOne({ _id: hidden._id }, { visibility: 'private' });

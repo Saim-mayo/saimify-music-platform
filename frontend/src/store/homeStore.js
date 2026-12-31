@@ -1,15 +1,16 @@
 import { create } from 'zustand'
-import { getAllAlbums, getApiErrorMessage, getHistory, getTrending, getVideoSongs, unwrapCollection } from '@/api'
+import { getAllAlbums, getApiErrorMessage, getHistory, getSongsFrom, unwrapCollection } from '@/api'
 import { onUserChange, useAuthStore } from './authStore'
 
 const readHistory = (data) => unwrapCollection(data, ['history']).map((entry) => entry?.song || entry)
+const readSongs = (data) => unwrapCollection(data, ['songs'])
 
 const LISTS = {
+  popular: { ask: () => getSongsFrom('youtube', 100), read: readSongs, problem: 'Unable to load songs right now.' },
   history: { ask: getHistory, read: readHistory, problem: 'Unable to load your recent listens.' },
-  albums: { ask: () => getAllAlbums(1, 8), read: (data) => unwrapCollection(data, ['albums']), problem: 'Unable to load albums right now.' },
-  trending: { ask: getTrending, read: (data) => unwrapCollection(data, ['songs']), problem: 'Unable to load trending tracks.' },
-  // An extra row: without it Home is complete, so it has no error text.
-  popular: { ask: () => getVideoSongs(24), read: (data) => unwrapCollection(data, ['songs']) },
+  // Without these two Home is complete, so they have no error text.
+  own: { ask: () => getSongsFrom('upload', 30), read: readSongs },
+  albums: { ask: () => getAllAlbums(1, 8), read: (data) => unwrapCollection(data, ['albums']) },
 }
 
 const getUserId = () => useAuthStore.getState().user?._id
@@ -19,10 +20,10 @@ const getUserId = () => useAuthStore.getState().user?._id
  * once, and the news arrive a moment later.
  */
 export const useHomeStore = create((set, get) => ({
-  history: [],
-  albums: [],
-  trending: [],
   popular: [],
+  history: [],
+  own: [],
+  albums: [],
   errors: {},
   isLoading: true,
 

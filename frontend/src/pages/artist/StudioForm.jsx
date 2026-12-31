@@ -1,8 +1,9 @@
 import { useId, useRef } from 'react'
 import { Icon } from '@/components/ui'
 import { runtime } from '@/config/runtime'
+import { GENRES, OTHER } from '@/domain/genres'
 import { useAuthStore } from '@/store'
-import { GENRES, KINDS, VISIBILITY } from './studio'
+import { KINDS, VISIBILITY } from './studio'
 
 const SHORTEST_TITLE = 2
 const PICTURES = 'image/jpeg,image/png,image/webp' // what the server takes
@@ -100,7 +101,8 @@ export function GenreAndVisibility({ kind, draft, onChange }) {
         <span>Genre (optional)</span>
         <select className="input" value={draft.genre} onChange={(event) => onChange({ genre: event.target.value })}>
           <option value="">None</option>
-          {GENRES.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+          {GENRES.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+          <option value={OTHER}>{OTHER}</option>
         </select>
       </label>
       <Visibility kind={kind} value={draft.visibility} onChange={(visibility) => onChange({ visibility })} />

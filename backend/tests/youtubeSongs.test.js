@@ -32,6 +32,8 @@ const videoSong = async (fields = {}) => {
    return Music.create({ source: 'youtube', youtubeId: 'abcdefghijk', title: 'A video', artist: user._id, status: 'active', ...fields });
 };
 
+const upload = (artist, fields) => Music.create({ artist, fileId: 'f', filePath: '/f.mp3', status: 'active', ...fields });
+
 describe('the list of videos', () => {
    test('every entry has a valid id once, a singer and a genre the app knows', () => {
       for (const song of list) {
@@ -97,15 +99,52 @@ describe('a YouTube song', () => {
       expect(full.body.queue[0]).toMatchObject({ source: 'youtube', youtubeId: 'abcdefghijk', artistName: 'A singer' });
    });
 
-   test('has its own list', async () => {
-      const song = await videoSong();
-      await Music.create({ title: 'Own', artist: song.artist, fileId: 'f', filePath: '/f.mp3', status: 'active' });
+   test.each([
+      ['youtube', ['A video']],
+      ['upload', ['Old upload', 'Upload']],
+      ['anything', ['A video', 'Old upload', 'Upload']]
+   ])('has its own list: source=%s', async (source, titles) => {
+      const { artist } = await videoSong();
+      await upload(artist, { title: 'Upload' });
+      const old = await upload(artist, { title: 'Old upload' });
+      await Music.collection.updateOne({ _id: old._id }, { $unset: { source: 1 } });
 
-      const only = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
-      expect(only.body.songs.songs.map((s) => s.title)).toEqual(['A video']);
+      const res = await request(app).get(`/api/music/all-songs?source=${source}`).expect(200);
 
-      const all = await request(app).get('/api/music/all-songs?source=anything').expect(200);
-      expect(all.body.songs.songs).toHaveLength(2);
+      expect(res.body.songs.songs.map(({ title }) => title).sort()).toEqual(titles);
+      expect(res.body.songs.pagination.totalItems).toBe(titles.length);
+   });
+});
+
+describe('the search', () => {
+   const search = async (query) => {
+      const res = await request(app).get('/api/music/search/songs').query(query).expect(200);
+      return res.body.results.map(({ title }) => title);
+   };
+
+   test.each([
+      ['the singer', 'atif', ['Tajdar-e-Haram']],
+      ['the title and the singer, in any order', '  haram   ATIF ', ['Tajdar-e-Haram']],
+      ['a title that is written with other signs', 'tajdar e haram', ['Tajdar-e-Haram']],
+      ['a word that stands in two songs', 'tajdar', ['Tajdar-e-Haram', 'Tajdar (upload)']],
+      ['one word that fits and one that does not', 'atif pasoori', []],
+      ['a sign that means "anything" in a pattern', '.*', []],
+      ['more words than it looks at', 'a t i f h r m atif nothing', ['Tajdar-e-Haram']]
+   ])('looks for %s', async (name, q, titles) => {
+      const { artist } = await videoSong({ title: 'Tajdar-e-Haram', artistName: 'Atif Aslam' });
+      await upload(artist, { title: 'Tajdar (upload)', playCount: 900 });
+
+      expect(await search({ q })).toEqual(titles);
+   });
+
+   test('gives all songs of a kind, first the known ones and of these the most played one', async () => {
+      const { artist } = await videoSong({ title: 'Known', genre: 'Pop', playCount: 1 });
+      await videoSong({ title: 'Known and loved', genre: 'Pop', playCount: 5, youtubeId: 'bbbbbbbbbbb' });
+      await videoSong({ title: 'Another kind', genre: 'Rock', youtubeId: 'ccccccccccc' });
+      await upload(artist, { title: 'Upload', genre: 'Pop', playCount: 900 });
+
+      expect(await search({ q: 'pop', genre: 'Pop' })).toEqual(['Known and loved', 'Known', 'Upload']);
+      expect(await search({ q: 'loved', genre: 'Pop' })).toEqual(['Known and loved']);
    });
 });
 

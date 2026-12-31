@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getApiErrorMessage } from '@/api'
 
-export const GENRES = ['Pop', 'Hip-Hop', 'Rock', 'Electronic', 'R&B', 'Indie', 'Classical', 'Jazz', 'Folk', 'Bollywood', 'Punjabi', 'Pakistani', 'Sufi', 'Lofi', 'Other']
-
 export const VISIBILITY = {
   public: { name: 'Public', note: 'Everyone can find and play it.' },
   unlisted: { name: 'Unlisted', note: 'Only people with the link can play it.' },

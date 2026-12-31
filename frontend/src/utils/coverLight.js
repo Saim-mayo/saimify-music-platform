@@ -1,3 +1,5 @@
+import { hueOfGenre } from '../domain/genres.js'
+
 // The colours of a cover, read in the browser. The picture itself is not changed.
 // YouTube and ImageKit allow it (Access-Control-Allow-Origin: *).
 const WIDTH = 96
@@ -56,9 +58,8 @@ export const tonesOf = (pixels) => {
 
 // The lamp of an empty room, and what a song gets when its cover cannot be read.
 const LAMP = 62
-const GENRE_HUES = { Pakistani: 165, Punjabi: 345, Bollywood: 30, Sufi: 300, Pop: 15, Indie: 70, Lofi: 210 }
 
-export const tonesOfGenre = (genre) => [[GENRE_HUES[genre] ?? LAMP, 0.14]]
+export const tonesOfGenre = (genre) => [[hueOfGenre(genre) ?? LAMP, 0.14]]
 
 const readImage = (url) => new Promise((resolve) => {
   const image = new Image()
