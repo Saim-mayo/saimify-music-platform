@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DemoNotice, OverflowMenu, PlaylistPicker, Skeleton } from '@/components/common'
-import { Artwork } from '@/components/ui'
-import { useAuthStore, usePlayerStore } from '@/store'
+import { Artwork, Icon } from '@/components/ui'
+import { usePlayerStore } from '@/store'
 import useHomeData from '@/features/home/useHomeData'
 import { showToast } from '@/utils/toast'
 import { getArtistName } from '@/domain/media'
 import { youtubeMedia } from '@/store/youtubeMedia'
+import { groupByGenre } from './homeShelves'
 
 const buildDisplay = (item) => {
   const title = item?.title || item?.name || item?.album?.name || 'Untitled'
@@ -20,7 +21,6 @@ const buildDisplay = (item) => {
 }
 
 export default function Home() {
-  const { user } = useAuthStore()
   const navigate = useNavigate()
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayerStore()
   const enqueueTrack = usePlayerStore((state) => state.enqueueTrack)
@@ -46,16 +46,8 @@ export default function Home() {
     return () => {}
   }, [openMenuCardId])
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours()
-    const userName = user?.isDemo ? 'there' : user?.name || user?.username || 'there'
-    if (hour < 12) return `Good morning, ${userName}`
-    if (hour < 18) return `Good afternoon, ${userName}`
-    return `Good evening, ${userName}`
-  }, [user?.isDemo, user?.name, user?.username])
-
-  const newestAlbum = albums[0]
-  const topTrack = trending[0]
+  const featured = popular[0]
+  const panels = useMemo(() => groupByGenre(popular), [popular])
 
   const isTrackActive = (item) => {
     const songId = item?._id || item?.id
@@ -145,52 +137,68 @@ export default function Home() {
     )
   }
 
+  // A song of a coloured panel. Nothing lies on the picture: YouTube asks for that.
+  const renderSongTile = (track, list) => {
+    const display = buildDisplay(track)
+    return (
+      <div className={`song-tile${isTrackActive(track) ? ' is-playing' : ''}`} key={display.id}>
+        <button type="button" className="song-tile-play" title={display.title} onClick={() => handlePlay(track, list)}>
+          <Artwork item={track} className="song-cover" />
+          <strong>{display.title}</strong>
+        </button>
+        <div className="song-tile-foot">
+          <span>{display.subtitle}</span>
+          <OverflowMenu label={`More for ${display.title}`}>
+            <button type="button" className="overflow-menu-option" onClick={() => handleQueue(track)}>Add to queue</button>
+            <PlaylistPicker
+              songId={display.id}
+              buttonLabel="Add to playlist"
+              buttonClassName="overflow-menu-option overflow-menu-picker"
+              disabled={!display.id}
+              onSuccess={() => showToast({ message: 'Added to playlist.', tone: 'success' })}
+              onError={(message) => showToast({ message: message || 'Unable to add this song to the playlist.', tone: 'error' })}
+            />
+          </OverflowMenu>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="content-shell home-shell">
-      <DemoNotice />
-      <section className="hero-panel home-hero">
-        <div className="home-hero-copy">
-          <div className="home-hero-topline">
-            <span className="section-kicker">{greeting}</span>
-            <span className="home-hero-badge">Daily mix</span>
-          </div>
-          <h1>Find your next favorite track.</h1>
-          <p>Fresh picks, recent listens, and new favorites in one seamless home view.</p>
-          <div className="home-hero-actions">
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/search')}>Explore now</button>
-            <button type="button" className="btn btn-ghost" onClick={() => navigate('/library')}>Your library</button>
-          </div>
-        </div>
+      <h1 className="visually-hidden">Home</h1>
 
-        <div className="home-hero-visual" aria-hidden="true">
-          {newestAlbum ? (
-            <div className="home-hero-card home-hero-card--main">
-              <span className="home-mini-label">New album</span>
-              <strong>{newestAlbum.title}</strong>
-              <small>{getArtistName(newestAlbum)}</small>
-            </div>
-          ) : null}
-          {topTrack ? (
-            <div className="home-hero-card home-hero-card--small">
-              <span className="home-mini-label">Trending</span>
-              <strong>{topTrack.title}</strong>
-              <small>{topTrack.playCount === 1 ? '1 play' : `${topTrack.playCount || 0} plays`}</small>
-            </div>
-          ) : null}
-        </div>
-      </section>
+      {featured ? (
+        <section className="home-featured" aria-label="Featured song">
+          <button type="button" className="home-featured-play" onClick={() => handlePlay(featured, popular)}>
+            <Artwork item={featured} className="song-cover" />
+            <span className="home-featured-copy">
+              <strong>{buildDisplay(featured).title}</strong>
+              <span>{buildDisplay(featured).subtitle}, from YouTube</span>
+            </span>
+            <span className="home-featured-button">
+              <Icon name={isTrackActivePlaying(featured) ? 'pause' : 'play'} size={22} />
+            </span>
+          </button>
+        </section>
+      ) : loading.trending ? (
+        // the popular songs come in the same request round as the trending ones
+        <Skeleton className="home-featured home-featured--loading" lines={3} />
+      ) : null}
 
-      {popular.length ? (
-        <section className="home-section">
-          <div className="section-heading">
-            <h2>Popular songs</h2>
-            <span className="section-link">From YouTube</span>
+      {panels.map((panel) => (
+        <section className={`genre-panel genre-panel--${panel.tone}`} key={panel.name}>
+          <div className="genre-panel-head">
+            <h2>{panel.name}</h2>
+            <button type="button" className="genre-panel-all" aria-label={`Play all of ${panel.name}`} onClick={() => playTrack(panel.songs[0], panel.songs, 0)}>
+              <Icon name="play" size={18} />
+            </button>
           </div>
-          <div className="home-card-row">
-            {popular.map((track) => renderTrackCard(track, popular))}
+          <div className="genre-panel-row">
+            {panel.songs.map((track) => renderSongTile(track, panel.songs))}
           </div>
         </section>
-      ) : null}
+      ))}
 
       <section className="home-section">
         <div className="section-heading">
@@ -348,6 +356,8 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      <DemoNotice />
     </div>
   )
 }
