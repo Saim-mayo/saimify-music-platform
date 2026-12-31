@@ -155,7 +155,7 @@ export default function Profile() {
             <Line icon="artist" title="Artist access" note={isRejected ? 'Your last request was declined' : 'Upload your own music'} onOpen={() => setOpen('artist')} />
           )}
           <Line icon={theme === 'dark' ? 'sun' : 'moon'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme} />
-          <Line icon="logout" title={isLeaving ? 'Logging out…' : 'Log out'} onClick={logout} disabled={isLeaving} />
+          <Line icon="logout" title={isLeaving ? 'Logging out…' : 'Log out'} note={user.isDemo ? 'Ends this demo, nobody can open it again' : undefined} onClick={logout} disabled={isLeaving} />
         </div>
       </div>
 

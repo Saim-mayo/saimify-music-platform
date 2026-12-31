@@ -70,6 +70,16 @@ describe('the login', () => {
     expect(useSubscriptionStore.getState().history).toEqual([])
   })
 
+  it('keeps the visitor of the demo, and the music, after a wrong password', async () => {
+    await startSong()
+    answers['/auth/login'] = () => 401
+
+    await act(async () => { await expect(auth().login({ email: 'sam@example.com', password: 'wrong' })).rejects.toThrow() })
+
+    expect(auth()).toMatchObject({ user: { _id: 'demo' }, isAuthenticated: true, loading: false })
+    expect(player()).toMatchObject({ currentTrack: { title: 'Song 1' }, isStageOpen: true })
+  })
+
   it('stays logged out when the answer to "who am I" comes after the log out', async () => {
     const { promise, resolve } = Promise.withResolvers()
     answers['/users/me'] = () => promise

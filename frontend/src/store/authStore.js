@@ -107,7 +107,8 @@ export const useAuthStore = create((set, get) => ({
       const user = await get().fetchMe()
       return { ...data, user }
     } catch (error) {
-      set({ user: null, features: null, isAuthenticated: false, loading: false })
+      // Who was logged in before still is: for example a visitor of the demo who tries a wrong password.
+      set({ loading: false })
       throw error
     }
   },

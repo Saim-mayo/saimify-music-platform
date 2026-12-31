@@ -82,6 +82,16 @@ describe('Log in', () => {
     expect(screen.getByRole('status')).toHaveTextContent('a new verification link has been sent')
   })
 
+  it.each([
+    ['a visitor of the demo to the music', { _id: 'demo-1', isDemo: true }, '/home'],
+    ['everybody else to the first page', null, '/welcome'],
+  ])('leads %s with "Back"', (name, user, address) => {
+    useAuthStore.setState({ user })
+    show('/login')
+
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', address)
+  })
+
   it('goes back to the page that asked for the login', async () => {
     answers['GET /users/me'] = { user: { _id: 'user-1', username: 'nadia' } }
     show('/login')

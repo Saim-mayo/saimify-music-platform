@@ -16,7 +16,7 @@ const openWelcome = () => render(
 )
 
 afterEach(() => {
-  useAuthStore.setState({ startDemo, fetchMe, user: null })
+  useAuthStore.setState({ startDemo, fetchMe, user: null, serverError: false })
   window.localStorage.clear()
 })
 
@@ -70,5 +70,20 @@ describe('Welcome screen', () => {
 
     expect(await screen.findByText('Home page')).toBeInTheDocument()
     expect(start).toHaveBeenCalledTimes(starts)
+  })
+
+  // A new demo would take the place of the old one, with all the playlists in it.
+  it('starts no new demo while the server does not answer', async () => {
+    const start = vi.fn()
+    const noAnswer = async () => { useAuthStore.setState({ serverError: true }); return null }
+    window.localStorage.setItem('saimify-demo', JSON.stringify({ id: 'demo1' }))
+    useAuthStore.setState({ startDemo: start, fetchMe: noAnswer })
+    openWelcome()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue the demo' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We cannot reach the server right now.')
+    expect(screen.getByRole('button', { name: 'Continue the demo' })).toBeEnabled()
+    expect(start).not.toHaveBeenCalled()
   })
 })

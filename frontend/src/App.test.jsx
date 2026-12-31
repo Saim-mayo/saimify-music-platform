@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
 import { useAuthStore, usePlayerStore } from '@/store'
@@ -52,10 +52,32 @@ describe('App', () => {
     expect(document.title).toBe('Your library - Saimify')
   })
 
-  it('reminds a visitor of the demo on the next day', async () => {
+  describe('reminds a visitor of the demo on the next day', () => {
     const since = Date.now() - 26 * HOUR_MS
-    await open('/library', { ...sam, isDemo: true, createdAt: new Date(since).toISOString(), demoEndsAt: new Date(since + 7 * 24 * HOUR_MS).toISOString() })
+    const visitor = { ...sam, isDemo: true, createdAt: new Date(since).toISOString(), demoEndsAt: new Date(since + 7 * 24 * HOUR_MS).toISOString() }
+    const reminder = { name: /^Your demo ends in \d days$/ }
+    const seeAt = (path) => waitFor(() => {
+      expect(window.location.pathname).toBe(path)
+      expect(screen.getByRole('dialog', reminder)).toBeInTheDocument()
+    }, { timeout: 5000 })
 
-    expect(screen.getByRole('dialog', { name: /^Your demo ends in \d days$/ })).toBeInTheDocument()
+    // Two of these addresses only lead to another page, and a change of the page closes every sheet.
+    it.each([
+      ['/library', '/library'],
+      ['/', '/home'],
+      ['/playlists', '/library'],
+    ])('who opens the app at %s', async (path, page) => {
+      await open(path, visitor)
+
+      await seeAt(page)
+    })
+
+    it('who goes on with it from the first page', async () => {
+      window.localStorage.setItem('saimify-demo', JSON.stringify({ id: sam._id }))
+      await open('/welcome', visitor)
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue the demo' }, { timeout: 5000 }))
+
+      await seeAt('/home')
+    })
   })
 })

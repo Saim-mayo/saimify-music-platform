@@ -22,6 +22,8 @@ export default function DemoButton({ variant }) {
     setError('')
     try {
       const user = isRunning ? await fetchMe() : null
+      // Without an answer nobody knows whether the old one is over. A new one would take its place.
+      if (isRunning && useAuthStore.getState().serverError) throw new Error('We cannot reach the server right now. Please try again in a moment.')
       if (!user?.isDemo) await startDemo() // none before, or it is over
       navigate('/', { replace: true })
     } catch (err) {

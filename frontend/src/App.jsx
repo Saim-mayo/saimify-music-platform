@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { DemoReminder, LoadingSpinner, PageBoundary, ProtectedRoute, RoleGuard, Toast } from '@/components/common'
+import { LoadingSpinner, PageBoundary, ProtectedRoute, RoleGuard, Toast } from '@/components/common'
 import ServerWakeNotice from '@/components/common/ServerWakeNotice'
 import { MainNav, Navbar, SkipKeys } from '@/components/layout'
 import Player from '@/components/player/Player'
@@ -116,7 +116,6 @@ function AppFrame() {
         </main>
       </div>
       {!isPublic ? <Player /> : null}
-      {!isPublic ? <DemoReminder /> : null}
     </div>
   )
 }

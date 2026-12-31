@@ -103,6 +103,7 @@ describe('Profile', () => {
     expect(screen.queryByText(/demo-1234/)).toBeNull()
     expect(link(/^Artist Studio/)).toHaveAttribute('href', '/artist')
     expect(link(/^Admin/)).toHaveAttribute('href', '/admin')
+    expect(button(/^Log out/)).toHaveTextContent('Ends this demo, nobody can open it again')
   })
 
   it('shows the first letters when the picture does not load', async () => {

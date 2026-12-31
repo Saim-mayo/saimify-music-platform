@@ -19,6 +19,7 @@ module.exports = [
         __filename: 'readonly',
         Buffer: 'readonly',
         URL: 'readonly',
+        AbortSignal: 'readonly',
         setTimeout: 'readonly',
         setImmediate: 'readonly',
         setInterval: 'readonly',
