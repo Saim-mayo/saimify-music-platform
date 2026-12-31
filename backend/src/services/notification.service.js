@@ -50,9 +50,9 @@ const listForUser = async (userId, { page = 1, limit = 20, unreadOnly = false } 
    ]);
 
    const shaped = items
-      .map((n) => {
+      .map(({ readBy, ...n }) => {
          const isRead = n.isGlobal
-            ? (n.readBy || []).some((id) => id.toString() === userId.toString())
+            ? (readBy || []).some((id) => id.toString() === userId.toString())
             : n.isRead
          return {
             ...n,

@@ -21,6 +21,7 @@ const User = require('../src/models/user.model');
 const Music = require('../src/models/music.model');
 const Album = require('../src/models/album.model');
 const Playlist = require('../src/models/playlist.model');
+const Payment = require('../src/models/payment.model');
 const AdminActionLog = require('../src/models/adminActionLog.model');
 const adminRoutes = require('../src/routes/admin.routes');
 const demoAdminRoutes = require('../src/routes/demoAdmin.routes');
@@ -147,7 +148,7 @@ describe('a demo account in the admin area', () => {
    it('knows no address that the real admin area does not have', () => {
       const realRoutes = listRoutes(adminRoutes);
 
-      expect(listRoutes(demoAdminRoutes)).toHaveLength(13);
+      expect(listRoutes(demoAdminRoutes)).toHaveLength(14);
       listRoutes(demoAdminRoutes).forEach((route) => expect(realRoutes).toContainEqual(route));
    });
 
@@ -253,6 +254,37 @@ describe('the invented people', () => {
          expect(artist).toMatchObject({ role: 'user', artistVerification: { status: 'pending' } })
       ));
       expect((await call('get', '/artists/pending?limit=1&page=2', demo)).body.artists).toHaveLength(1);
+   });
+
+   it('pay for the plan they have, after joining', async () => {
+      await Payment.create({
+         userId: real.listener._id, plan: 'pro', billingInterval: 'monthly', amount: 777, currency: 'usd', status: 'paid'
+      });
+      const { users } = await getUsers();
+      const { payments, pagination } = (await call('get', '/payments', demo)).body;
+      const forAdmin = (await call('get', '/payments', admin)).body;
+
+      expect(pagination).toEqual({ totalItems: 9, currentPage: 1, totalPages: 1 });
+      expect(new Set(payments.map(({ _id }) => _id)).size).toBe(9);
+      payments.forEach((payment, index) => {
+         const payer = users.find(({ _id }) => _id === payment.user._id);
+
+         expect(shapeOf(payment)).toEqual(shapeOf(forAdmin.payments[0]));
+         expect(payment).toMatchObject({
+            user: { username: payer.username, email: payer.email },
+            plan: payer.subscription.plan,
+            billingInterval: payer.subscription.billingInterval
+         });
+         expect(payment.amount).toBeGreaterThan(0);
+         expect(Payment.schema.path('status').enumValues).toContain(payment.status);
+         expect(payment.createdAt > payer.createdAt).toBe(true);
+         if (index) expect(payment.createdAt < payments[index - 1].createdAt).toBe(true);
+      });
+
+      // Who has to pay again ("past due") has a payment that did not go through.
+      const late = users.find(({ subscription }) => subscription.status === 'past_due');
+      expect(payments.find(({ user }) => user._id === late._id).status).toBe('failed');
+      expect((await call('get', '/payments?limit=4&page=3', demo)).body.payments).toEqual([payments[8]].map(({ createdAt, ...rest }) => expect.objectContaining(rest)));
    });
 
    it('fit to the log: every action was done to one of them, after joining', async () => {

@@ -71,7 +71,7 @@ const userSchema = new mongoose.Schema({
       default: 'local'
 
    },
-   // Made by "Try the demo", deleted again after a day (demo.service.js).
+   // Made by "Try the demo", deleted again after a few days (demo.service.js).
    isDemo: {
       type: Boolean,
       default: false

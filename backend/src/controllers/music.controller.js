@@ -220,7 +220,7 @@ const createAlbum = asyncHandler(async (req, res) => {
       musics = [musics].filter(Boolean);
    }
 
-   const coverFile = req.files?.cover?.[0] || req.file || req.body.cover;
+   const coverFile = req.files?.cover?.[0] || req.file;
 
    const album = await createAlbumService({
       title: req.body.title,

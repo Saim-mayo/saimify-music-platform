@@ -19,8 +19,14 @@ const imagekitClient = new ImageKit({
     urlEndpoint: env.IMAGE_KIT_URL_ENDPOINT
 });
 
+const DEMO_ROOT = '/demo';
+
 // Holds every file of a demo account, so all of them can go with the account.
-const demoFolder = (userId) => `/demo/${userId}`;
+const demoFolder = (userId) => `${DEMO_ROOT}/${userId}`;
+
+// A visitor waits for the clean-up, so a request of it is one short try and
+// not the three long ones of the library.
+const SHORT_TRY = { timeout: 5000, maxRetries: 0 };
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -32,6 +38,12 @@ const checkImage = async (fileBuffer) => {
     if (!IMAGE_TYPES.includes(type?.mime)) {
         throw new AppError('Only JPEG, PNG and WebP images are allowed', 400);
     }
+};
+
+const findOwner = async (ownerId) => {
+    const owner = await User.findById(ownerId).select('isDemo').lean();
+    if (!owner) throw new AppError('This account no longer exists', 401);
+    return owner;
 };
 
 // ownerId: the user the file belongs to. This is the only place that decides
@@ -47,7 +59,7 @@ async function uploadFile(
     if (!fileBuffer)
         throw new Error("Missing file");
 
-    const isDemo = ownerId && await User.exists({ _id: ownerId, isDemo: true });
+    const isDemo = ownerId && (await findOwner(ownerId)).isDemo;
     // A private file is a song. Its content was checked before it came here.
     if (isDemo && !isPrivate) await checkImage(fileBuffer);
 
@@ -66,6 +78,10 @@ async function uploadFile(
         isPrivateFile: isPrivate
     });
 
+    // A demo account can be deleted while its file is on the way. Then nothing
+    // may be saved for it any more.
+    if (isDemo) await findOwner(ownerId);
+
     return {
 
         fileId: result.fileId,
@@ -80,15 +96,21 @@ async function uploadFile(
 
 }
 
-// Deletes the folder of a demo account with all its files. A visitor waits for
-// it, so it is one short try and not the three long ones of the library.
+// The folders of the demo accounts, the oldest first. The name is the user ID.
+function listDemoFolders() {
+
+    return imagekitClient.assets.list(
+        { type: 'folder', path: DEMO_ROOT, sort: 'ASC_CREATED', limit: 100 },
+        SHORT_TRY
+    );
+
+}
+
+// Deletes the folder of a demo account with all its files.
 async function deleteDemoFolder(userId) {
 
     try {
-        await imagekitClient.folders.delete(
-            { folderPath: demoFolder(userId) },
-            { timeout: 5000, maxRetries: 0 }
-        );
+        await imagekitClient.folders.delete({ folderPath: demoFolder(userId) }, SHORT_TRY);
     } catch (error) {
         // 404: there is no such folder, so there is nothing left to do.
         if (error.status !== 404) throw error;
@@ -122,7 +144,11 @@ function getSignedFileUrl(filePath) {
 
 module.exports = {
 
+    checkImage,
+
     uploadFile,
+
+    listDemoFolders,
 
     deleteDemoFolder,
 

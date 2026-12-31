@@ -163,7 +163,8 @@ describe('music.service', () => {
 
       mockMusicFind.mockResolvedValue([{ _id: 'id1', artist: 'u1' }]);
       mockAlbumCreate.mockResolvedValue({ _id: 'album-2' });
-      await createAlbumService({ title: 'Album', musics: ['id1'], userId: 'u1', cover: { url: 'https://example.com/cover.jpg', fileId: 'cover-1' } });
+      mockUploadFile.mockResolvedValue({ fileId: 'cover-1', url: 'https://example.com/cover.jpg' });
+      await createAlbumService({ title: 'Album', musics: ['id1'], userId: 'u1', cover: { buffer: Buffer.from('y'), originalname: 'cover.jpg' } });
       expect(mockAlbumCreate).toHaveBeenCalledWith(expect.objectContaining({
          coverUrl: 'https://example.com/cover.jpg',
          coverFileId: 'cover-1'

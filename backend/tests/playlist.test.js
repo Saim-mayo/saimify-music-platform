@@ -226,6 +226,33 @@ describe('GET /api/playlists/user', () => {
    });
 });
 
+describe('a song that has become private', () => {
+   it('is in no answer about the own playlists, and is back when it is public again', async () => {
+      const { user: artist } = await createAuthedUser({ role: 'artist' });
+      const { cookie, user } = await createAuthedUser();
+      const open = await createSong(artist._id, { title: 'Open' });
+      const hidden = await createSong(artist._id, { title: 'Hidden', visibility: 'private' });
+      const own = await createSong(user._id, { title: 'Own', visibility: 'private' });
+      const other = await createSong(artist._id, { title: 'Other' });
+      const playlist = await Playlist.create({ title: 'My Mix', user: user._id, songs: [hidden._id, open._id, own._id] });
+
+      const send = async (method, path, body) => (
+         (await request(app)[method](`/api/playlists${path}`).set('Cookie', [cookie]).send(body)).body
+      );
+      const titlesOf = ({ songs }) => songs.map(({ title }) => title);
+      const change = { playlistId: playlist._id, songId: other._id };
+
+      expect(titlesOf((await send('get', '/user')).playlists[0])).toEqual(['Open', 'Own']);
+      expect(titlesOf((await send('get', `/${playlist._id}`)).playlist)).toEqual(['Open', 'Own']);
+      expect(titlesOf((await send('put', `/${playlist._id}`, { title: 'New name' })).playlist)).toEqual(['Open', 'Own']);
+      expect(titlesOf((await send('post', '/add-song', change)).playlist)).toEqual(['Open', 'Own', 'Other']);
+      expect(titlesOf((await send('post', '/remove-song', change)).playlist)).toEqual(['Open', 'Own']);
+
+      await Music.updateOne({ _id: hidden._id }, { visibility: 'public' });
+      expect(titlesOf((await send('get', '/user')).playlists[0])).toEqual(['Hidden', 'Open', 'Own']);
+   });
+});
+
 describe('GET /api/playlists/:playlistId', () => {
    it('rejects a malformed playlistId', async () => {
       const { cookie } = await createAuthedUser();

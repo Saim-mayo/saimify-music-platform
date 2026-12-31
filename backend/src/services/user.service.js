@@ -1,5 +1,7 @@
 const bcrypt = require('bcrypt');
 
+const limits = require('../config/limits');
+
 const userModel = require('../models/user.model');
 
 const AppError = require('../utils/appError');
@@ -30,7 +32,16 @@ const getMyProfileService = async (userId) => {
 
    }
 
-   return user;
+   if (!user.isDemo) return user;
+
+   return {
+
+      ...user.toJSON(),
+
+      demoEndsAt:
+         new Date(user.createdAt.getTime() + limits.demoLifetimeMs)
+
+   };
 };
 
 

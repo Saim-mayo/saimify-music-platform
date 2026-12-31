@@ -21,6 +21,7 @@ const sendList = (getList) => async (req, res) => (
 router.get('/users', sendList(demoAdmin.listUsers));
 router.get('/artists/pending', sendList(demoAdmin.listPendingArtists));
 router.get('/audit-log', sendList(demoAdmin.listActions));
+router.get('/payments', sendList(demoAdmin.listPayments));
 router.get('/songs', sendList(demoAdmin.listSongs));
 router.get('/albums', sendList(demoAdmin.listAlbums));
 router.get('/playlists', sendList(demoAdmin.listPlaylists));

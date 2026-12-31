@@ -1,3 +1,4 @@
+const { getPlans } = require('../config/plans');
 const User = require('../models/user.model');
 const Music = require('../models/music.model');
 const Album = require('../models/album.model');
@@ -67,6 +68,19 @@ const ACTIONS = [
    { days: 81, action: 'ban_user', username: 'lenafischer', metadata: { reason: 'Unusual logins' } }
 ];
 
+// Newest first. The plan stands in the list above.
+const PAYMENTS = [
+   { days: 1, username: 'rohan.mehta', status: 'failed' },
+   { days: 5.9, username: 'arjun_nair' },
+   { days: 13, username: 'ayesha_khan' },
+   { days: 28, username: 'priyasharma' },
+   { days: 31, username: 'rohan.mehta' },
+   { days: 34, username: 'lenafischer' },
+   { days: 43, username: 'ayesha_khan' },
+   { days: 61, username: 'rohan.mehta' },
+   { days: 73, username: 'ayesha_khan' }
+];
+
 const PLAYLISTS = [
    { days: 3, title: 'Late night drive', username: 'emmawilson' },
    { days: 22, title: 'Songs for the rain', username: 'ayesha_khan' },
@@ -131,6 +145,31 @@ const listActions = (query) => {
 
    const { pagination, items } = cutPage(actions, query);
    return { pagination, logs: items };
+};
+
+const listPayments = (query) => {
+   const people = getPeople();
+   const plans = getPlans();
+
+   const payments = PAYMENTS.map(({ days, username, status = 'paid' }, index) => {
+      const { _id, email, subscription } = people.find((person) => person.username === username);
+      const { plan, billingInterval } = subscription;
+      const price = plans[plan]?.prices?.find(({ interval }) => interval === billingInterval);
+
+      return {
+         _id: inventId(301 + index),
+         user: { _id, username, email },
+         plan,
+         billingInterval,
+         amount: price?.amount ?? 999,
+         currency: price?.currency ?? 'usd',
+         status,
+         createdAt: daysAgo(days)
+      };
+   });
+
+   const { pagination, items } = cutPage(payments, query);
+   return { pagination, payments: items };
 };
 
 const PUBLIC = { status: 'active', visibility: 'public', isDeleted: false, deletedAt: null };
@@ -207,6 +246,7 @@ module.exports = {
    listUsers,
    listPendingArtists,
    listActions,
+   listPayments,
    listSongs,
    listAlbums,
    listPlaylists

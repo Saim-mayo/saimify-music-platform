@@ -4,11 +4,12 @@ const AppError = require('../utils/appError');
 const { visibleTo } = require('../utils/accessControl');
 const { uploadFile } = require('./storage.service');
 
-// The songs of a playlist as the app shows them. For a query and for a document.
-const populateSongs = (playlist, match = {}) => playlist.populate({
+// The songs of a playlist as the app shows them to a user, without the private
+// ones of somebody else. For a query and for a document.
+const populateSongs = (playlist, userId) => playlist.populate({
     path: 'songs',
     select: require('../models/music.model').CARD_FIELDS,
-    match,
+    match: visibleTo(userId),
     populate: { path: 'artist', select: 'username avatar' }
 });
 
@@ -40,8 +41,6 @@ const createPlaylistService = async ({
     let coverPayload = null;
     if (cover && cover.buffer) {
         coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });
-    } else if (cover && cover.url) {
-        coverPayload = { url: cover.url, fileId: cover.fileId || '' };
     }
 
     return await Playlist.create({
@@ -104,7 +103,7 @@ const addSongToPlaylistService = async ({
     playlist.songs.push(songId);
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 const removeSongFromPlaylistService = async ({
@@ -145,7 +144,7 @@ const removeSongFromPlaylistService = async ({
 
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
@@ -154,7 +153,7 @@ const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
     const filter = { user: userId };
 
     const [playlists, total] = await Promise.all([
-        populateSongs(Playlist.find(filter))
+        populateSongs(Playlist.find(filter), userId)
             .sort({ createdAt: -1 })
             .skip((pageNum - 1) * limitNum)
             .limit(limitNum),
@@ -204,7 +203,7 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
 
     await playlist.save();
 
-    return populateSongs(playlist);
+    return populateSongs(playlist, userId);
 };
 
 /**
@@ -218,8 +217,7 @@ const getPlaylistByIdService = async (playlistId, userId) => {
         throw new AppError('Invalid playlistId', 400);
     }
 
-    // A public playlist can hold private songs of its owner.
-    const playlist = await populateSongs(Playlist.findById(playlistId), visibleTo(userId))
+    const playlist = await populateSongs(Playlist.findById(playlistId), userId)
         .populate('user', 'username avatar');
 
     if (!playlist) {

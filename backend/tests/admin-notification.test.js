@@ -176,6 +176,43 @@ describe('Admin and notifications', () => {
       expect(finalCountRes.body.count).toBe(0);
    });
 
+   it('does not tell who else has read an announcement', async () => {
+      const { user: reader } = await createAuthedUser();
+      const { cookie, user } = await createAuthedUser();
+      const readBy = [reader._id];
+      await createNotification(null, { isGlobal: true, title: 'Read by one', readBy });
+      await createNotification(null, { isGlobal: true, title: 'Read by both', readBy: [...readBy, user._id] });
+
+      const { body, text } = await request(app).get('/api/notifications').set('Cookie', [cookie]);
+
+      const isRead = Object.fromEntries(body.items.map((item) => [item.title, item.isRead]));
+      expect(isRead).toEqual({ 'Read by one': false, 'Read by both': true });
+      expect(text).not.toContain('readBy');
+      expect(text).not.toContain(String(reader._id));
+   });
+
+   it('refuses texts of an admin that are too long or no text', async () => {
+      const { cookie } = await createAuthedUser({ role: 'admin' });
+      const { user } = await createAuthedUser({ artistVerification: { status: 'pending' } });
+      const send = async (method, path, body) => (
+         (await request(app)[method](`/api${path}`).set('Cookie', [cookie]).send(body)).status
+      );
+
+      for (const path of ['/notifications/announce', '/admin/announcements']) {
+         expect(await send('post', path, { title: 'x'.repeat(121), message: 'Hello' })).toBe(400);
+         expect(await send('post', path, { title: 'Hello', message: 'x'.repeat(2001) })).toBe(400);
+      }
+      for (const path of [`/admin/artists/${user._id}/reject`, `/admin/users/${user._id}/ban`]) {
+         expect(await send('patch', path, { reason: 'x'.repeat(501) })).toBe(400);
+         expect(await send('patch', path, { reason: ['a', 'b'] })).toBe(400);
+      }
+      expect(await Notification.countDocuments({})).toBe(0);
+
+      expect(await send('patch', `/admin/artists/${user._id}/reject`, { reason: null })).toBe(200);
+      expect(await send('patch', `/admin/users/${user._id}/ban`, { reason: 'x'.repeat(500) })).toBe(200);
+      expect(await Notification.countDocuments({ recipientId: user._id })).toBe(2);
+   });
+
    it('allows an admin to broadcast an announcement to all users', async () => {
       const { cookie: adminCookie } = await createAuthedUser({ role: 'admin' });
 

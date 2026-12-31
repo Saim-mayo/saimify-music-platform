@@ -46,6 +46,42 @@ describe('Users API', () => {
       expect(res.body.updated.bio).toBe('New bio');
    });
 
+   it.each([
+      ['too short', 'ab'],
+      ['too long', 'a'.repeat(21)],
+      ['only spaces', '   '],
+      ['empty', ''],
+      ['with a space', 'bob new'],
+      ['with an invisible letter', 'alice\u200b'],
+      ['HTML', '<b>bob</b>'],
+      ['an email address', 'bob@example.com'],
+      ['a number', 12345],
+      ['a list', ['bobby']],
+      ['null', null]
+   ])('refuses a new name that is %s, like the registration', async (name, username) => {
+      const { cookie, user } = await createAuthedUser({ username: 'bob' });
+
+      const res = await request(app).patch('/api/users/me').set('Cookie', [cookie]).send({ username, bio: 'New bio' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0]).toMatchObject({ path: 'username', msg: expect.stringMatching(/^Username /) });
+      expect(await User.findById(user._id)).toMatchObject({ username: 'bob', bio: user.bio });
+   });
+
+   it('keeps an old name with other letters while something else changes', async () => {
+      const username = 'zoë_with_a_name_from_google';
+      const { cookie, user } = await createAuthedUser({ username });
+      const save = (body) => request(app).patch('/api/users/me').set('Cookie', [cookie]).send(body);
+
+      expect((await save({ username, bio: 'New bio' })).status).toBe(200);
+      expect((await save({ username: ` ${username} `, bio: 'Newer bio' })).status).toBe(200);
+      expect(await User.findById(user._id)).toMatchObject({ username, bio: 'Newer bio' });
+
+      expect((await save({ username: `${username}s` })).status).toBe(400);
+      expect((await save({ username: '  zoe  ' })).status).toBe(200);
+      expect(await User.findById(user._id)).toMatchObject({ username: 'zoe' });
+   });
+
    it('rejects a duplicate username when updating profile', async () => {
       await createAuthedUser({ username: 'existing', email: 'existing@example.com' });
       const { cookie } = await createAuthedUser({ username: 'owner', email: 'owner@example.com' });

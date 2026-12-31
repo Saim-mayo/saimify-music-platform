@@ -215,8 +215,6 @@ const createAlbumService = async ({ title, musics, userId, cover, status = 'acti
    let coverPayload = null;
    if (cover && cover.buffer) {
       coverPayload = await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId });
-   } else if (cover && cover.url) {
-      coverPayload = { url: cover.url, fileId: cover.fileId || '' };
    }
 
    return await albumModel.create({
@@ -601,7 +599,7 @@ const getUserHistoryService = async (userId) => {
       .map((entry) => entry?.song?._id)
       .filter(Boolean);
    let albumQuery = songIds.length
-      ? albumModel.find({ musics: { $in: songIds }, isDeleted: false })
+      ? albumModel.find({ musics: { $in: songIds }, isDeleted: false, ...visibleTo(userId) })
       : null;
    if (albumQuery?.select) {
       albumQuery = albumQuery.select('title musics');

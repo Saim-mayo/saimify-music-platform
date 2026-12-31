@@ -4,6 +4,8 @@ const {
     requireAdmin
 } = require('../middlewares/permission.middleware');
 const authMiddleware = require('../middlewares/auth.middleware');
+const validate = require('../middlewares/validate.middleware');
+const { sendAnnouncementValidator } = require('../validators/notification.validator');
 const notificationController = require('../controllers/notification.controller');
 
 /**
@@ -74,5 +76,5 @@ router.patch('/read-all', authMiddleware, notificationController.markAllRead);
  *     responses:
  *       201: { description: Announcement sent }
  */
-router.post('/announce', authMiddleware, requireAdmin, notificationController.sendAnnouncement);
+router.post('/announce', authMiddleware, requireAdmin, sendAnnouncementValidator, validate, notificationController.sendAnnouncement);
 module.exports = router;

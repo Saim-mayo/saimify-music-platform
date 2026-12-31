@@ -4,14 +4,29 @@ const MusicModel = require('../models/music.model');
 const AppError = require('../utils/appError');
 const { visibleTo } = require('../utils/accessControl');
 
-const populateQueueDocument = async (queueDoc) => {
-   if (!queueDoc) return queueDoc
-   return queueDoc.populate({
-      path: 'queue',
-      select: `${require('../models/music.model').CARD_FIELDS} visibility playCount`,
-      populate: { path: 'artist', select: 'username avatar' }
-   })
-}
+/**
+ * What a user can see of a queue. A song that has become private is only left
+ * out here, so it is back as soon as it is public again.
+ *
+ * currentIndex: the same song as before, or the next one that is left.
+ * places: where the songs of this answer stand in the whole queue.
+ */
+const getVisibleQueue = async ({ user, queue, currentIndex }) => {
+   const songs = await MusicModel.find({ _id: { $in: queue }, ...visibleTo(user) })
+      .select(`${MusicModel.CARD_FIELDS} visibility playCount`)
+      .populate('artist', 'username avatar');
+   const songById = new Map(songs.map((song) => [String(song._id), song]));
+
+   const ids = queue.map(String);
+   const places = [...ids.keys()].filter((place) => songById.has(ids[place]));
+   const songsBefore = places.filter((place) => place < currentIndex).length;
+
+   return {
+      queue: places.map((place) => songById.get(ids[place])),
+      currentIndex: Math.max(0, Math.min(songsBefore, places.length - 1)),
+      places
+   };
+};
 
 const addToQueueService = async ({ userId, songId }) => {
 
@@ -44,31 +59,25 @@ const addToQueueService = async ({ userId, songId }) => {
       await queueDoc.save();
    }
 
-   return populateQueueDocument(queueDoc);
+   return getVisibleQueue(queueDoc);
 };
 
 
 const getCurrentSongService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
-   const populatedQueueDoc = await populateQueueDocument(queueDoc);
+   const visible = queueDoc && await getVisibleQueue(queueDoc);
 
-   if (!populatedQueueDoc || populatedQueueDoc.queue.length === 0) {
+   if (!visible?.queue.length) {
       return {
          currentIndex: 0,
          song: null
       };
    }
 
-   const song = populatedQueueDoc.queue[populatedQueueDoc.currentIndex];
-
-   if (!song) {
-      throw new AppError('Invalid queue index', 400);
-   }
-
    return {
-      currentIndex: queueDoc.currentIndex,
-      song
+      currentIndex: visible.currentIndex,
+      song: visible.queue[visible.currentIndex]
    };
 };
 
@@ -76,15 +85,19 @@ const getCurrentSongService = async (userId) => {
 const nextSongService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
+   const visible = queueDoc && await getVisibleQueue(queueDoc);
 
-   if (!queueDoc || queueDoc.queue.length === 0) {
+   if (!visible?.queue.length) {
       throw new AppError('Queue is empty', 404);
    }
+
+   const { queue, places } = visible;
+   let { currentIndex } = visible;
 
    // repeat one
    if (queueDoc.repeatMode === 'one') {
       return {
-         currentIndex: queueDoc.currentIndex,
+         currentIndex,
          message: 'Repeating current song'
       };
    }
@@ -94,31 +107,31 @@ const nextSongService = async (userId) => {
       let randomIndex;
 
       do {
-         randomIndex = Math.floor(Math.random() * queueDoc.queue.length);
+         randomIndex = Math.floor(Math.random() * queue.length);
       } while (
-         randomIndex === queueDoc.currentIndex &&
-         queueDoc.queue.length > 1
+         randomIndex === currentIndex &&
+         queue.length > 1
       );
 
-      queueDoc.currentIndex = randomIndex;
+      currentIndex = randomIndex;
    }
 
    // normal next
-   else if (queueDoc.currentIndex < queueDoc.queue.length - 1) {
-      queueDoc.currentIndex++;
+   else if (currentIndex < queue.length - 1) {
+      currentIndex++;
    }
 
    // repeat all
    else if (queueDoc.repeatMode === 'all') {
-      queueDoc.currentIndex = 0;
+      currentIndex = 0;
    }
 
+   queueDoc.currentIndex = places[currentIndex];
    await queueDoc.save();
-   await populateQueueDocument(queueDoc);
 
    return {
-      currentIndex: queueDoc.currentIndex,
-      song: queueDoc.queue[queueDoc.currentIndex]
+      currentIndex,
+      song: queue[currentIndex]
    };
 };
 
@@ -131,28 +144,31 @@ const nextSongService = async (userId) => {
 const prevSongService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
+   const visible = queueDoc && await getVisibleQueue(queueDoc);
 
-   if (!queueDoc || queueDoc.queue.length === 0) {
+   if (!visible?.queue.length) {
       throw new AppError('Queue is empty', 404);
    }
 
+   const { queue, places } = visible;
+   let { currentIndex } = visible;
+
    if (queueDoc.repeatMode === 'one') {
       return {
-         currentIndex: queueDoc.currentIndex,
+         currentIndex,
          message: 'Repeating current song'
       };
    }
 
-   if (queueDoc.currentIndex > 0) {
-      queueDoc.currentIndex--;
+   if (currentIndex > 0) {
+      currentIndex--;
+      queueDoc.currentIndex = places[currentIndex];
       await queueDoc.save();
    }
 
-   await populateQueueDocument(queueDoc);
-
    return {
-      currentIndex: queueDoc.currentIndex,
-      song: queueDoc.queue[queueDoc.currentIndex]
+      currentIndex,
+      song: queue[currentIndex]
    };
 };
 
@@ -165,13 +181,8 @@ const prevSongService = async (userId) => {
 const allSongsService = async (userId) => {
 
    const queueDoc = await QueueModel.findOne({ user: userId });
-   const populatedQueueDoc = await populateQueueDocument(queueDoc);
 
-   if (!populatedQueueDoc || populatedQueueDoc.queue.length === 0) {
-      return [];
-   }
-
-   return populatedQueueDoc.queue;
+   return queueDoc ? (await getVisibleQueue(queueDoc)).queue : [];
 };
 /**
  * =========================
@@ -268,29 +279,34 @@ const setQueueService = async ({ userId, queue, currentIndex = 0 }) => {
       throw new AppError('Queue items must be valid song IDs', 400);
    }
 
-   const validCount = await MusicModel.countDocuments({ _id: { $in: queue }, ...visibleTo(userId) });
-   if (validCount !== queue.length) {
+   const ids = queue.map((songId) => new mongoose.Types.ObjectId(songId));
+   const [existingCount, visible] = await Promise.all([
+      MusicModel.countDocuments({ _id: { $in: ids } }),
+      // One song that has become private must not block all the others.
+      getVisibleQueue({ user: userId, queue: ids, currentIndex })
+   ]);
+   if (existingCount !== ids.length || !visible.queue.length) {
       throw new AppError('One or more songs were not found', 404);
    }
 
-   const safeIndex = Math.max(0, Math.min(currentIndex, queue.length - 1));
+   const visibleIds = visible.queue.map((song) => song._id);
    let queueDoc = await QueueModel.findOne({ user: userId });
 
    if (!queueDoc) {
       queueDoc = await QueueModel.create({
          user: userId,
-         queue,
-         currentIndex: safeIndex,
+         queue: visibleIds,
+         currentIndex: visible.currentIndex,
          isShuffle: false,
          repeatMode: 'off'
       });
    } else {
-      queueDoc.queue = queue;
-      queueDoc.currentIndex = safeIndex;
+      queueDoc.queue = visibleIds;
+      queueDoc.currentIndex = visible.currentIndex;
       await queueDoc.save();
    }
 
-   return populateQueueDocument(queueDoc);
+   return visible;
 };
 
 module.exports = {

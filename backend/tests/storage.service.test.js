@@ -1,5 +1,6 @@
 const mockUpload = jest.fn();
 const mockDeleteFolder = jest.fn();
+const mockListFolders = jest.fn();
 
 // Only what needs the network is replaced. Links are signed by the real library.
 jest.mock('@imagekit/nodejs', () => {
@@ -7,6 +8,7 @@ jest.mock('@imagekit/nodejs', () => {
    return jest.fn((options) => ({
       files: { upload: mockUpload },
       folders: { delete: mockDeleteFolder },
+      assets: { list: mockListFolders },
       helper: new ImageKit(options).helper
    }));
 });
@@ -23,11 +25,12 @@ const User = require('../src/models/user.model');
 
 describe('storage.service', () => {
    let uploadFile;
+   let listDemoFolders;
    let deleteDemoFolder;
    let getSignedFileUrl;
 
    beforeAll(() => {
-      ({ uploadFile, deleteDemoFolder, getSignedFileUrl } = require('../src/services/storage.service'));
+      ({ uploadFile, listDemoFolders, deleteDemoFolder, getSignedFileUrl } = require('../src/services/storage.service'));
    });
 
    beforeEach(() => {
@@ -64,15 +67,18 @@ describe('storage.service', () => {
    });
 
    describe('files of a demo account', () => {
+      let accounts;
+
       beforeEach(() => {
          mockUpload.mockResolvedValue({ fileId: 'file_123' });
-         jest.spyOn(User, 'exists').mockImplementation(async ({ _id, isDemo }) => (
-            isDemo === true && _id === 'demo-user' ? { _id } : null
-         ));
+         accounts = { 'demo-user': { isDemo: true }, 'real-user': { isDemo: false } };
+         jest.spyOn(User, 'findById').mockImplementation((id) => ({
+            select: () => ({ lean: async () => accounts[id] ?? null })
+         }));
       });
 
       afterEach(() => {
-         User.exists.mockRestore();
+         User.findById.mockRestore();
          fileTypeFromBuffer.mockResolvedValue(null);
       });
 
@@ -86,6 +92,23 @@ describe('storage.service', () => {
          expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: 'covers' }));
       });
 
+      it('are not stored without an account, not even in the folders of everybody', async () => {
+         await expect(uploadFile(Buffer.from('mp3'), 'song.mp3', 'songs', { ownerId: 'nobody', isPrivate: true }))
+            .rejects.toMatchObject({ statusCode: 401, message: 'This account no longer exists' });
+
+         expect(mockUpload).not.toHaveBeenCalled();
+      });
+
+      it('are refused when the account is gone after the upload, so nothing is saved for them', async () => {
+         mockUpload.mockImplementation(async () => {
+            accounts = {};
+            return { fileId: 'file_123' };
+         });
+
+         await expect(uploadFile(Buffer.from('mp3'), 'song.mp3', 'songs', { ownerId: 'demo-user', isPrivate: true }))
+            .rejects.toMatchObject({ statusCode: 401 });
+      });
+
       it('must be images when they get a public address, whatever the browser says', async () => {
          const uploadCover = () => uploadFile(Buffer.from('x'), 'cover.png', 'covers', { ownerId: 'demo-user' });
          const uploadSong = () => uploadFile(Buffer.from('x'), 'song.mp3', 'songs', { ownerId: 'demo-user', isPrivate: true });
@@ -97,6 +120,17 @@ describe('storage.service', () => {
 
          await uploadSong();
          expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: '/demo/demo-user/songs', isPrivateFile: true }));
+      });
+
+      it('are in folders that ImageKit lists with one short try, the oldest first', async () => {
+         const folders = [{ name: 'demo-user', createdAt: '2026-12-01T00:00:00.000Z' }];
+         mockListFolders.mockResolvedValue(folders);
+
+         await expect(listDemoFolders()).resolves.toBe(folders);
+         expect(mockListFolders).toHaveBeenCalledWith(
+            { type: 'folder', path: '/demo', sort: 'ASC_CREATED', limit: 100 },
+            { timeout: 5000, maxRetries: 0 }
+         );
       });
 
       it('are deleted with one short try, and nothing outside of the folder', async () => {

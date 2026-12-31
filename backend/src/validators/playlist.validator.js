@@ -1,9 +1,12 @@
 const { body } = require('express-validator');
 const { param } = require('express-validator');
+const Playlist = require('../models/playlist.model');
+const { titleRule } = require('./title.validator');
+
+const LONGEST_TITLE = 100;
+
 const createPlaylistValidator = [
-   body('title')
-      .notEmpty().withMessage('title is required')
-      .isLength({ min: 2 }).withMessage('title too short'),
+   titleRule(body('title'), LONGEST_TITLE),
 
    body('isPublic')
       .optional()
@@ -25,9 +28,9 @@ const updatePlaylistValidator = [
       .isMongoId()
       .withMessage('Invalid playlistId'),
 
-   body('title')
-      .optional()
-      .isLength({ min: 2 }).withMessage('title too short')
+   titleRule(body('title').optional(), LONGEST_TITLE, (title, req) => (
+      Playlist.exists({ _id: req.params.playlistId, title })
+   ))
 ];
 
 const playlistIdParamValidator = [

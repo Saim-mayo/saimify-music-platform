@@ -106,17 +106,23 @@ Code: `middlewares/crossSite.middleware.js`. Test: `security.test.js`.
 One demo account for everybody would be simple, but two visitors would change each other's
 queue and playlists, and whoever changes the password locks out the rest. So **Try the demo**
 makes an account for each visitor, with the highest plan, some playlists and the Artist
-Studio. When somebody starts the demo, accounts older than a day are removed with all their
+Studio. When somebody starts the demo, accounts older than 7 days are removed with all their
 data and files.
 
 Every feature is open, but anybody can press the button, so the server sets the limits:
 
-- **Uploads** are always private, at most 12 files for each account, and an image has to be
-  an image. They lie in a folder of the account, so the clean-up can delete them together.
+- **Songs, albums and playlists** are always private.
+- **Uploads** are counted: at most 12 files for each account, and 100 in 24 hours for all of
+  them together. An image has to be an image.
+- **The clean-up** deletes the folder of the account. A folder can be left over, for example
+  when an upload ended after its account was deleted. It goes when it is older than a demo can
+  be and no account knows it. The age protects the visitors of another copy of the app, which
+  has a database of its own but the same store for files.
 - **The admin area is a show.** A demo account never gets the role `admin`. It has its own
   routes in front of the real ones: they answer with invented people, and no button changes
   anything. A real admin route that is added later is closed for the demo without a change.
-- **Paying is closed.** It would leave a customer at Stripe for every visitor.
+- **Paying is closed.** It would leave a customer at Stripe for every visitor. The request to
+  become an artist is closed too: it goes to the real admin.
 
 Code: `services/demo.service.js`, `middlewares/demo.middleware.js`,
 `routes/demoAdmin.routes.js`. Tests: `demo.test.js`, `demoAdmin.test.js`.

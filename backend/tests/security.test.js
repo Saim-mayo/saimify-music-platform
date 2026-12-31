@@ -266,6 +266,22 @@ describe('Private songs and albums stay private', () => {
          expect({ path, isDone: await send(artist) < 300 }).toEqual({ path, isDone: true });
       }
    });
+
+   it('names a private album in the history only for its artist', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const listener = await createAuthedUser();
+      const { _id: songId } = await createSong(artist.user._id, { title: 'Public Track' });
+      await Album.create({ title: 'Secret Album', artist: artist.user._id, musics: [songId], visibility: 'private' });
+
+      const albumTitle = async ({ cookie }) => {
+         await request(app).post(`/api/music/play/${songId}`).set('Cookie', [cookie]).expect(200);
+         const res = await request(app).get('/api/music/history').set('Cookie', [cookie]);
+         return res.body.history[0].song.albumTitle;
+      };
+
+      expect(await albumTitle(listener)).toBeNull();
+      expect(await albumTitle(artist)).toBe('Secret Album');
+   });
 });
 
 describe('Another website cannot act for a signed-in user', () => {

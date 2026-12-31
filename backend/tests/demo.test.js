@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const request = require('supertest');
 const { connect, closeDatabase, clearDatabase } = require('./testDb');
 const { createAuthedUser } = require('./testAuth');
@@ -36,11 +37,13 @@ const mockUpload = jest.fn(async ({ folder, fileName }) => ({
    size: 3
 }));
 const mockDeleteFolder = jest.fn();
+const mockListFolders = jest.fn();
 jest.mock('@imagekit/nodejs', () => {
    const ImageKit = jest.requireActual('@imagekit/nodejs');
    return jest.fn((options) => ({
       files: { upload: mockUpload },
       folders: { delete: mockDeleteFolder },
+      assets: { list: mockListFolders },
       helper: new ImageKit(options).helper
    }));
 });
@@ -61,6 +64,8 @@ const logger = require('../src/config/logger');
 const { fileTypeFromBuffer } = require('file-type');
 
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const TOO_OLD = 7 * 24 + 1; // hours
 
 // The content of a test file is one word. This says what the word stands for.
 const FILE_TYPES = {
@@ -118,11 +123,11 @@ const createRealArtist = () => createRealUser({
 });
 
 // Requests with a form. addCover puts a picture into one of them.
-const uploadAvatar = (visitor) => call('post', '/users/me/avatar', visitor)
-   .attach('avatar', Buffer.from('png'), { filename: 'me.png', contentType: 'image/png' });
-const uploadSong = (visitor) => call('post', '/music/upload', visitor)
+const uploadAvatar = (visitor, content = 'png') => call('post', '/users/me/avatar', visitor)
+   .attach('avatar', Buffer.from(content), { filename: 'me.png', contentType: 'image/png' });
+const uploadSong = (visitor, content = 'mp3') => call('post', '/music/upload', visitor)
    .field('title', 'Garage take')
-   .attach('music', Buffer.from('mp3'), { filename: 'take.mp3', contentType: 'audio/mpeg' });
+   .attach('music', Buffer.from(content), { filename: 'take.mp3', contentType: 'audio/mpeg' });
 const makeAlbum = (visitor, songId) => call('post', '/music/album', visitor)
    .field('title', 'Garage album')
    .field('musics', String(songId));
@@ -139,6 +144,12 @@ const makeOlder = (id, hours) => User.collection.updateOne(
    { _id: new User({ _id: id })._id },
    { $set: { createdAt: new Date(Date.now() - hours * HOUR_MS) } }
 );
+
+// Older than any account of startDemo and makeOlder.
+const makeOldAccounts = (count, fields) => User.insertMany(Array.from({ length: count }, () => {
+   const username = `old_${crypto.randomUUID()}`;
+   return { username, email: `${username}@demo.invalid`, isDemo: true, createdAt: new Date(Date.now() - 30 * DAY_MS), ...fields };
+}));
 
 const countData = async (id) => ({
    users: await User.countDocuments({ _id: id }),
@@ -160,6 +171,7 @@ beforeAll(async () => {
 beforeEach(async () => {
    jest.clearAllMocks();
    mockDeleteFolder.mockReset();
+   mockListFolders.mockReset().mockResolvedValue([]);
    await seedPlan('basic', 1);
    await seedPlan('max', 3);
    await seedPlan('pro', 2);
@@ -201,6 +213,20 @@ describe('POST /api/auth/demo', () => {
 
       const features = await call('get', '/users/me/features', visitor);
       expect(features.body.features).toMatchObject({ plan: 'max', showAds: false, canDownload: true });
+   });
+
+   it('tells the visitor when the account ends, and changes nothing for others', async () => {
+      const visitor = await startDemo();
+      const real = await createRealUser();
+      const getUser = async ({ cookie }) => (await call('get', '/users/me', { cookie })).body.user;
+      const read = async ({ id }) => JSON.parse(JSON.stringify(await User.findById(id)));
+
+      const { createdAt, ...demo } = await read(visitor);
+      const demoEndsAt = new Date(Date.parse(createdAt) + 7 * DAY_MS).toISOString();
+      expect(await getUser(visitor)).toEqual({ ...demo, createdAt, demoEndsAt });
+
+      expect(Object.keys(await getUser(real))).not.toContain('demoEndsAt');
+      expect(await getUser(real)).toEqual(await read(real));
    });
 
    it('does not offer private or deleted songs', async () => {
@@ -290,8 +316,9 @@ describe('the Artist Studio of a demo account', () => {
 
       const { music } = (await uploadSong(artist).field('visibility', 'public')).body;
       const { album } = (await makeAlbum(artist, music._id)).body;
+      const { playlist } = (await makePlaylist(artist)).body;
 
-      expect([music.visibility, album.visibility]).toEqual(['public', 'public']);
+      expect([music.visibility, album.visibility, playlist.isPublic]).toEqual(['public', 'public', true]);
    });
 
    it('is invisible for everybody else', async () => {
@@ -325,7 +352,7 @@ describe('the Artist Studio of a demo account', () => {
          [404, 'post', '/likes/like', { songId: music._id }],
          [200, 'get', '/likes/user'],
          [403, 'post', '/playlists/add-song', { playlistId: theirs._id, songId: music._id }],
-         [200, 'get', `/playlists/${playlist._id}`],
+         [403, 'get', `/playlists/${playlist._id}`],
          [200, 'get', '/notifications']
       ];
       for (const [status, method, path, body] of requests) {
@@ -333,8 +360,7 @@ describe('the Artist Studio of a demo account', () => {
 
          expect({ path, status: res.status }).toEqual({ path, status });
          expect(res.text).not.toMatch(/garage|take\.mp3/i);
-         // A playlist can be shared with a link, so there stands who made it.
-         if (path !== `/playlists/${playlist._id}`) expect(res.text).not.toContain(visitor.username);
+         expect(res.text).not.toContain(visitor.username);
       }
 
       // The visitor sees it in all these places.
@@ -343,6 +369,21 @@ describe('the Artist Studio of a demo account', () => {
       expect((await call('post', '/queue/add', visitor).send({ songId: music._id })).status).toBe(200);
       expect((await call('post', '/likes/like', visitor).send({ songId: music._id })).status).toBe(201);
       expect((await call('post', `/music/play/${music._id}`, visitor)).status).toBe(200);
+   });
+
+   it('has only private playlists, whatever the visitor sends', async () => {
+      await seedSongs(4);
+      const visitor = await startDemo();
+
+      const { playlist } = (await makePlaylist(visitor).field('isPublic', 'true')).body;
+      await call('post', '/playlists', visitor).send({ title: 'As JSON', isPublic: true }).expect(201);
+      await call('post', '/playlists', visitor).send({ title: 'Not said' }).expect(201);
+      await call('put', `/playlists/${playlist._id}`, visitor).send({ title: 'New name', isPublic: true }).expect(200);
+
+      // The two of the start and the three from here.
+      const playlists = await Playlist.find({ user: visitor.id });
+      expect(playlists.map(({ isPublic }) => isPublic)).toEqual(Array(5).fill(false));
+      await call('get', `/playlists/${playlist._id}`, visitor).expect(200);
    });
 
    it('tells only the visitor about an upload', async () => {
@@ -397,6 +438,50 @@ describe('the files of a demo account', () => {
       expect(usedFolders()).toEqual(['avatars', 'songs', 'covers', 'covers', 'playlist-covers']);
    });
 
+   it.each([
+      ['a song', 'songs', (visitor) => uploadSong(visitor)],
+      ['a song with a cover', 'songs', (visitor) => addCover(uploadSong(visitor))],
+      ['the cover of a playlist', 'playlist-covers', (visitor) => addCover(makePlaylist(visitor))]
+   ])('are not saved for %s when the account goes during the upload', async (name, folder, send) => {
+      const visitor = await startDemo();
+      const upload = mockUpload.getMockImplementation();
+      mockUpload.mockImplementationOnce(async (file) => {
+         await User.deleteOne({ _id: visitor.id });
+         return upload(file);
+      });
+
+      const res = await send(visitor);
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe('This account no longer exists');
+      // No file came into the folders of everybody.
+      expect(usedFolders()).toEqual([`/demo/${visitor.id}/${folder}`]);
+      expect(await countData(visitor.id)).toMatchObject({ songs: 0, playlists: 0 });
+   });
+
+   it('cannot be sent as an address or as text, also not by real people', async () => {
+      const artist = await createRealArtist();
+      const visitor = await startDemo();
+      const { music } = (await uploadSong(artist)).body;
+      const { music: demoSong } = (await uploadSong(visitor)).body;
+      mockUpload.mockClear();
+
+      for (const [account, songId] of [[artist, music._id], [visitor, demoSong._id]]) {
+         for (const cover of [
+            { url: 'https://tracker.example.net/pixel.gif' },
+            { buffer: '<script>alert(1)</script>', originalname: 'page.html' }
+         ]) {
+            const title = `Cover ${Object.keys(cover)[0]}`;
+            const made = await call('post', '/playlists', account).send({ title, cover }).expect(201);
+            const changed = await call('put', `/playlists/${made.body.playlist._id}`, account).send({ cover }).expect(200);
+            const album = await call('post', '/music/album', account).send({ title, musics: [songId], cover }).expect(201);
+
+            expect([made.body.playlist, changed.body.playlist, album.body.album].map(({ coverUrl }) => coverUrl)).toEqual(['', '', '']);
+         }
+      }
+      expect(mockUpload).not.toHaveBeenCalled();
+   });
+
    it('must be real images, also where the browser is believed', async () => {
       const visitor = await startDemo();
 
@@ -441,6 +526,16 @@ describe('the room of a demo account', () => {
       expect(mockUpload).toHaveBeenCalledTimes(12);
    });
 
+   it('has no second round while the account lives', async () => {
+      const visitor = await startDemo();
+      await uploadAvatar(visitor).expect(200);
+
+      const { demoEndsAt } = (await call('get', '/users/me', visitor)).body.user;
+      const { expiresAt } = await RequestCount.findById(`demo-upload:${visitor.id}`);
+
+      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(Date.parse(demoEndsAt));
+   });
+
    it('is not used up by requests that store no file', async () => {
       const visitor = await startDemo();
       const { music } = (await uploadSong(visitor)).body;
@@ -450,7 +545,34 @@ describe('the room of a demo account', () => {
       await call('patch', `/music/${music._id}`, visitor).send({ title: 'New name' }).expect(200);
       await addCover(call('post', '/playlists', visitor)).expect(400); // no title
 
-      expect(await RequestCount.find({}).lean()).toMatchObject([{ _id: `demo-upload:${visitor.id}`, count: 1 }]);
+      expect(await RequestCount.find({}).sort('_id').lean()).toMatchObject([
+         { _id: 'demo-upload-total:all', count: 1 },
+         { _id: `demo-upload:${visitor.id}`, count: 1 }
+      ]);
+   });
+
+   it('is not used up by files that are refused, in all eight ways to send one', async () => {
+      const visitor = await startDemo();
+      const { music } = (await uploadSong(visitor)).body;
+      const { album } = (await makeAlbum(visitor, music._id)).body;
+      const { playlist } = (await makePlaylist(visitor)).body;
+      const before = await RequestCount.find({}).lean();
+      mockUpload.mockClear();
+
+      const ways = [
+         () => uploadAvatar(visitor, 'gif'),
+         () => uploadSong(visitor, 'gif'),
+         () => addCover(uploadSong(visitor), 'gif'),
+         () => addCover(call('patch', `/music/${music._id}`, visitor), 'gif'),
+         () => addCover(makeAlbum(visitor, music._id), 'gif'),
+         () => addCover(call('patch', `/music/albums/${album._id}`, visitor), 'gif'),
+         () => addCover(makePlaylist(visitor, 'Second mix'), 'gif'),
+         () => addCover(call('put', `/playlists/${playlist._id}`, visitor), 'gif')
+      ];
+      for (const send of ways) expect((await send()).status).toBe(400);
+
+      expect(await RequestCount.find({}).lean()).toEqual(before);
+      expect(mockUpload).not.toHaveBeenCalled();
    });
 
    it('is one for each visitor, and real people have no such limit', async () => {
@@ -464,6 +586,57 @@ describe('the room of a demo account', () => {
       for (let index = 0; index < 13; index += 1) await uploadAvatar(real).expect(200);
 
       expect(await RequestCount.exists({ _id: `demo-upload:${real.id}` })).toBeNull();
+   });
+});
+
+describe('the room of all demo accounts together', () => {
+   const TOTAL = 'demo-upload-total:all';
+   const fill = (count) => RequestCount.create({ _id: TOTAL, count, expiresAt: new Date(Date.now() + HOUR_MS) });
+   const countOf = async (id) => (await RequestCount.findById(id))?.count;
+
+   it('is 100 files, and a refused request takes no place', async () => {
+      await fill(97);
+      const [first, second] = [await startDemo(), await startDemo()];
+
+      await addCover(uploadSong(first)).expect(201);
+      // One place is left. Two files do not fit, but one still does.
+      await addCover(uploadSong(second)).expect(429);
+      await uploadAvatar(second).expect(200);
+
+      const full = await uploadAvatar(second);
+      expect(full.status).toBe(429);
+      expect(full.body).toEqual({
+         success: false,
+         message: 'The demo has no more room for files today. Try again tomorrow, or create a free account.'
+      });
+      expect(mockUpload).toHaveBeenCalledTimes(3);
+      expect(await countOf(TOTAL)).toBe(100);
+      expect(await countOf(`demo-upload:${second.id}`)).toBe(1);
+
+      // Real people do not notice it.
+      await uploadAvatar(await createRealUser()).expect(200);
+      expect(await countOf(TOTAL)).toBe(100);
+   });
+
+   it('holds when many requests come at the same moment', async () => {
+      await fill(95);
+      const visitors = [await startDemo(), await startDemo()];
+
+      const answers = await Promise.all(Array.from({ length: 20 }, (_, index) => uploadAvatar(visitors[index % 2])));
+
+      const statuses = answers.map(({ status }) => status).sort();
+      expect(statuses).toEqual([...Array(5).fill(200), ...Array(15).fill(429)]);
+      expect(mockUpload).toHaveBeenCalledTimes(5);
+      expect(await countOf(TOTAL)).toBe(100);
+      const own = await Promise.all(visitors.map(({ id }) => countOf(`demo-upload:${id}`)));
+      expect(own[0] + own[1]).toBe(5);
+   });
+
+   it('is new after 24 hours', async () => {
+      await uploadAvatar(await startDemo()).expect(200);
+
+      const { expiresAt } = await RequestCount.findById(TOTAL);
+      expect(Math.abs(expiresAt - Date.now() - DAY_MS)).toBeLessThan(HOUR_MS);
    });
 });
 
@@ -521,7 +694,7 @@ describe('what a demo account may not do', () => {
 });
 
 describe('cleaning up', () => {
-   it('removes demo accounts after a day with all their data, and nothing else', async () => {
+   it('removes demo accounts after 7 days with all their data, and nothing else', async () => {
       const [song] = await seedSongs(4);
       const old = await startDemo();
       const young = await startDemo();
@@ -530,8 +703,8 @@ describe('cleaning up', () => {
       await uploadSong(young).expect(201);
       await call('post', '/queue/add', old).send({ songId: song._id });
       await Notification.create({ recipientId: old.id, type: 'admin_alert', title: 'Hello', message: 'Hello' });
-      await makeOlder(old.id, 25);
-      await makeOlder(young.id, 23);
+      await makeOlder(old.id, TOO_OLD);
+      await makeOlder(young.id, TOO_OLD - 2);
 
       const real = await createRealArtist();
       const { music: realSong } = (await uploadSong(real)).body;
@@ -581,7 +754,7 @@ describe('cleaning up', () => {
    ])('finds %s', async (name, upload) => {
       const old = await startDemo();
       await upload(old);
-      await makeOlder(old.id, 25);
+      await makeOlder(old.id, TOO_OLD);
 
       await startDemo();
 
@@ -592,7 +765,7 @@ describe('cleaning up', () => {
    it('deletes the files first and the account last', async () => {
       const old = await startDemo();
       await uploadSong(old).expect(201);
-      await makeOlder(old.id, 25);
+      await makeOlder(old.id, TOO_OLD);
       const before = await countData(old.id);
 
       let whileDeletingFiles;
@@ -612,36 +785,50 @@ describe('cleaning up', () => {
       const old = await startDemo();
       const other = await startDemo();
       await uploadSong(old).expect(201);
-      await makeOlder(old.id, 25);
-      await makeOlder(other.id, 25);
+      await makeOlder(old.id, TOO_OLD);
+      await makeOlder(other.id, TOO_OLD);
       const before = await countData(old.id);
-      const warn = jest.spyOn(logger, 'warn');
+      const error = jest.spyOn(logger, 'error');
       mockDeleteFolder.mockRejectedValueOnce(new Error('ImageKit is away'));
 
       await startDemo();
 
       expect(await countData(old.id)).toEqual(before);
       expect((await countData(other.id)).users).toBe(0);
-      expect(warn).toHaveBeenCalledWith(
+      expect(error).toHaveBeenCalledWith(
          expect.objectContaining({ userId: old.id, err: expect.any(Error) }),
          'The files of a demo account could not be deleted'
       );
-      warn.mockRestore();
+      error.mockRestore();
 
       await startDemo();
       expect((await countData(old.id)).users).toBe(0);
    });
 
+   it('finishes every account on its own, a slow folder does not hold up the others', async () => {
+      const [old, slow] = [await startDemo(), await startDemo()];
+      for (const account of [old, slow]) {
+         await uploadAvatar(account).expect(200);
+         await makeOlder(account.id, TOO_OLD);
+      }
+      let isOldThere = true;
+      mockDeleteFolder.mockImplementation(async ({ folderPath }) => {
+         if (!folderPath.endsWith(slow.id)) return;
+         for (let tries = 0; tries < 60 && isOldThere; tries += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            isOldThere = Boolean(await User.exists({ _id: old.id }));
+         }
+      });
+
+      await startDemo();
+
+      expect(isOldThere).toBe(false);
+   });
+
    it('deletes the files of 5 accounts at one start, the others wait', async () => {
-      const [day, hour] = [24 * HOUR_MS, HOUR_MS];
-      await User.insertMany(Array.from({ length: 9 }, (_, index) => ({
-         username: `demo_old_${index}`,
-         email: `demo_old_${index}@demo.invalid`,
-         isDemo: true,
-         avatar: index < 7 ? 'https://ik.example.com/me.png' : '',
-         createdAt: new Date(Date.now() - 2 * day - index * hour)
-      })));
-      const countOld = () => User.countDocuments({ username: /^demo_old_/ });
+      await makeOldAccounts(7, { avatar: 'https://ik.example.com/me.png' });
+      await makeOldAccounts(2);
+      const countOld = () => User.countDocuments({ username: /^old_/ });
 
       await startDemo();
       expect(mockDeleteFolder).toHaveBeenCalledTimes(5);
@@ -650,5 +837,128 @@ describe('cleaning up', () => {
       await startDemo();
       expect(mockDeleteFolder).toHaveBeenCalledTimes(7);
       expect(await countOld()).toBe(0);
+   });
+
+   it('goes on when the files of many accounts can never be deleted', async () => {
+      const stuck = (await makeOldAccounts(51, { avatar: 'https://ik.example.com/me.png' })).map(({ id }) => `/demo/${id}`);
+      mockDeleteFolder.mockImplementation(async ({ folderPath }) => {
+         if (stuck.includes(folderPath)) throw new Error('No permission');
+      });
+      // They come behind the others, because they are not as old.
+      const [good, empty] = [await startDemo(), await startDemo()];
+      await uploadAvatar(good).expect(200);
+      await makeOlder(good.id, TOO_OLD);
+      await makeOlder(empty.id, TOO_OLD);
+
+      await startDemo();
+      expect((await countData(empty.id)).users).toBe(0);
+
+      // Which five come next is a matter of chance, so the test helps it a little.
+      const chance = jest.spyOn(Math, 'random').mockReturnValue(0.99);
+      await startDemo();
+      chance.mockRestore();
+      expect((await countData(good.id)).users).toBe(0);
+   });
+});
+
+describe('folders at ImageKit without an account', () => {
+   const newId = () => String(new User()._id);
+   const makeFolder = (name, hours = TOO_OLD) => ({
+      name,
+      createdAt: new Date(Date.now() - hours * HOUR_MS).toISOString()
+   });
+
+   // The clean-up only looks for them when it has found an old account.
+   const cleanUp = async (folders) => {
+      await makeOldAccounts(1);
+      mockListFolders.mockResolvedValueOnce(folders);
+      return startDemo();
+   };
+
+   it('are deleted, and before that the data that was saved too late', async () => {
+      const id = newId();
+      await Music.create({ title: 'Too late', artist: id, fileId: 'late', filePath: `/demo/${id}/songs/late.mp3` });
+      let whileDeletingFiles;
+      mockDeleteFolder.mockImplementation(async () => { whileDeletingFiles = await countData(id); });
+
+      await cleanUp([makeFolder(id)]);
+
+      expect(deletedFolders()).toEqual([`/demo/${id}`]);
+      expect(whileDeletingFiles.songs).toBe(0);
+   });
+
+   it('stay when the name is not exactly a user ID', async () => {
+      // In capital letters it still finds the data of this artist.
+      const artist = await createRealUser({
+         _id: 'abcdefabcdefabcdefabcdef',
+         role: 'artist',
+         artistVerification: { status: 'approved', isVerified: true }
+      });
+      await uploadSong(artist).expect(201);
+      const before = await countData(artist.id);
+
+      const names = ['', undefined, null, '.', '..', 'covers', newId().slice(1), `${newId()}0`, `${newId()}/..`, `${newId()}\n`, artist.id.toUpperCase()];
+      const good = newId();
+      await cleanUp([...names, good].map((name) => makeFolder(name)));
+
+      // They also do not stop the others.
+      expect(deletedFolders()).toEqual([`/demo/${good}`]);
+      expect(await countData(artist.id)).toEqual(before);
+   });
+
+   it('stay as long as a demo can live, or when nobody knows how old they are', async () => {
+      await cleanUp([
+         makeFolder(newId(), TOO_OLD - 2),
+         { name: newId() },
+         { name: newId(), createdAt: null },
+         { name: newId(), createdAt: '' },
+         { name: newId(), createdAt: 'long ago' }
+      ]);
+
+      expect(mockDeleteFolder).not.toHaveBeenCalled();
+   });
+
+   it('are not those of a living account', async () => {
+      const [visitor, real] = [await startDemo(), await createRealArtist()];
+      for (const account of [visitor, real]) await uploadSong(account).expect(201);
+      const read = () => Promise.all([visitor, real].map(({ id }) => countData(id)));
+      const before = await read();
+
+      await cleanUp([makeFolder(visitor.id), makeFolder(real.id)]);
+
+      expect(mockDeleteFolder).not.toHaveBeenCalled();
+      expect(await read()).toEqual(before);
+   });
+
+   it('go 5 at one start', async () => {
+      await cleanUp(Array.from({ length: 8 }, () => makeFolder(newId())));
+
+      expect(new Set(deletedFolders()).size).toBe(5);
+   });
+
+   it('never stop a visitor who starts the demo', async () => {
+      const error = jest.spyOn(logger, 'error');
+      const [first, second] = [newId(), newId()];
+
+      mockDeleteFolder.mockRejectedValueOnce(new Error('ImageKit is away'));
+      await cleanUp([makeFolder(first), makeFolder(second)]);
+      expect(deletedFolders().sort()).toEqual([`/demo/${first}`, `/demo/${second}`].sort());
+      expect(error).toHaveBeenCalledTimes(1);
+
+      await makeOldAccounts(1);
+      mockListFolders.mockRejectedValueOnce(new Error('ImageKit is away'));
+      await startDemo();
+      expect(error).toHaveBeenLastCalledWith(
+         { err: expect.any(Error) },
+         'The leftover files of old demo accounts could not be deleted'
+      );
+      error.mockRestore();
+   });
+
+   it('are not looked for while no account is old', async () => {
+      await startDemo();
+      await startDemo();
+
+      expect(mockListFolders).not.toHaveBeenCalled();
    });
 });

@@ -1,11 +1,11 @@
 const { body } = require('express-validator');
+const Album = require('../models/album.model');
+const { titleRule } = require('./title.validator');
+
+const LONGEST_TITLE = 100;
 
 const createAlbumValidation = [
-   body('title')
-      .notEmpty()
-      .withMessage('Album title is required')
-      .isLength({ min: 2, max: 100 })
-      .withMessage('Album title must be 2-100 characters'),
+   titleRule(body('title'), LONGEST_TITLE),
 
    body('musics')
       .custom((value) => {
@@ -33,10 +33,9 @@ const createAlbumValidation = [
 ];
 
 const updateAlbumValidation = [
-   body('title')
-      .optional()
-      .isLength({ min: 2, max: 100 })
-      .withMessage('Album title must be 2-100 characters'),
+   titleRule(body('title').optional(), LONGEST_TITLE, (title, req) => (
+      Album.exists({ _id: req.params.albumId, title })
+   )),
    body('visibility')
       .optional()
       .isIn(['public', 'private'])

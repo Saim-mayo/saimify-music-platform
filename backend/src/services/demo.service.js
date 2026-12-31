@@ -4,7 +4,7 @@ const logger = require('../config/logger');
 const { getPlans } = require('../config/plans');
 const { generateAccessToken } = require('../utils/token');
 const { createTokenFamily } = require('../utils/tokenStore');
-const { deleteDemoFolder } = require('./storage.service');
+const { listDemoFolders, deleteDemoFolder } = require('./storage.service');
 const User = require('../models/user.model');
 const Music = require('../models/music.model');
 const Album = require('../models/album.model');
@@ -55,43 +55,83 @@ const findAccountsWithFiles = async (ids) => {
   return new Set(found.flat().map(String));
 };
 
-// Returns the accounts that still have files. They wait for the next start.
-const removeFiles = async (ids) => {
-  const waiting = await findAccountsWithFiles(ids);
+// A few of the user IDs, beginning anywhere. A folder that cannot be deleted
+// comes back at every start and must not block the others.
+const pickSome = (ids) => {
+  const start = Math.floor(Math.random() * ids.length);
+  return [...ids.slice(start), ...ids.slice(0, start)].slice(0, MAX_WITH_FILES_AT_ONCE);
+};
 
-  await Promise.all([...waiting].slice(0, MAX_WITH_FILES_AT_ONCE).map(async (id) => {
-    try {
-      await deleteDemoFolder(id);
-      waiting.delete(id);
-    } catch (err) {
-      logger.warn({ err, userId: id }, 'The files of a demo account could not be deleted');
-    }
-  }));
+const removeFiles = async (id) => {
+  try {
+    await deleteDemoFolder(id);
+    return true;
+  } catch (err) {
+    logger.error({ err, userId: id }, 'The files of a demo account could not be deleted');
+    return false;
+  }
+};
 
-  return waiting;
+const removeData = (ids) => Promise.all(
+  OWN_DATA.map(([Model, field]) => Model.deleteMany({ [field]: { $in: ids } }))
+);
+
+// The accounts go last. If something fails, the next start finds them again.
+const removeAccounts = async (ids) => {
+  await removeData(ids);
+  await User.deleteMany({ _id: { $in: ids }, isDemo: true });
+};
+
+// Folders without an account, for example of an upload that ended after its
+// account was deleted.
+const findLeftovers = async () => {
+  const endOfLife = Date.now() - limits.demoLifetimeMs;
+  const ids = (await listDemoFolders())
+    // A second copy of the app can use the same ImageKit with a database of
+    // its own. Its visitors are not in ours, so the age has to protect them.
+    // Without a date the folder stays.
+    .filter(({ createdAt }) => Date.parse(createdAt) < endOfLife)
+    .map(({ name }) => name)
+    // "/demo/" and an empty name would be the folder of everybody. Capital
+    // letters would find the data of another account.
+    .filter((name) => /^[0-9a-f]{24}$/.test(name));
+
+  const accounts = new Set((await User.distinct('_id', { _id: { $in: ids } })).map(String));
+  return ids.filter((id) => !accounts.has(id));
+};
+
+const removeLeftovers = async () => {
+  try {
+    await Promise.all(pickSome(await findLeftovers()).map(async (id) => {
+      // The folder goes last, because nothing else tells of this account.
+      await removeData([id]);
+      await removeFiles(id);
+    }));
+  } catch (err) {
+    logger.error({ err }, 'The leftover files of old demo accounts could not be deleted');
+  }
 };
 
 const removeOldDemoAccounts = async () => {
-  const [oldest, count] = await Promise.all([
-    User.find({ isDemo: true }).sort({ createdAt: 1 }).limit(MAX_REMOVED_AT_ONCE).select('createdAt').lean(),
-    User.countDocuments({ isDemo: true })
-  ]);
+  // All of them and not only the oldest: those whose files cannot be deleted
+  // would be in front for ever.
+  const accounts = await User.find({ isDemo: true }).sort({ createdAt: 1 }).select('createdAt').lean();
 
   const endOfLife = Date.now() - limits.demoLifetimeMs;
-  const tooMany = count - limits.demoMaxAccounts + 1; // + 1: room for the new one
-  const old = oldest
+  const tooMany = accounts.length - limits.demoMaxAccounts + 1; // + 1: room for the new one
+  const old = accounts
     .filter((user, index) => user.createdAt.getTime() < endOfLife || index < tooMany)
-    .map((user) => user._id);
+    .map((user) => String(user._id));
   if (!old.length) return;
 
-  // The files go first, because only the data tells that there are any.
-  const waiting = await removeFiles(old);
-  const ids = old.filter((id) => !waiting.has(String(id)));
+  const withFiles = await findAccountsWithFiles(old);
+  await Promise.all(pickSome([...withFiles]).map(async (id) => {
+    // The files go first, because only the data tells that there are any.
+    if (await removeFiles(id)) await removeAccounts([id]);
+  }));
+  await removeAccounts(old.filter((id) => !withFiles.has(id)).slice(0, MAX_REMOVED_AT_ONCE));
 
-  await Promise.all(OWN_DATA.map(([Model, field]) => Model.deleteMany({ [field]: { $in: ids } })));
-  // The accounts go last. If something above fails, the next start finds
-  // them again.
-  await User.deleteMany({ _id: { $in: ids }, isDemo: true });
+  await removeLeftovers();
 };
 
 const createDemoUser = () => {
@@ -137,8 +177,8 @@ const addDemoContent = async (userId) => {
 
   await Promise.all([
     Playlist.insertMany([
-      { user: userId, title: 'Weekend mix', songs: songs.slice(0, half) },
-      { user: userId, title: 'For the evening', songs: songs.slice(half) }
+      { user: userId, title: 'Weekend mix', isPublic: false, songs: songs.slice(0, half) },
+      { user: userId, title: 'For the evening', isPublic: false, songs: songs.slice(half) }
     ]),
     Like.insertMany(songs.slice(0, 4).map((song) => ({ user: userId, song }))),
     History.insertMany(songs.slice(0, 6).map((song, index) => ({

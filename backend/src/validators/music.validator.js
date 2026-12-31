@@ -1,18 +1,18 @@
 const { body } = require('express-validator');
 const { param } = require('express-validator');
+const Music = require('../models/music.model');
+const { titleRule } = require('./title.validator');
+
+const LONGEST_TITLE = 120;
+
 const createSongValidation = [
-   body('title')
-      .notEmpty()
-      .withMessage('Title is required')
-      .isLength({ min: 2, max: 120 })
-      .withMessage('Title must be between 2 and 120 characters')
+   titleRule(body('title'), LONGEST_TITLE)
 ];
 
 const updateSongValidation = [
-   body('title')
-      .optional()
-      .isLength({ min: 2, max: 120 })
-      .withMessage('Title must be between 2 and 120 characters'),
+   titleRule(body('title').optional(), LONGEST_TITLE, (title, req) => (
+      Music.exists({ _id: req.params.songId, title })
+   )),
    body('visibility')
       .optional()
       .isIn(['public', 'private', 'unlisted'])

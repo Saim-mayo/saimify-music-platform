@@ -1,13 +1,16 @@
 const { body } = require('express-validator');
 
+// For the registration and for a new name in the profile.
+const usernameRule = (chain) => chain
+   .trim()
+   .isLength({ min: 3, max: 20 })
+   .withMessage('Username must be between 3 and 20 characters')
+   // ISSUE 14 FIX: Restrict username to alphanumeric, dots, hyphens, and underscores
+   .matches(/^[a-zA-Z0-9_.-]+$/)
+   .withMessage('Username can only contain letters, numbers, dots, hyphens, and underscores');
+
 const registerValidation = [
-   body('username')
-      .trim()
-      .isLength({ min: 3, max: 20 })
-      .withMessage('Username must be between 3 and 20 characters')
-      // ISSUE 14 FIX: Restrict username to alphanumeric, dots, hyphens, and underscores
-      .matches(/^[a-zA-Z0-9_.-]+$/)
-      .withMessage('Username can only contain letters, numbers, dots, hyphens, and underscores'),
+   usernameRule(body('username')),
 
    body('email')
       .isEmail()
@@ -72,6 +75,7 @@ const resendVerificationValidation = [
 ];
 
 module.exports = {
+   usernameRule,
    registerValidation,
    loginValidation,
    forgotPasswordValidation,

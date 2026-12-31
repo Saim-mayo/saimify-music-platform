@@ -5,6 +5,7 @@ const AppError = require('../utils/appError');
 
 const playlistController = require('../controllers/playlist.controller');
 const authMiddleware = require('../middlewares/auth.middleware');
+const { keepDemoPrivate } = require('../middlewares/demo.middleware');
 const { demoUploadLimiter } = require('../middlewares/rateLimit.middleware');
 const validate = require('../middlewares/validate.middleware');
 const {
@@ -41,7 +42,7 @@ const upload = multer({
  *             type: object
  *             required: [title]
  *             properties:
- *               title: { type: string, minLength: 2 }
+ *               title: { type: string, minLength: 2, maxLength: 100 }
  *               isPublic: { type: boolean }
  *               cover: { type: string, format: binary, description: "Optional playlist cover image" }
  *         application/json:
@@ -49,7 +50,7 @@ const upload = multer({
  *             type: object
  *             required: [title]
  *             properties:
- *               title: { type: string }
+ *               title: { type: string, minLength: 2, maxLength: 100 }
  *               isPublic: { type: boolean }
  *     responses:
  *       201: { description: Playlist created }
@@ -60,6 +61,7 @@ router.post(
    '/',
    authMiddleware,
    upload.fields([{ name: 'cover', maxCount: 1 }]),
+   keepDemoPrivate,
    createPlaylistValidator,
    validate,
    demoUploadLimiter,
@@ -155,7 +157,7 @@ router.get('/user', authMiddleware, playlistController.getMyPlaylists);
  *       404: { description: Playlist not found }
  */
 // 📄 get by id
-router.put('/:playlistId', authMiddleware, upload.fields([{ name: 'cover', maxCount: 1 }]), updatePlaylistValidator, validate, demoUploadLimiter, playlistController.updatePlaylist);
+router.put('/:playlistId', authMiddleware, upload.fields([{ name: 'cover', maxCount: 1 }]), keepDemoPrivate, updatePlaylistValidator, validate, demoUploadLimiter, playlistController.updatePlaylist);
 router.get('/:playlistId', authMiddleware,playlistIdParamValidator,validate, playlistController.getPlaylistById);
 
 /**

@@ -7,6 +7,7 @@ const AdminActionLog = require('../models/adminActionLog.model');
 const musicModel = require('../models/music.model');
 const albumModel = require('../models/album.model');
 const Playlist = require('../models/playlist.model');
+const Payment = require('../models/payment.model');
 const { logAdminAction } = require('../services/adminAudit.service');
 const { cancelStripeSubscription } = require('../services/stripe.service');
 const { createNotification } = require('../services/notification.service');
@@ -445,6 +446,33 @@ const cancelUserSubscription = asyncHandler(async (req, res) => {
    });
 });
 
+// The payments of everybody. The user sees only their own ones, see payment.controller.js.
+const listPayments = asyncHandler(async (req, res) => {
+   const page = Math.max(parseInt(req.query.page) || 1, 1);
+   const limit = Math.max(parseInt(req.query.limit) || 20, 1);
+
+   const [payments, total] = await Promise.all([
+      Payment.find()
+         .select('userId plan billingInterval amount currency status createdAt')
+         .populate('userId', 'username email')
+         .sort({ createdAt: -1 })
+         .skip((page - 1) * limit)
+         .limit(limit)
+         .lean(),
+      Payment.countDocuments()
+   ]);
+
+   return res.status(200).json({
+      success: true,
+      pagination: {
+         totalItems: total,
+         currentPage: page,
+         totalPages: Math.ceil(total / limit)
+      },
+      payments: payments.map(({ userId, ...payment }) => ({ ...payment, user: userId }))
+   });
+});
+
 const getAdminSongs = asyncHandler(async (req, res) => {
    const page = Math.max(parseInt(req.query.page) || 1, 1);
    const limit = Math.max(parseInt(req.query.limit) || 20, 1);
@@ -590,6 +618,7 @@ module.exports = {
    unbanUser,
    getAuditLog,
    cancelUserSubscription,
+   listPayments,
    getAdminSongs,
    getAdminAlbums,
    getAdminPlaylists,

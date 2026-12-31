@@ -8,7 +8,7 @@ const planAdminController = require('../controllers/planAdmin.controller');
 const {
     adminLimiter
 } = require("../middlewares/rateLimit.middleware");
-const { sendAnnouncementValidator } = require('../validators/notification.validator');
+const { sendAnnouncementValidator, reasonValidator } = require('../validators/notification.validator');
 const { playlistIdParamValidator } = require('../validators/playlist.validator');
 const validate = require('../middlewares/validate.middleware');
 const { reconcileSubscriptions } = require('../services/subscriptionReconciliation.service');
@@ -119,7 +119,7 @@ router.patch('/artists/:userId/approve', adminController.approveArtist);
  *       400: { description: Artist request not pending }
  *       404: { description: User not found }
  */
-router.patch('/artists/:userId/reject', adminController.rejectArtist);
+router.patch('/artists/:userId/reject', reasonValidator, validate, adminController.rejectArtist);
 
 // =====================================
 // USER MANAGEMENT
@@ -143,7 +143,7 @@ router.patch('/artists/:userId/reject', adminController.rejectArtist);
  *       404: { description: User not found }
  *       409: { description: User is already banned }
  */
-router.patch('/users/:userId/ban', adminController.banUser);
+router.patch('/users/:userId/ban', reasonValidator, validate, adminController.banUser);
 
 /**
  * @openapi
@@ -214,6 +214,26 @@ router.get('/audit-log', adminController.getAuditLog);
  *       404: { description: User or subscription not found }
  */
 router.patch('/users/:userId/subscription/cancel', adminController.cancelUserSubscription);
+
+/**
+ * @openapi
+ * /admin/payments:
+ *   get:
+ *     summary: List the payments of all users, newest first (admin only)
+ *     tags: [Admin]
+ *     security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 20 }
+ *     responses:
+ *       200: { description: Paginated list of payments }
+ *       403: { description: Admin only }
+ */
+router.get('/payments', adminController.listPayments);
 
 // =====================================
 // PLAN CATALOG (manual Stripe resync — recovery path, see planAdmin.controller.js)

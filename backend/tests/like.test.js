@@ -144,6 +144,26 @@ describe('POST /api/likes/unlike', () => {
    });
 });
 
+describe('GET /api/likes/user', () => {
+   it('leaves out a song that has become private, until it is public again', async () => {
+      const { user: artist } = await createAuthedUser({ role: 'artist' });
+      const { cookie, user } = await createAuthedUser();
+      const hidden = await createSong(artist._id, { title: 'Hidden', visibility: 'private' });
+      const own = await createSong(user._id, { title: 'Own', visibility: 'private' });
+      const open = await createSong(artist._id, { title: 'Open' });
+      await Like.insertMany([hidden, own, open].map((song) => ({ user: user._id, song: song._id })));
+
+      const titles = async () => {
+         const res = await request(app).get('/api/likes/user').set('Cookie', [cookie]);
+         return res.body.songs.map(({ title }) => title);
+      };
+
+      expect(await titles()).toEqual(['Own', 'Open']);
+      await Music.updateOne({ _id: hidden._id }, { visibility: 'public' });
+      expect(await titles()).toEqual(['Hidden', 'Own', 'Open']);
+   });
+});
+
 describe('GET /api/likes/likes/:songId', () => {
    it('rejects unauthenticated requests', async () => {
       const res = await request(app).get(

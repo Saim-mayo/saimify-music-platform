@@ -9,7 +9,7 @@ const durationMs = (envName, fallbackMinutes) => (
 
 const durationFromMs = (envName, fallbackMs) => positiveNumber(process.env[envName], fallbackMs);
 
-const demoLifetimeMs = durationFromMs('DEMO_LIFETIME_MS', 24 * 60 * 60 * 1000);
+const demoLifetimeMs = durationFromMs('DEMO_LIFETIME_MS', 7 * 24 * 60 * 60 * 1000);
 
 const limits = Object.freeze({
    trustProxyHops: positiveNumber(process.env.TRUST_PROXY_HOPS, 1),
@@ -38,6 +38,11 @@ const limits = Object.freeze({
    demoUpload: {
       windowMs: demoLifetimeMs,
       max: positiveNumber(process.env.DEMO_UPLOAD_MAX, 12),
+   },
+   // The files of all demo accounts together.
+   demoUploadTotal: {
+      windowMs: durationMs('DEMO_UPLOAD_TOTAL_WINDOW_MINUTES', 24 * 60),
+      max: positiveNumber(process.env.DEMO_UPLOAD_TOTAL_MAX, 100),
    },
    refresh: {
       windowMs: durationMs('REFRESH_RATE_LIMIT_WINDOW_MINUTES', 5),
