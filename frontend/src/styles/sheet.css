@@ -96,6 +96,7 @@
     width: min(400px, calc(100% - 32px));
     max-height: min(640px, calc(100% - 48px));
     border-radius: 20px;
+    overflow: clip; /* the blur of a bar at the lower edge would fill the round corners */
     box-shadow: inset 0 0 0 1px var(--glass-edge), 0 24px 60px rgb(0 0 0 / 0.45);
     transition: scale 200ms var(--motion-ease), opacity 160ms ease;
   }
