@@ -100,6 +100,7 @@ describe('AlbumDetail', () => {
 
   describe('the light of the room', () => {
     const light = () => document.documentElement.style.getPropertyValue('--song-h')
+    const lightOf = (genre) => String(tonesOfGenre(genre)[0][0])
 
     beforeEach(() => {
       showLight(tonesOfGenre()) // the lamp of an empty room
@@ -111,16 +112,16 @@ describe('AlbumDetail', () => {
       usePlayerStore.setState({ currentTrack: { _id: 'song-9', title: 'Waiting' }, isStageOpen: false })
       await open()
 
-      expect(light()).toBe('210')
+      expect(light()).toBe(lightOf('Lofi'))
     })
 
     it('belongs to the song as long as one is on the stage', async () => {
       usePlayerStore.setState({ currentTrack: { _id: 'song-9', title: 'On the stage' }, isStageOpen: true })
       await open()
-      expect(light()).toBe('62')
+      expect(light()).toBe(lightOf())
 
       await act(async () => usePlayerStore.setState({ isStageOpen: false }))
-      expect(light()).toBe('210')
+      expect(light()).toBe(lightOf('Lofi'))
     })
   })
 
