@@ -1,27 +1,33 @@
-// The panels of Home: one for each kind of song, in the order friends look for them.
-const PANELS = [
-  { genre: 'Pakistani', tone: 'green' },
-  { genre: 'Punjabi', tone: 'pink' },
-  { genre: 'Bollywood', tone: 'red' },
-  { genre: 'Sufi', tone: 'purple' },
-]
+// The kinds of songs on Home, in the order friends look for them.
+const KINDS = ['Pakistani', 'Punjabi', 'Bollywood', 'Sufi']
 
-// A panel with one song looks like a mistake, so such songs share the last panel.
-const SMALLEST_PANEL = 2
+// A kind with one song looks like a mistake, so such songs share the last place.
+const SMALLEST_KIND = 2
 
 export const groupByGenre = (songs = []) => {
-  const panels = []
+  const kinds = []
   const placed = new Set()
 
-  for (const { genre, tone } of PANELS) {
-    const list = songs.filter((song) => song?.genre === genre)
-    if (list.length < SMALLEST_PANEL) continue
+  for (const name of KINDS) {
+    const list = songs.filter((song) => song?.genre === name)
+    if (list.length < SMALLEST_KIND) continue
     list.forEach((song) => placed.add(song))
-    panels.push({ name: genre, tone, songs: list })
+    kinds.push({ name, songs: list })
   }
 
   const rest = songs.filter((song) => !placed.has(song))
-  if (rest.length) panels.push({ name: 'More songs', tone: 'teal', songs: rest })
+  if (rest.length) kinds.push({ name: 'More songs', songs: rest })
 
-  return panels
+  return kinds
+}
+
+/** Somebody who hears a song three times has it three times in the history, but once is enough. */
+export const withoutTwins = (songs = []) => {
+  const seen = new Set()
+  return songs.filter((song) => {
+    const id = song?._id
+    if (!id || seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
 }

@@ -1,281 +1,254 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { HistoryCard, Skeleton, Toast } from '@/components/common'
-import { Artwork } from '@/components/ui'
-import { useAuthStore, useSubscriptionStore } from '@/store'
+import { SongRow } from '@/components/song'
+import { Avatar, Icon, Sheet } from '@/components/ui'
+import { getArtistName, getTrackId } from '@/domain/media'
 import useProfileData from '@/features/profile/useProfileData'
-import { getApiErrorMessage } from '@/api'
-import useUserActions from '@/features/user/useUserActions'
+import { useAuthStore, useThemeStore } from '@/store'
 import { isAdmin, isArtistApproved } from '@/utils/authValidation'
+import { getPlanName } from '@/utils/planText'
 import { getRenewal } from '@/utils/renewal'
+import { dispatchErrorToast, showToast } from '@/utils/toast'
 
-const getInitialStatus = (profile) => {
-  const raw = profile?.artistVerification?.status || profile?.artistVerification?.state || ''
-  return String(raw || '').toLowerCase()
+const SHOWN = 5
+const LONG_NAME = 20
+const FROM = { label: 'Recently played', type: 'history' }
+const PICTURES = 'image/jpeg,image/png,image/webp' // what the server takes
+const WAITING = ['pending', 'pending_review', 'submitted', 'requested']
+
+const roleOf = (user) => {
+  if (isAdmin(user)) return 'Admin'
+  if (isArtistApproved(user)) return 'Approved artist'
+  return user.role === 'artist' ? 'Artist' : 'Listener'
 }
 
-export default function Profile() {
-  const [profileForm, setProfileForm] = useState({ username: '', bio: '' })
-  const [passwordForm, setPasswordForm] = useState({ password: '', confirmPassword: '' })
-  const [avatarFile, setAvatarFile] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState({ message: '', tone: 'info' })
-  const requestArtistAccess = useAuthStore((state) => state.requestArtistAccess)
-  const fetchMe = useAuthStore((state) => state.fetchMe)
-  const subscription = useSubscriptionStore((state) => state.subscription)
-  const loadSubscriptionStatus = useSubscriptionStore((state) => state.loadSubscriptionStatus)
-  const { profile, playlists, history, loading, error: loadError, reload } = useProfileData({ loadSubscriptionStatus })
-  const { setPassword, updateProfile, uploadAvatar } = useUserActions()
-  const navigate = useNavigate()
+const artistStatusOf = ({ artistVerification }) => String(artistVerification?.status || artistVerification?.state || '').toLowerCase()
 
-  useEffect(() => {
-    if (!profile) return
-    setProfileForm({ username: profile.username || '', bio: profile.bio || '' })
-  }, [profile])
-
-  const handleProfileSave = async (event) => {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      const payload = {
-        username: profileForm.username.trim(),
-        bio: profileForm.bio.trim(),
-      }
-      await updateProfile(payload)
-      const refreshedProfile = await fetchMe()
-      await reload()
-      setProfileForm({ username: refreshedProfile?.username || profileForm.username.trim(), bio: refreshedProfile?.bio || profileForm.bio.trim() })
-      setToast({ message: 'Profile updated.', tone: 'success' })
-    } catch (err) {
-      setToast({ message: getApiErrorMessage(err, 'Unable to update profile.'), tone: 'error' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleAvatarUpload = async (event) => {
-    event.preventDefault()
-    if (!avatarFile) {
-      setToast({ message: 'Choose an image first.', tone: 'error' })
-      return
-    }
-
-    setBusy(true)
-    try {
-      const formData = new FormData()
-      formData.append('avatar', avatarFile)
-      const data = await uploadAvatar(formData)
-      await fetchMe()
-      await reload()
-      setAvatarFile(null)
-      setToast({ message: data?.message || 'Avatar updated.', tone: 'success' })
-    } catch (err) {
-      setToast({ message: getApiErrorMessage(err, 'Unable to update avatar.'), tone: 'error' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handlePasswordSave = async (event) => {
-    event.preventDefault()
-    if (passwordForm.password !== passwordForm.confirmPassword) {
-      setToast({ message: 'Passwords do not match.', tone: 'error' })
-      return
-    }
-
-    setBusy(true)
-    try {
-      const data = await setPassword(passwordForm.password)
-      setPasswordForm({ password: '', confirmPassword: '' })
-      setToast({ message: data?.message || 'Password set successfully.', tone: 'success' })
-    } catch (err) {
-      setToast({ message: getApiErrorMessage(err, 'Unable to set password.'), tone: 'error' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleArtistRequest = async () => {
-    setBusy(true)
-    try {
-      const data = await requestArtistAccess()
-      await reload()
-      setToast({ message: data?.message || 'Artist request submitted.', tone: 'success' })
-    } catch (err) {
-      setToast({ message: getApiErrorMessage(err, 'Unable to submit the artist request.'), tone: 'error' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
+// "active" says nothing new beside the name of a plan, "past due" does.
+const billingText = (plan, subscription) => {
+  const status = String(subscription?.status || '')
   const renewal = getRenewal(subscription)
-  const artistStatus = getInitialStatus(profile)
-  const isArtist = isArtistApproved(profile)
-  const isPending = ['pending', 'pending_review', 'submitted', 'requested'].includes(artistStatus)
-  const roleLabel = isAdmin(profile) ? 'Admin' : profile?.role === 'artist' ? 'Artist' : 'Listener'
+  return [
+    plan,
+    ['', 'free', 'active'].includes(status) ? '' : status.replaceAll('_', ' '),
+    renewal ? `${renewal.label} ${renewal.date}` : '',
+  ].filter(Boolean).join(' · ')
+}
 
-  if (loading) {
-    return (
-      <div className="content-shell">
-        <section className="card auth-form-stack">
-          <Skeleton className="profile-skeleton" lines={4} />
-        </section>
-      </div>
-    )
+/** One line of the list. It leads to a page (to), opens a sheet (onOpen), does something (onClick) or only tells. */
+function Line({ icon, title, note, to, onOpen, onClick, disabled }) {
+  const inside = (
+    <>
+      <Icon name={icon} size={22} />
+      <span><strong>{title}</strong>{note ? <small>{note}</small> : null}</span>
+      {to || onOpen ? <Icon name="forward" size={18} /> : null}
+    </>
+  )
+  if (to) return <Link className="menu-item" to={to}>{inside}</Link>
+  if (onOpen || onClick) {
+    return <button type="button" className="menu-item" onClick={onOpen || onClick} disabled={disabled} aria-haspopup={onOpen ? 'dialog' : undefined}>{inside}</button>
   }
+  return <div className="menu-item is-still">{inside}</div>
+}
 
-  if (loadError) {
-    return <div className="content-shell"><div className="error-banner"><span>{loadError}</span><button type="button" className="btn btn-ghost btn-compact" onClick={() => window.location.reload()}>Retry</button></div></div>
+/** A form in a sheet. It shows that it works, says above its button what is wrong, and goes when it is done. */
+function SheetForm({ send, done, label, busyLabel = 'Saving…', leave, children }) {
+  const form = useRef(null)
+  const [isBusy, setIsBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setIsBusy(true)
+    setProblem('')
+    const found = await send(new FormData(event.currentTarget))
+    // Somebody may have closed the sheet meanwhile. Then only a message can say how it went.
+    const isOpen = Boolean(form.current)
+    if (!found || !isOpen) showToast({ message: found || done, tone: found ? 'error' : 'success' })
+    if (!isOpen) return
+    if (!found) {
+      leave()
+      return
+    }
+    setProblem(found)
+    setIsBusy(false)
   }
 
   return (
-    <div className="content-shell profile-shell profile-dashboard">
-      <section className="card profile-summary-card">
-        <div className="profile-summary-main">
-          <div className="profile-summary-avatar">
-            <Artwork item={{ avatar: profile?.avatar, title: profile?.username || profile?.name || 'Profile' }} size="large" className="profile-avatar profile-avatar--summary" />
+    <form className="sheet-form profile-form" ref={form} onSubmit={submit}>
+      {children}
+      {problem ? <p className="error-text" role="alert">{problem}</p> : null}
+      <button type="submit" className="btn btn-primary" disabled={isBusy}>{isBusy ? busyLabel : label}</button>
+    </form>
+  )
+}
+
+export default function Profile() {
+  const { user, subscription, plays, loading, error, reload, saveProfile, savePicture, savePassword, askForArtistAccess } = useProfileData()
+  const [open, setOpen] = useState('') // '', 'profile', 'password' or 'artist'
+  const [picture, setPicture] = useState(null) // { file, url } of the chosen file
+  const [isAll, setIsAll] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
+  const theme = useThemeStore((state) => state.theme)
+  const toggleTheme = useThemeStore((state) => state.toggleTheme)
+  const navigate = useNavigate()
+  const fileInput = useRef(null)
+
+  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.url) }, [picture])
+
+  const close = () => setOpen('')
+  const choosePicture = () => fileInput.current.click()
+
+  const takePicture = ({ target }) => {
+    const [file] = target.files
+    if (file) setPicture({ file, url: URL.createObjectURL(file) })
+    target.value = '' // else the same file cannot be chosen again
+  }
+
+  const logout = async () => {
+    setIsLeaving(true)
+    try {
+      await useAuthStore.getState().logout()
+    } catch (error) {
+      // Logged out here, but the server does not know it: somebody else at this device should.
+      dispatchErrorToast(error, 'The server did not answer. Log in and out again to be safe.')
+    }
+    navigate('/welcome', { replace: true })
+  }
+
+  // The session has just ended. The frame leads to the login, this page has nobody to show.
+  if (!user) return null
+
+  const name = user.username || 'Your profile'
+  const plan = `${getPlanName({ key: (subscription || user.subscription)?.plan })} plan`
+  const artistStatus = artistStatusOf(user)
+  const isRejected = artistStatus === 'rejected'
+  const songs = plays.map(({ song }) => song)
+
+  return (
+    <div className="content-shell profile">
+      <div>
+        <header className="profile-head">
+          <button type="button" className="profile-face" onClick={choosePicture} aria-label="Change your picture" title="Change your picture">
+            <Avatar user={user} />
+            <span><Icon name="edit" size={14} /></span>
+          </button>
+          <input ref={fileInput} type="file" accept={PICTURES} hidden onChange={takePicture} aria-label="Your picture" />
+          <div>
+            <h2 data-size={name.length > LONG_NAME ? 'small' : undefined}>{name}</h2>
+            <p className="note">{user.isDemo ? 'Demo account' : user.email}</p>
+            <p className="note">{roleOf(user)} · {billingText(plan, subscription)}</p>
           </div>
-          <div className="profile-summary-copy">
-            <div className="profile-summary-header">
-              <div>
-                <h1>{profile?.username || 'Your profile'}</h1>
-                <p className="subtitle profile-summary-subtitle">{profile?.bio || 'Keep your profile up to date and manage your listening space.'}</p>
-              </div>
-              <div className="profile-summary-meta">
-                <span>{profile?.isDemo ? 'Demo account' : profile?.email || 'No email available.'}</span>
-                <span className="status-pill status-pill--neutral">{subscription?.status || 'No active subscription'}</span>
-              </div>
-            </div>
-            <div className="row-actions profile-summary-flags">
-              {!isAdmin(profile) ? (
-                <span className={`status-pill ${isArtist ? 'status-pill--approved' : isPending ? 'status-pill--pending' : 'status-pill--neutral'}`}>
-                  {isArtist ? 'Artist access' : isPending ? 'Pending approval' : 'Standard account'}
-                </span>
-              ) : null}
-              <span className="status-pill status-pill--neutral">{roleLabel}</span>
-              <span className="status-pill status-pill--neutral">{subscription?.plan || 'Free'} plan</span>
-            </div>
-          </div>
-          <div className="profile-summary-actions">
-            <button type="button" className="btn btn-compact" onClick={() => navigate('/billing')}>View billing</button>
-            {renewal ? <p className="subtitle">{renewal.label} {renewal.date}</p> : null}
-          </div>
+        </header>
+        {user.bio ? <p className="profile-bio">{user.bio}</p> : null}
+
+        <div className="menu">
+          <Line icon="edit" title="Edit profile" note="Username and bio" onOpen={() => setOpen('profile')} />
+          {/* Somebody who signed up with email already has a password. */}
+          {user.provider === 'google' ? <Line icon="lock" title="Set a password" note="Log in with your email too" onOpen={() => setOpen('password')} /> : null}
+          {isAdmin(user) ? (
+            <Line icon="admin" title="Admin" note="Users, songs and payments" to="/admin" />
+          ) : isArtistApproved(user) ? (
+            <Line icon="artist" title="Artist Studio" note="Upload music and manage your releases" to="/artist" />
+          ) : WAITING.includes(artistStatus) ? (
+            <Line icon="artist" title="Artist access" note="Your request waits for an answer" />
+          ) : (
+            <Line icon="artist" title="Artist access" note={isRejected ? 'Your last request was declined' : 'Upload your own music'} onOpen={() => setOpen('artist')} />
+          )}
+          <Line icon={theme === 'dark' ? 'sun' : 'moon'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme} />
+          <Line icon="logout" title={isLeaving ? 'Logging out…' : 'Log out'} onClick={logout} disabled={isLeaving} />
         </div>
-      </section>
-
-      <Toast message={toast.message} tone={toast.tone} onClose={() => setToast({ message: '', tone: 'info' })} />
-
-      <div className="profile-grid profile-info-grid">
-        <section className="card profile-settings-card">
-          <div className="section-heading">
-            <h2>Profile information</h2>
-            <span className="section-link">Details</span>
-          </div>
-          <form className="profile-settings-form" onSubmit={handleProfileSave}>
-            <div className="field">
-              <span>Display name</span>
-              <input className="input" value={profileForm.username} onChange={(event) => setProfileForm((current) => ({ ...current, username: event.target.value }))} placeholder="Your username" />
-            </div>
-            <div className="field">
-              <span>Bio</span>
-              <input className="input" value={profileForm.bio} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} placeholder="Tell people a bit about yourself" />
-            </div>
-            <div className="row-actions">
-              <button type="submit" className="btn btn-primary" disabled={busy}>Save profile</button>
-            </div>
-          </form>
-        </section>
-
-        <section className="card profile-avatar-card">
-          <div className="section-heading">
-            <h2>Avatar</h2>
-            <span className="section-link">Profile photo</span>
-          </div>
-          <p className="subtitle">Upload a picture for your profile.</p>
-          <form className="profile-avatar-form" onSubmit={handleAvatarUpload}>
-            <input type="file" accept="image/*" onChange={(event) => setAvatarFile(event.target.files?.[0] || null)} />
-            <div className="row-actions profile-avatar-actions">
-              <button type="submit" className="btn btn-primary" disabled={busy}>Upload avatar</button>
-            </div>
-          </form>
-        </section>
       </div>
 
-      <div className="profile-grid profile-action-grid">
-        {/* Somebody who signed up with email already has a password. */}
-        {profile?.provider === 'google' ? <section className="card profile-password-card">
-          <div className="section-heading">
-            <h2>Set password</h2>
-            <span className="section-link">Security</span>
+      <section className="song-list profile-songs" aria-label="Recently played">
+        <div className="profile-songs-head">
+          <h2>Recently played</h2>
+          {plays.length > SHOWN ? <button type="button" className="chip chip--quiet" onClick={() => setIsAll(!isAll)} aria-expanded={isAll}>{isAll ? 'Show less' : 'Show all'}</button> : null}
+        </div>
+        {error ? (
+          <div className="error-banner">
+            <span>{error}</span>
+            <button type="button" className="btn btn-ghost btn-compact" onClick={reload}>Retry</button>
           </div>
-          <p className="subtitle">Create a local password so you can sign in with email and password too.</p>
-          <form className="profile-password-form" onSubmit={handlePasswordSave}>
-            <div className="field">
-              <span>Password</span>
-              <input className="input" type="password" value={passwordForm.password} onChange={(event) => setPasswordForm((current) => ({ ...current, password: event.target.value }))} placeholder="Choose a secure password" />
-            </div>
-            <div className="field">
-              <span>Confirm password</span>
-              <input className="input" type="password" value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))} placeholder="Confirm password" />
-            </div>
-            <div className="row-actions">
-              <button type="submit" className="btn btn-primary" disabled={busy}>Set password</button>
-            </div>
-          </form>
-        </section> : null}
-
-        {!isAdmin(profile) ? (
-          <section className="card profile-artist-card">
-            <div className="section-heading">
-              <h2>Artist access</h2>
-              <span className="section-link">Creator tools</span>
-            </div>
-            <p className="subtitle">Submit a request to upload music, manage releases, and unlock the artist workflow.</p>
-            {isArtist ? (
-              <div className="artist-status-card">
-                <span className="status-pill status-pill--approved">Artist access active</span>
-                <p className="subtitle">You can upload music, manage releases, and access artist controls.</p>
-              </div>
-            ) : (
-              <div className="artist-action-stack">
-                {isPending ? <p className="subtitle">Your artist request is pending review. You can still send it again if needed.</p> : null}
-                <button type="button" className="btn btn-primary" onClick={handleArtistRequest} disabled={busy}>
-                  {busy ? 'Working…' : isPending ? 'Send request again' : 'Request artist access'}
-                </button>
-              </div>
-            )}
-          </section>
         ) : null}
-      </div>
-
-      <div className="profile-grid profile-playlist-overview">
-        <section className="card profile-playlist-summary-card">
-          <div className="section-heading">
-            <h2>Your playlists</h2>
-            <Link className="section-link" to="/library">View all</Link>
+        {loading && !plays.length ? (
+          <div role="status" aria-label="Loading songs">
+            {[1, 2, 3, 4, 5].map((row) => <span className="ghost ghost-row" key={row} />)}
           </div>
-          <div className="profile-playlist-grid">
-            {playlists.length ? playlists.slice(0, 4).map((playlist) => (
-              <Link key={playlist._id} to={`/playlists/${playlist._id}`} className="card playlist-card profile-playlist-card-item profile-playlist-card-link">
-                <h3>{playlist.title}</h3>
-                <p>{playlist.songs?.length || 0} songs</p>
-              </Link>
-            )) : <p className="subtitle">No playlists yet.</p>}
+        ) : null}
+        {plays.length ? (
+          <ul>
+            {plays.slice(0, isAll ? plays.length : SHOWN).map(({ song, playedAt, when }) => (
+              <SongRow key={getTrackId(song)} song={song} songs={songs} from={FROM} note={<><span>{getArtistName(song)}</span>{when ? <time dateTime={playedAt}>{when}</time> : null}</>} />
+            ))}
+          </ul>
+        ) : null}
+        {!loading && !error && !plays.length ? (
+          <div className="empty">
+            <h2>No songs yet</h2>
+            <p>What you play shows up here.</p>
+            <Link className="btn btn-primary" to="/search">Find a song</Link>
           </div>
-        </section>
-      </div>
-
-      <section className="card profile-history-card">
-        <div className="section-heading">
-          <h2>Recent listening history</h2>
-          <span className="section-link">Latest plays</span>
-        </div>
-        <div className="profile-history-grid song-grid">
-          {history.length ? history.map((item) => (
-            <HistoryCard key={item._id || item?.song?._id || item?.song?.id} entry={item} />
-          )) : <p className="subtitle">No history yet.</p>}
-        </div>
+        ) : null}
       </section>
+
+      {picture ? (
+        <Sheet title="New picture" onClose={() => setPicture(null)}>
+          {(leave) => (
+            <SheetForm key={picture.url} send={() => savePicture(picture.file)} done="Your new picture is saved." label="Save picture" leave={leave}>
+              <img className="profile-preview" src={picture.url} alt="Your new picture" />
+              <button type="button" className="btn btn-ghost" onClick={choosePicture}>Choose another</button>
+            </SheetForm>
+          )}
+        </Sheet>
+      ) : null}
+
+      {open === 'profile' ? (
+        <Sheet title="Edit profile" onClose={close}>
+          {(leave) => (
+            <SheetForm send={(form) => saveProfile({ username: form.get('username').trim(), bio: form.get('bio').trim() })} done="Profile saved." label="Save" leave={leave}>
+              <label className="field">
+                <span>Username</span>
+                <input className="input" type="text" name="username" defaultValue={user.username} minLength={3} required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck="false" enterKeyHint="done" />
+              </label>
+              <label className="field">
+                <span>Bio</span>
+                <textarea className="input" name="bio" defaultValue={user.bio} maxLength={500} rows={3} placeholder="A few words about you" />
+              </label>
+            </SheetForm>
+          )}
+        </Sheet>
+      ) : null}
+
+      {open === 'password' ? (
+        <Sheet title="Set a password" onClose={close}>
+          {(leave) => (
+            <SheetForm send={(form) => (form.get('password') === form.get('again') ? savePassword(form.get('password')) : 'Passwords do not match.')} done="Password saved. You can log in with it now." label="Set password" leave={leave}>
+              <p className="note">Then you can log in with your email and this password, too.</p>
+              {/* A password manager saves the new password under this address. */}
+              <input type="email" name="email" autoComplete="username" defaultValue={user.email} readOnly hidden />
+              <label className="field">
+                <span>Password</span>
+                <input className="input" type="password" name="password" required autoComplete="new-password" enterKeyHint="next" />
+              </label>
+              <label className="field">
+                <span>Confirm password</span>
+                <input className="input" type="password" name="again" required autoComplete="new-password" enterKeyHint="done" />
+              </label>
+            </SheetForm>
+          )}
+        </Sheet>
+      ) : null}
+
+      {open === 'artist' ? (
+        <Sheet title="Artist access" onClose={close}>
+          {(leave) => (
+            <SheetForm send={askForArtistAccess} done="Request sent. The answer comes as a notification." label="Send request" busyLabel="Sending…" leave={leave}>
+              <p>{isRejected ? 'Your last request was declined. You can send a new one.' : 'Artists upload their own songs and albums. An admin reads every request first.'}</p>
+            </SheetForm>
+          )}
+        </Sheet>
+      ) : null}
     </div>
   )
 }

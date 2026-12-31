@@ -1,0 +1,185 @@
+/* The frame around every page: the first line, the navigation and the messages.
+   Phone: line on top, navigation at the bottom. Laptop: navigation on the left, player on the right. */
+
+.app-frame {
+  position: relative;
+  isolation: isolate; /* the light lies behind the page, but before the background */
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--bg);
+  overflow-anchor: none; /* the stage keeps the place of the page itself, Safari cannot do it alone */
+}
+.app-frame.is-public { background: var(--app-frame-public-accent-gradient), var(--bg); }
+.main-layout { display: flex; flex: 1; min-width: 0; }
+.content-area { flex: 1; min-width: 0; }
+.has-nav .content-area { padding-bottom: calc(var(--nav-h) + var(--bar-h) + 24px); }
+/* On the left, not in the middle: so it stands under the first line, with and without the player. */
+.content-shell { width: 100%; max-width: 1400px; padding: 0 var(--side); }
+
+/* ---- first line ---- */
+.topbar { flex: none; display: flex; align-items: center; gap: 4px; min-height: calc(56px + var(--safe-top)); padding: var(--safe-top) 8px 0 var(--side); }
+.topbar h1, .topbar-gap { flex: 1; min-width: 0; }
+.topbar h1 { overflow: hidden; font: var(--type-title); letter-spacing: -0.015em; white-space: nowrap; text-overflow: ellipsis; }
+.topbar-back { margin-left: -12px; }
+.brand { min-width: 0; margin-right: auto; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.brand span { display: grid; min-width: 0; }
+.brand strong { font: var(--type-head); line-height: 1.1; letter-spacing: -0.02em; }
+/* Not --muted: here the light of the room is at its brightest. */
+.brand small { overflow: hidden; font: var(--type-mini); opacity: 0.88; white-space: nowrap; text-overflow: ellipsis; }
+/* While a song plays on a phone its stage is the first line of Home. The number of the bell moves to the profile,
+   where the bell is. */
+.main-nav .count { display: none; }
+@media (max-width: 1024px) {
+  :root[data-stage='video'] .is-home .topbar, :root[data-stage='song'] .is-home .topbar { display: none; }
+  :root[data-stage='video'] .is-home .main-nav .count, :root[data-stage='song'] .is-home .main-nav .count { display: block; }
+  /* The stage has the top of the screen now. */
+  :root[data-stage='video'] .topbar, :root[data-stage='song'] .topbar { padding-top: 0; min-height: 56px; }
+}
+
+/* ---- navigation: phone ---- */
+.main-nav {
+  position: fixed;
+  z-index: 35;
+  inset: auto max(var(--free-right), (100% + var(--free-right) - 560px) / 2) 0 max(0px, (100% - var(--free-right) - 560px) / 2);
+  display: flex;
+  height: var(--nav-h);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  transition: translate 320ms var(--motion-ease);
+}
+.main-nav > a {
+  flex: 1;
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted);
+  font: var(--type-mini);
+  text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: color 200ms ease;
+}
+.main-nav .icon, .main-nav .avatar { transition: scale 160ms var(--motion-ease); }
+.main-nav > :active > .icon, .main-nav > :active > .avatar { scale: 0.88; }
+.main-nav .avatar { width: 24px; height: 24px; font: var(--type-mini); }
+.main-nav > .is-active { color: var(--text); }
+.main-nav > .is-active > .avatar { box-shadow: 0 0 0 2px var(--text); }
+.main-nav .count { position: absolute; top: 4px; left: calc(50% + 5px); }
+/* the spot of light over the page you are on */
+.main-nav::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 20%;
+  height: 100%;
+  background: radial-gradient(58% 74% at 50% 0, color-mix(in oklab, var(--glow) 62%, transparent), transparent);
+  transform: translateX(calc(100% * min(var(--tab), 4)));
+  transition: transform 320ms var(--motion-ease), opacity 200ms ease;
+}
+.main-nav.is-dark::before { opacity: 0; }
+@media (max-width: 1024px) {
+  /* The way to Artist Studio goes through the profile. */
+  .main-nav:has(> .wide-only.is-active) > a[href='/profile'] { color: var(--text); }
+  /* Somebody scrolls down: the songs get the whole screen. hooks/useNavAway.js says when. */
+  :root[data-nav-away] .main-nav:not(:has(:focus-visible)) { translate: 0 calc(var(--nav-h) + 20px); }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+  :root[data-nav-away] .main-nav:not(:has(:focus-visible)) { translate: none; opacity: 0; pointer-events: none; }
+}
+
+/* The keyboard of Android is open: the height that is left belongs to the songs. */
+@media (max-width: 599px) and (max-height: 540px) {
+  .app-frame:has(input[type='search']:focus) .main-nav { display: none; }
+}
+
+/* A tablet: a bar as wide as its buttons need it, floating over the page. */
+@media (min-width: 600px) and (max-width: 1024px) {
+  :root { --nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  .main-nav { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 58px; padding: 0; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 24px rgb(0 0 0 / 0.3); }
+}
+
+/* ---- messages: over the navigation, never over the video ---- */
+.toast-place {
+  position: fixed;
+  z-index: 60;
+  inset: auto calc(var(--free-right) + 12px) calc(var(--nav-h) + var(--bar-h) + 12px) 12px;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 440px;
+  min-height: 48px;
+  padding: 4px 4px 4px 18px;
+  border-radius: 24px;
+  color: var(--text);
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 12px 32px rgb(0 0 0 / 0.35);
+  font: var(--type-note);
+  font-weight: 500;
+  pointer-events: auto;
+  transition: translate 320ms var(--motion-ease), opacity 200ms ease;
+}
+.toast > span:first-child { flex: 1; padding: 6px 0; }
+.toast-error { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 60%, transparent), 0 12px 32px rgb(0 0 0 / 0.35); }
+.toast-action { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--on-brand); background: var(--brand); font: var(--type-note); font-weight: 600; cursor: pointer; }
+.toast-close { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: none; cursor: pointer; }
+@starting-style { .toast { translate: 0 24px; opacity: 0; } }
+
+.server-wake-notice { top: calc(var(--free-top) + 12px); }
+
+/* ---- nothing here ---- */
+.empty { display: grid; justify-items: center; gap: 12px; padding: 32px var(--side); text-align: center; }
+.empty h1, .empty h2 { font: var(--type-head); }
+.empty p { max-width: 36ch; margin: 0; font: var(--type-text); color: var(--muted); text-wrap: pretty; }
+
+/* ---- navigation: laptop ---- */
+@media (min-width: 1025px) {
+  .app-frame.has-nav { display: grid; grid-template: auto minmax(0, 1fr) / 92px minmax(0, 1fr) auto; }
+  .topbar { grid-column: 2; min-height: 72px; padding-inline: var(--side); }
+  .topbar .brand .saimify-logo { display: none; }
+  .main-layout { grid-column: 2; }
+
+  .main-nav {
+    position: sticky;
+    grid-area: 1 / 1 / 3 / 2;
+    inset: 0 auto auto 0;
+    flex-direction: column;
+    height: 100dvh;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    --place-h: min(72px, (100dvh - 84px) / 7); /* seven for an admin, also in a low window */
+  }
+  .main-nav > a { flex: none; height: var(--place-h); }
+  .main-nav > .main-nav-logo { height: 84px; }
+  .main-nav::before {
+    top: 84px;
+    width: 100%;
+    height: var(--place-h);
+    background: radial-gradient(74% 58% at 0 50%, color-mix(in oklab, var(--glow) 58%, transparent), transparent);
+    transform: translateY(calc(100% * var(--tab)));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main-nav > a:hover { color: var(--text); }
+  .toast-close:hover { color: var(--text); }
+}

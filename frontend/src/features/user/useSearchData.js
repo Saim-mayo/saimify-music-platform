@@ -1,64 +1,33 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getApiErrorMessage, getTrending, searchArtists, searchSongs, unwrapCollection } from '@/api'
+import { useEffect, useState } from 'react'
+import { getApiErrorMessage, searchArtists, searchSongs, unwrapCollection } from '@/api'
 
-export function useSearchData(query, genre, retryKey, onRecentSearch) {
-  const [songs, setSongs] = useState([])
-  const [artists, setArtists] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [trending, setTrending] = useState([])
-  const [trendingLoading, setTrendingLoading] = useState(false)
-  const [trendingError, setTrendingError] = useState('')
+const NOTHING = { key: '', songs: [], artists: [], error: '' }
 
-  const reloadTrending = useCallback(async () => {
-    setTrendingLoading(true)
-    setTrendingError('')
-    try {
-      setTrending(unwrapCollection(await getTrending(), ['results', 'songs']))
-    } catch (requestError) {
-      setTrending([])
-      setTrendingError(getApiErrorMessage(requestError, 'Unable to load trending content. Please try again.'))
-    } finally {
-      setTrendingLoading(false)
-    }
-  }, [])
+/**
+ * Songs and artists for the words of the user. While new ones are on their way the old ones stay,
+ * so the list does not blink with every letter.
+ */
+export function useSearchData(query, genre) {
+  const [found, setFound] = useState(NOTHING)
+  const [tries, setTries] = useState(0)
+  const key = `${query}|${genre}|${tries}`
 
   useEffect(() => {
-    void reloadTrending()
-  }, [reloadTrending])
+    if (!query) return undefined
+    let isOld = false
+    Promise.all([searchSongs(query, genre), searchArtists(query)])
+      .then(([songs, artists]) => {
+        if (isOld) return
+        setFound({ key, songs: unwrapCollection(songs, ['results', 'songs']), artists: unwrapCollection(artists, ['results', 'artists']), error: '' })
+      })
+      .catch((error) => {
+        if (!isOld) setFound({ ...NOTHING, key, error: getApiErrorMessage(error, 'Search failed.') })
+      })
+    return () => { isOld = true }
+  }, [query, genre, key])
 
-  useEffect(() => {
-    if (!query) {
-      setSongs([])
-      setArtists([])
-      setLoading(false)
-      setError('')
-      return undefined
-    }
-
-    let cancelled = false
-    const load = async () => {
-      setLoading(true)
-      setError('')
-      try {
-        const [songResult, artistResult] = await Promise.all([searchSongs(query, genre), searchArtists(query)])
-        if (cancelled) return
-        setSongs(unwrapCollection(songResult, ['results', 'songs']))
-        setArtists(unwrapCollection(artistResult, ['results', 'artists']))
-        onRecentSearch?.(query)
-      } catch (requestError) {
-        if (!cancelled) {
-          setError(getApiErrorMessage(requestError, 'Search failed.'))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-    void load()
-    return () => { cancelled = true }
-  }, [genre, onRecentSearch, query, retryKey])
-
-  return { songs, artists, loading, error, trending, trendingLoading, trendingError, reloadTrending, setSongs, setArtists, setError, setLoading }
+  const { songs, artists, error } = query ? found : NOTHING
+  return { songs, artists, error, loading: Boolean(query) && found.key !== key, retry: () => setTries((count) => count + 1) }
 }
 
 export default useSearchData

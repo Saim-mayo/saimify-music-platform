@@ -1,51 +1,39 @@
-import { useEffect, useId, useRef } from 'react'
+import { useState } from 'react'
+import { getApiErrorMessage } from '@/api'
+import { Sheet } from '@/components/ui'
 
-export default function ConfirmAction({
-  open = false,
-  title = '',
-  message,
-  onConfirm,
-  onCancel,
-  confirmText = 'Delete',
-  cancelText = 'Cancel',
-  className = '',
-  confirmClassName = 'btn btn-danger btn-compact',
-  cancelClassName = 'btn btn-ghost btn-compact',
-}) {
-  const cancelRef = useRef(null)
-  const titleId = useId()
+/**
+ * The question before something goes away. note: what else happens with it.
+ * onConfirm does it. When that fails, the sheet stays and says why.
+ */
+export default function ConfirmAction({ name, note, onConfirm, onClose }) {
+  const [isBusy, setIsBusy] = useState(false)
+  const [problem, setProblem] = useState('')
 
-  useEffect(() => {
-    if (!open) return undefined
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        onCancel?.()
-      }
+  const confirm = async (leave) => {
+    setIsBusy(true)
+    setProblem('')
+    try {
+      await onConfirm()
+      leave()
+    } catch (error) {
+      setProblem(getApiErrorMessage(error, 'Unable to delete this right now.'))
+      setIsBusy(false)
     }
+  }
 
-    const timer = window.setTimeout(() => {
-      cancelRef.current?.focus()
-    }, 0)
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [open, onCancel])
-
-  if (!open) return null
-
-  const body = message || `Delete “${title || 'this item'}”?`
+  const question = `Delete “${name}”?`
 
   return (
-    <section className={`confirm-action ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <span id={titleId}>{body}</span>
-      <div className="row-actions">
-        <button type="button" ref={cancelRef} className={cancelClassName} onClick={onCancel}>{cancelText}</button>
-        <button type="button" className={confirmClassName} onClick={onConfirm}>{confirmText}</button>
-      </div>
-    </section>
+    <Sheet title={question} head={<h2 className="collection-question">{question}</h2>} onClose={onClose}>
+      {(leave) => (
+        <div className="sheet-form">
+          <p className="note">{note}</p>
+          {problem ? <p className="error-text" role="alert">{problem}</p> : null}
+          <button type="button" className="btn btn-danger" onClick={() => confirm(leave)} disabled={isBusy}>{isBusy ? 'Deleting…' : 'Delete'}</button>
+          <button type="button" className="btn btn-ghost" onClick={leave}>Cancel</button>
+        </div>
+      )}
+    </Sheet>
   )
 }

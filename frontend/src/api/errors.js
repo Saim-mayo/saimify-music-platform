@@ -1,8 +1,7 @@
-export const getApiErrorMessage = (error, fallback = 'Something went wrong.') => {
-  const response = error?.response?.data
-  if (typeof response?.message === 'string' && response.message.trim()) return response.message
-  if (typeof error?.message === 'string' && error.message.trim()) return error.message
-  return fallback
+/** The words of the server. Without an answer axios only says "Network Error": then our own words help more. */
+export const getApiErrorMessage = (error, fallback = 'That did not work. Check your connection.') => {
+  const message = error?.response?.data?.message || (error?.isAxiosError ? '' : error?.message)
+  return typeof message === 'string' && message.trim() ? message : fallback
 }
 
 export const getApiFieldErrors = (error) => {

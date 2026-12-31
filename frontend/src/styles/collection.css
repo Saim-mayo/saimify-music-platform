@@ -1,0 +1,57 @@
+/* An album and a playlist: a small head without a box, then the songs. See components/song/CollectionHead.jsx. */
+
+.collection-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.collection-cover {
+  flex: none;
+  width: 120px;
+  height: 120px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line), 0 14px 32px -12px oklch(50% var(--song-c) var(--song-h) / 0.7); /* it is the lamp of this page */
+  font: var(--type-title);
+}
+.collection-cover span { font-size: inherit; }
+/* The picture of a video keeps its own shape. In a square it would have black bars. */
+.collection-cover[src^='https://i.ytimg.com/'] { width: 148px; height: auto; aspect-ratio: 16 / 9; }
+.collection-cover.is-saving { animation: wait 700ms ease-in-out infinite alternate; }
+
+.collection-text { flex: 1; min-width: 0; }
+.collection-text h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font: var(--type-title);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.collection-text h1.is-long { font: var(--type-head); letter-spacing: -0.01em; }
+.collection-text .note { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.collection-keys { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.collection-keys .key--play { width: 48px; height: 48px; margin-right: 4px; }
+.collection-keys > .key:first-child:not(.key--play) { margin-left: -11px; } /* the sign stands under the name, not its round key */
+
+.collection-more { display: flex; margin-inline: auto; }
+
+/* The question before a playlist is deleted has the name in it, and names can be long. */
+.collection-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+
+/* ---- places that wait for their songs ---- */
+.collection-ghost .collection-cover { box-shadow: none; }
+.collection-ghost--playlist .collection-cover { width: 148px; height: 83px; } /* most playlists show the picture of a video */
+.collection-ghost .collection-text .ghost { width: 70%; height: 24px; margin-bottom: 8px; border-radius: 8px; }
+.collection-ghost .collection-text .ghost:nth-child(2) { width: 40%; height: 14px; }
+.collection-ghost .collection-text .ghost:last-child { width: 48px; height: 48px; margin: 0; border-radius: 50%; }
+.collection-ghost--album .ghost-row { height: 44px; }
+
+@media (min-width: 1025px) {
+  .collection-head { gap: 28px; }
+  .collection-cover { width: 180px; height: 180px; border-radius: 18px; }
+  .collection-cover[src^='https://i.ytimg.com/'] { width: 284px; }
+  .collection-ghost--playlist .collection-cover { width: 284px; height: 160px; }
+  .collection-text h1 { font: var(--type-hero); letter-spacing: -0.025em; }
+  .collection-text h1.is-long { font: var(--type-title); letter-spacing: -0.015em; }
+  .collection-text .note { margin-top: 8px; }
+  .collection-keys { gap: 8px; margin-top: 16px; }
+  .collection-keys .key--play { width: 56px; height: 56px; }
+}

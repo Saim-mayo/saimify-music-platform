@@ -1,55 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getAlbumById, getApiErrorMessage, getMyLikedSongs, likeSong, unlikeSong, unwrapCollection, unwrapEntity } from '@/api'
+import { useEffect, useState } from 'react'
+import { getAlbumById, unwrapEntity } from '@/api'
 
+const LOADING = { album: null, loading: true, error: '' }
+
+// There is no such album, or it is private. To ask again would not help.
+const isMissing = (error) => [400, 404].includes(error.response?.status)
+
+/** An album with its songs. No album and no error means that it does not exist. */
 export function useAlbumData(albumId) {
-  const [album, setAlbum] = useState(null)
-  const [likedTrackIds, setLikedTrackIds] = useState(new Set())
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  const reload = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [albumResult, likedResult] = await Promise.all([getAlbumById(albumId), getMyLikedSongs()])
-      setAlbum(unwrapEntity(albumResult, ['album']))
-      setLikedTrackIds(new Set(unwrapCollection(likedResult, ['songs']).map((song) => song?._id || song?.id).filter(Boolean)))
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Unable to load album.'))
-    } finally {
-      setLoading(false)
-    }
-  }, [albumId])
+  const [data, setData] = useState(LOADING)
+  const [tries, setTries] = useState(0)
 
   useEffect(() => {
-    void reload()
-  }, [reload])
+    let isOld = false
+    const show = (part) => { if (!isOld) setData({ ...LOADING, loading: false, ...part }) }
 
-  const toggleLike = useCallback(async (track) => {
-    const trackId = track?._id || track?.id
-    if (!trackId) return
-    const liked = likedTrackIds.has(trackId)
-    setLikedTrackIds((current) => {
-      const next = new Set(current)
-      if (liked) next.delete(trackId)
-      else next.add(trackId)
-      return next
-    })
-    try {
-      if (liked) await unlikeSong({ songId: trackId })
-      else await likeSong({ songId: trackId })
-    } catch (requestError) {
-      setLikedTrackIds((current) => {
-        const next = new Set(current)
-        if (liked) next.add(trackId)
-        else next.delete(trackId)
-        return next
-      })
-      setError(getApiErrorMessage(requestError, 'Unable to update your likes.'))
-    }
-  }, [likedTrackIds])
+    setData(LOADING)
+    getAlbumById(albumId)
+      .then((answer) => show({ album: unwrapEntity(answer, ['album']) }))
+      .catch((error) => show({ error: isMissing(error) ? '' : 'This album did not load. Check your connection.' }))
+    return () => { isOld = true }
+  }, [albumId, tries])
 
-  return { album, likedTrackIds, loading, error, setError, reload, toggleLike }
+  return { ...data, retry: () => setTries((count) => count + 1) }
 }
 
 export default useAlbumData

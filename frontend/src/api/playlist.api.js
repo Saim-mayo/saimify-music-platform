@@ -1,9 +1,10 @@
 import apiClient from './client'
 import { pagination } from '@/config/pagination'
 
-const emitLibraryRefresh = () => {
+// playlistId: whose songs have changed. Its page may be open, see usePlaylistData.
+const emitLibraryRefresh = ({ playlistId } = {}) => {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent('library:refresh', { detail: { source: 'playlists' } }))
+    window.dispatchEvent(new CustomEvent('library:refresh', { detail: { source: 'playlists', playlistId } }))
   }
 }
 
@@ -35,13 +36,13 @@ export const getPlaylistById = async (playlistId) => {
 
 export const addSongToPlaylist = async (payload) => {
   const { data } = await apiClient.post('/playlists/add-song', payload)
-  emitLibraryRefresh()
+  emitLibraryRefresh(payload)
   return data
 }
 
 export const removeSongFromPlaylist = async (payload) => {
   const { data } = await apiClient.post('/playlists/remove-song', payload)
-  emitLibraryRefresh()
+  emitLibraryRefresh(payload)
   return data
 }
 

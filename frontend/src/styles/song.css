@@ -1,0 +1,98 @@
+/* Songs everywhere: rows, cards, shelves. A cover that starts a song of YouTube is at least
+   120 x 70 px, whole and without anything on it (rules of YouTube). */
+
+.song-cover { flex: none; display: block; width: 126px; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; font: var(--type-head); }
+/* Pictures of YouTube are shown whole, never cut. */
+img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: var(--card); }
+/* A dark cover needs an edge on a black page. It lies around the picture, not on it. */
+.song-cover, .stage-thumb, .stage-art, .menu-cover { box-shadow: 0 0 0 1px var(--line); }
+.song-cover span, .menu-cover span { font-size: inherit; }
+
+.song-hit {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: scale 160ms var(--motion-ease);
+}
+.song-hit:active { scale: 0.98; }
+
+.song-name { display: grid; gap: 2px; min-width: 0; }
+.song-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--type-song); overflow-wrap: anywhere; }
+.song-name small { overflow: hidden; font: var(--type-note); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.song-name .youtube-sign { margin-right: 6px; vertical-align: -2px; }
+.is-now .song-name strong { color: var(--glow); }
+
+/* three bars beside the song that plays */
+.bars { display: none; align-items: flex-end; gap: 2px; width: 13px; height: 11px; margin-right: 7px; }
+.is-now .bars { display: inline-flex; }
+.bars i { flex: 1; height: 100%; border-radius: 1px; background: currentColor; transform: scaleY(0.4); transform-origin: bottom; }
+.is-playing .bars i { animation: dance 620ms ease-in-out infinite alternate; }
+.is-playing .bars i:nth-child(2) { animation-duration: 480ms; animation-delay: -200ms; }
+.is-playing .bars i:nth-child(3) { animation-duration: 740ms; animation-delay: -420ms; }
+@keyframes dance { from { transform: scaleY(0.22); } to { transform: scaleY(1); } }
+
+/* ---- a list ---- */
+.song-list > h2 { padding: 8px 0 6px; font: var(--type-head); letter-spacing: -0.01em; }
+.song-list ul, ul.song-list { margin: 0; padding: 0; list-style: none; }
+.song-row { display: flex; align-items: center; gap: 4px; margin-right: -10px; }
+.song-row .song-hit { display: flex; align-items: center; gap: 12px; padding: 5px 0; }
+.song-row > .key:not(.is-on) { color: var(--muted); }
+.song-row > .key.like { display: none; }
+.song-number { flex: none; width: 26px; font: var(--type-note); font-variant-numeric: tabular-nums; color: var(--muted); text-align: center; }
+/* the songs of an album: no cover, the album has it already */
+.song-row:has(.song-number) .song-hit { min-height: 54px; }
+
+/* ---- a shelf ---- */
+.shelf { min-width: 0; margin: 0 calc(var(--side) * -1); }
+.shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 var(--side); }
+.shelf-head h2 { font: var(--type-head); letter-spacing: -0.01em; }
+.shelf-track {
+  display: flex;
+  gap: 12px;
+  padding: 2px var(--side) 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+.shelf-track::-webkit-scrollbar { display: none; }
+.shelf-track > * { flex: none; scroll-snap-align: start; }
+
+/* On every phone the third card looks in, so everybody sees that the row goes on. */
+.song-tile { position: relative; width: clamp(132px, 41vw, 176px); }
+.song-tile .song-hit { display: grid; gap: 8px; width: 100%; }
+.song-tile .song-cover { width: 100%; border-radius: 10px; }
+.song-tile .song-name { padding-right: 34px; }
+.song-tile .song-name strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.song-tile > .key { position: absolute; right: -10px; bottom: 0; color: var(--muted); }
+
+/* ---- inside a sheet ---- */
+.menu-cover { flex: none; width: 71px; height: 40px; border-radius: 7px; object-fit: cover; font: var(--type-note); }
+.sheet-head .menu-cover { width: 89px; height: 50px; }
+.menu-song { flex: 1; min-width: 0; }
+.menu-song h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--type-song); }
+.menu-item > .menu-plus { flex: none; display: grid; place-items: center; width: 71px; height: 40px; border-radius: 7px; background: var(--field); }
+.sheet-step { animation: come 240ms var(--motion-ease) backwards; }
+.sheet-form--line { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 20px 12px; }
+.queue-sheet { padding: 0 20px; --side: 20px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .song-row { border-radius: 12px; transition: background-color 160ms ease; }
+  .song-row:hover { background: var(--card); }
+  .song-tile .song-cover { transition: scale 300ms var(--motion-ease); }
+  .song-tile .song-hit:hover .song-cover { scale: 1.03; }
+}
+
+@media (min-width: 1025px) {
+  .song-tile { width: 214px; }
+  .shelf-track { gap: 16px; }
+  .song-row { margin-inline: -8px; }
+  .song-row .song-hit { padding: 6px 8px; gap: 16px; }
+  .content-shell .song-row > .key.like { display: grid; }
+}

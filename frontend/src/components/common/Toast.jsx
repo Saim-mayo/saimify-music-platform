@@ -1,18 +1,46 @@
-export default function Toast({ message, tone = 'info', onClose, actionLabel, onAction }) {
-  if (!message) return null
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Icon } from '@/components/ui'
+
+const SHOWN_MS = { success: 3500, info: 3500, error: 7000 }
+const READING_MS = 70 // for each letter of a long message
+
+/** The messages of the app, one at a time. Every part sends them with showToast(). */
+export default function Toast() {
+  const navigate = useNavigate()
+  const [toast, setToast] = useState(null)
+
+  useEffect(() => {
+    // The time makes every message a new one, also the same text twice.
+    const show = ({ detail, timeStamp }) => {
+      if (detail?.message) setToast({ ...detail, tone: detail.tone || 'info', id: timeStamp })
+    }
+    window.addEventListener('toast', show)
+    return () => window.removeEventListener('toast', show)
+  }, [])
+
+  // A message goes by itself. One with a button waits for the answer.
+  useEffect(() => {
+    if (!toast || toast.action) return undefined
+    const shownMs = Math.max(SHOWN_MS[toast.tone] || SHOWN_MS.info, String(toast.message).length * READING_MS)
+    const timer = window.setTimeout(() => setToast(null), shownMs)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const act = () => {
+    setToast(null)
+    if (toast.action.type === 'navigate' && typeof toast.action.to === 'string') navigate(toast.action.to)
+  }
 
   return (
-    <div className={`toast toast-${tone}`} role="status" aria-live="polite">
-      <span>{message}</span>
-      {actionLabel && onAction ? (
-        <button type="button" className="toast-action" onClick={onAction} aria-label={actionLabel}>
-          {actionLabel}
-        </button>
-      ) : null}
-      {onClose ? (
-        <button type="button" className="toast-close" onClick={onClose} aria-label="Dismiss notification">
-          ×
-        </button>
+    // The place is always there: a screen reader only reads what changes inside of it.
+    <div className="toast-place" role="status" aria-live="polite">
+      {toast ? (
+        <div className={`toast toast-${toast.tone}`} key={toast.id}>
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.action ? <button type="button" className="toast-action" onClick={act}>{toast.actionLabel}</button> : null}
+          <button type="button" className="toast-close" onClick={() => setToast(null)} aria-label="Dismiss notification"><Icon name="close" size={18} /></button>
+        </div>
       ) : null}
     </div>
   )

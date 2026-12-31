@@ -1,0 +1,120 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AxiosError } from 'axios'
+import { apiClient } from '@/api'
+import PlaylistChoice from './PlaylistChoice'
+
+vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
+
+describe('PlaylistChoice', () => {
+  const { adapter } = apiClient.defaults
+  const road = { _id: 'road', title: 'Road trip', songs: [] }
+  const gym = { _id: 'gym', title: 'Gym', songs: [{ _id: 'other' }, { _id: 'my-song' }] }
+  const playlist = (name) => screen.getByRole('button', { name })
+  const press = (name) => act(async () => { fireEvent.click(playlist(name)) })
+  let answers
+  let requests
+
+  const show = async () => {
+    render(<PlaylistChoice songId="my-song" />)
+    await screen.findByRole('button', { name: /Road trip/ })
+  }
+  const nameIt = async (name) => {
+    await press('New playlist')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the playlist' }), { target: { value: name } })
+  }
+
+  // answers: the data, or an error with its status and message.
+  beforeEach(() => {
+    requests = []
+    answers = {
+      '/playlists/user': { playlists: [road, gym] },
+      '/playlists/add-song': { playlist: { ...road, songs: [{ _id: 'my-song' }] } },
+      '/playlists/remove-song': { playlist: { ...gym, songs: [{ _id: 'other' }] } },
+    }
+    apiClient.defaults.adapter = async (config) => {
+      requests.push([config.url, config.data && JSON.parse(config.data)])
+      const data = answers[config.url]
+      if (data.status) throw new AxiosError('failed', 'ERR', config, null, { status: data.status, data })
+      return { data, status: 200, headers: {}, config }
+    }
+  })
+
+  afterEach(() => { apiClient.defaults.adapter = adapter })
+
+  it('shows which playlists have the song, and how many songs they have', async () => {
+    await show()
+
+    expect(playlist(/Road trip/)).toHaveAttribute('aria-pressed', 'false')
+    expect(playlist(/Road trip/)).toHaveTextContent('0 songs')
+    expect(playlist(/Gym/)).toHaveAttribute('aria-pressed', 'true')
+    expect(playlist(/Gym/)).toHaveTextContent('2 songs')
+  })
+
+  it('puts the song in with one tap', async () => {
+    await show()
+
+    await press(/Road trip/)
+
+    expect(requests.at(-1)).toEqual(['/playlists/add-song', { playlistId: 'road', songId: 'my-song' }])
+    expect(playlist(/Road trip/)).toHaveAttribute('aria-pressed', 'true')
+    expect(playlist(/Road trip/)).toHaveTextContent(/1 song$/)
+  })
+
+  it('takes the song out with the next tap', async () => {
+    await show()
+
+    await press(/Gym/)
+
+    expect(requests.at(-1)).toEqual(['/playlists/remove-song', { playlistId: 'gym', songId: 'my-song' }])
+    expect(playlist(/Gym/)).toHaveAttribute('aria-pressed', 'false')
+    expect(playlist(/Gym/)).toHaveTextContent(/1 song$/)
+  })
+
+  it('makes a new playlist and puts the song in', async () => {
+    answers['/playlists'] = { playlist: { _id: 'rain', title: 'Rain', songs: [] } }
+    answers['/playlists/add-song'] = { playlist: { _id: 'rain', title: 'Rain', songs: [{ _id: 'my-song' }] } }
+    await show()
+
+    await nameIt('  Rain ')
+    await press('Create')
+
+    expect(requests.slice(-2)).toEqual([['/playlists', { title: 'Rain' }], ['/playlists/add-song', { playlistId: 'rain', songId: 'my-song' }]])
+    expect(playlist(/Rain/)).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('says why the server refused, and changes nothing', async () => {
+    answers['/playlists/add-song'] = { status: 403, message: 'Song is not available to add' }
+    await show()
+
+    await press(/Road trip/)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Song is not available to add')
+    expect(playlist(/Road trip/)).toHaveAttribute('aria-pressed', 'false')
+
+    answers['/playlists/add-song'] = { playlist: { ...road, songs: [{ _id: 'my-song' }] } }
+    await press(/Road trip/)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the name in the field when the playlist could not be made', async () => {
+    answers['/playlists'] = { status: 409, message: 'Playlist already exists' }
+    await show()
+
+    await nameIt('Gym')
+    await press('Create')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Playlist already exists')
+    expect(screen.getByRole('textbox')).toHaveValue('Gym')
+    expect(requests.at(-1)[0]).toBe('/playlists')
+  })
+
+  it('says that the playlists did not load, and can still make a new one', async () => {
+    answers['/playlists/user'] = { status: 500, message: 'The server is tired' }
+    render(<PlaylistChoice songId="my-song" />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is tired')
+    expect(playlist('New playlist')).toBeInTheDocument()
+  })
+})

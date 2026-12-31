@@ -1,0 +1,246 @@
+/* The player: the stage with the song, the small bar of a waiting song, and what belongs to them.
+   data-stage on <html> says what there is: "video", "song" (one of our own), "bar" or nothing.
+
+   Rule of YouTube: the video is at least 200 x 200 px, always visible, and nothing lies over it.
+   So it is on top, and everything that opens comes from below and starts at --free-top. */
+
+/* ---- places: phone ---- */
+:root[data-stage='bar'] { --bar-h: 72px; }
+:root[data-stage='video'] {
+  --video-h: max(200px, 56.25vw);
+  --free-top: calc(var(--safe-top) + var(--video-h));
+}
+
+.stage { display: none; }
+/* The parts of the stage join the page, so each can stick to the top on its own. */
+.stage.is-open { display: contents; }
+.stage-back, .stage-video, .stage-title, .stage-more { order: -1; flex: none; }
+
+.stage-back { position: sticky; top: 0; z-index: 42; height: var(--safe-top); background: var(--bg); }
+
+.stage-video { display: none; position: sticky; top: var(--safe-top); z-index: 41; height: var(--video-h); background: #000; }
+.stage-video.is-open { display: block; }
+.stage-frame, .stage-frame iframe, .stage-stand-in { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+.stage-frame iframe { color-scheme: normal; } /* else the browser paints it white until YouTube is there */
+/* The empty player is black. It comes in over the cover, after the cover has landed. */
+.stage-video.is-open .stage-frame { animation: player-in 700ms ease backwards; }
+@keyframes player-in { 0%, 65% { opacity: 0; } }
+
+.stage-title {
+  position: sticky;
+  top: var(--free-top);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 6px 6px 6px var(--side);
+  transition: background-color 200ms ease;
+}
+/* The page has moved under the title: now it is a pane of glass. */
+.stage-title.is-over { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.stage-thumb { flex: none; width: 56px; height: 56px; margin-right: 10px; border-radius: 10px; object-fit: cover; }
+.stage-art { display: none; }
+
+.stage-name { flex: 1; min-width: 0; display: grid; gap: 2px; color: inherit; text-decoration: none; animation: come 320ms var(--motion-ease) backwards; }
+.stage-name strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: var(--type-title);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.stage-name[data-size='large'] strong { -webkit-line-clamp: 1; }
+.stage-name[data-size='medium'] strong { font: var(--type-head); letter-spacing: -0.01em; }
+.stage-name[data-size='small'] strong { font: var(--type-song); letter-spacing: 0; }
+.stage-name span { overflow: hidden; font: var(--type-note); white-space: nowrap; text-overflow: ellipsis; opacity: 0.86; }
+.stage-side { display: flex; animation: come 200ms var(--motion-ease) backwards; }
+
+.stage-more { position: relative; z-index: 1; padding: 0 var(--side); }
+.stage-source { display: flex; align-items: center; gap: 12px; min-height: 44px; font: var(--type-mini); color: var(--text); }
+.stage-source a { color: inherit; text-underline-offset: 3px; }
+.stage-source button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.stage-next { display: none; }
+
+@keyframes come { from { opacity: 0; translate: 0 8px; } }
+
+/* ---- time ---- */
+.time-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font: var(--type-mini); font-variant-numeric: tabular-nums; }
+.time-line span:first-child { min-width: 28px; }
+.time-line span:last-child { min-width: 32px; text-align: end; }
+
+.time-line input, .loudness input {
+  --at: 0%;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px; /* room for a finger, the line itself is 4 px */
+  margin: -6px 0;
+  background: none;
+  cursor: pointer;
+}
+.time-line input { touch-action: pan-y; } /* a finger along the line belongs to the song */
+.time-line input::-webkit-slider-runnable-track, .loudness input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--glow) var(--at), var(--overlay-light-28) var(--at));
+}
+.time-line input::-moz-range-track, .loudness input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--glow) var(--at), var(--overlay-light-28) var(--at));
+}
+.time-line input::-webkit-slider-thumb, .loudness input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: scale 160ms var(--motion-ease);
+}
+.time-line input::-moz-range-thumb, .loudness input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+.time-line input:active::-webkit-slider-thumb { scale: 1.4; }
+
+/* ---- keys ---- */
+.keys { display: flex; align-items: center; justify-content: space-between; max-width: 420px; margin: 0 auto; padding: 0 4px; }
+.keys .key { width: 48px; height: 48px; }
+.keys .key--wide { display: none; }
+.keys .key--play { width: 60px; height: 60px; }
+.keys .key--play .play-pause { width: 24px; height: 24px; }
+.loudness { display: none; }
+
+/* ---- a song that waits ---- */
+.resume-bar {
+  position: fixed;
+  z-index: 30;
+  inset: auto 8px calc(var(--nav-h) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 18px;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 24px rgb(0 0 0 / 0.3);
+  transition: translate 320ms var(--motion-ease);
+}
+/* It goes down with the navigation, see frame.css. */
+@media (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root[data-nav-away] .resume-bar { translate: 0 calc(var(--nav-h) - env(safe-area-inset-bottom, 0px)); }
+}
+.resume-bar .stage-name strong { display: block; font: var(--type-song); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---- the cover that flies ---- */
+.flight { position: fixed; z-index: 90; margin: 0; max-width: none; border-radius: 10px; object-fit: cover; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+
+/* ---- tablet: the video left, title and keys beside it ---- */
+@media (min-width: 600px) and (max-width: 1024px) and (min-height: 501px) {
+  :root[data-stage='video'] { --video-w: clamp(356px, 45vw, 420px); --video-h: calc(var(--video-w) * 9 / 16); }
+  .stage.is-open {
+    display: grid;
+    grid-template: var(--safe-top) auto 1fr / auto minmax(0, 1fr);
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 41;
+    background: var(--light), var(--bg);
+  }
+  .stage-back { grid-column: 1 / -1; background: none; }
+  .stage-video { grid-row: 2 / 4; width: var(--video-w); }
+  .stage-title, .stage-more { grid-column: 2; }
+  .stage-title { position: static; padding-top: 0; padding-bottom: 0; }
+  .stage-title.is-over { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---- laptop, and a phone on its side: the stage is a column on the right ---- */
+@media (min-width: 1025px), (min-width: 640px) and (max-height: 500px) {
+  :root { --stage-w: 420px; }
+  :root[data-stage='video'], :root[data-stage='song'] { --free-top: 0px; --free-right: var(--stage-w); }
+
+  .stage.is-open {
+    display: block;
+    grid-area: 1 / 3 / 3 / 4;
+    width: var(--stage-w);
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    padding: 20px 20px 20px 24px;
+    overflow-y: auto; /* No "overscroll-behavior" here: the wheel of a mouse has to move the page when the column has no more to show. */
+    scrollbar-width: none;
+  }
+  /* The picture stays where it is, because the tapped cover flies to it. */
+  .stage-title, .stage-more, .stage-next { animation: from-right 460ms var(--motion-ease-drawer) backwards; }
+  .stage.is-open::-webkit-scrollbar { display: none; }
+  .stage-back { display: none; }
+  .stage-title { position: static; }
+  /* The column scrolls, the video stays in sight (rule of YouTube). */
+  .stage-video { top: 0; z-index: 2; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; }
+  .stage-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 18px; object-fit: cover; }
+  .stage-thumb { display: none; }
+  .stage-title { min-height: 0; padding: 16px 0 6px; align-items: flex-start; }
+  .stage-title.is-over { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .stage-name[data-size='large'] strong { font: var(--type-hero); }
+  .stage-name[data-size='medium'] strong { font: var(--type-title); }
+  .stage-name[data-size='small'] strong { font: var(--type-head); -webkit-line-clamp: 3; }
+  .stage-name span { font: var(--type-text); }
+  .stage-more { padding: 0; }
+  .keys { padding: 0; }
+  .keys .key { width: 44px; height: 44px; }
+  .keys .key--play { width: 60px; height: 60px; }
+  .keys .key--wide { display: grid; font: var(--type-note); }
+  .loudness { display: flex; align-items: center; gap: 8px; }
+  .stage-next { display: block; padding-top: 12px; }
+}
+@keyframes from-right { from { opacity: 0; translate: 80px 0; } }
+
+/* A phone on its side is only 390 px high: the waiting song stands beside the navigation. */
+@media (min-width: 640px) and (max-width: 1024px) and (max-height: 500px) {
+  :root { --stage-w: calc(380px + env(safe-area-inset-right, 0px)); }
+  :root[data-stage='bar'] { --bar-h: 0px; }
+  .main-nav { left: auto; right: calc(var(--free-right) + 10px + env(safe-area-inset-right, 0px)); width: 360px; }
+  .resume-bar { inset: auto calc(380px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+  :root[data-nav-away] .resume-bar { translate: none; }
+  .app-frame.has-nav { display: grid; grid-template: auto minmax(0, 1fr) / 0 minmax(0, 1fr) auto; }
+  .topbar, .main-layout { grid-column: 2; }
+  .stage.is-open { padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px 12px; }
+  .stage-art { width: 200px; margin: 0 auto; }
+}
+
+@media (min-width: 1025px) {
+  .resume-bar { inset: auto 24px 20px auto; width: 380px; }
+}
+
+/* ---- the player page and the queue ---- */
+/* The page shows the whole queue, once is enough. */
+.app-frame:has(.player-page) .stage-next { display: none; }
+.player-extras { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(var(--side) * -1); padding: 2px var(--side) 12px; scrollbar-width: none; }
+.player-extras::-webkit-scrollbar { display: none; }
+.player-extras > * { flex: none; }
+.player-facts { display: grid; gap: 8px; margin: 0; padding: 8px 0; font: var(--type-note); }
+.player-facts div { display: flex; justify-content: space-between; gap: 16px; }
+.player-facts dt { color: var(--muted); }
+.player-facts dd { margin: 0; }
+.player-start { display: grid; justify-items: center; gap: 16px; padding: 24px 0; text-align: center; }
+.player-start h2 { font: var(--type-title); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .light.is-playing { animation: breathe 4.5s ease-in-out infinite alternate; transform-origin: 50% 0; }
+}
+@keyframes breathe { to { transform: scale(1.1, 1.05); opacity: 0.84; } }

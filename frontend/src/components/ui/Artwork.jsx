@@ -65,6 +65,8 @@ export default function Artwork({ item, size = 'medium', className = '' }) {
       className={`artwork artwork-${size} ${className}`}
       src={source}
       alt={title}
+      loading={size === 'large' ? 'eager' : 'lazy'}
+      decoding="async"
       onError={() => setFailed(true)}
     />
   ) : (

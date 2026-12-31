@@ -1,374 +1,393 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { PlaylistCard, TrackRow } from '@/components/ui'
-import { ConfirmAction, PlaylistPicker, Skeleton } from '@/components/common'
-import { useAuthStore, usePlayerStore } from '@/store'
-import { dispatchErrorToast, showToast } from '@/utils/toast'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { SongName, SongRow, usePlayAll } from '@/components/song'
+import { Artwork, Icon, PlayPause, Sheet } from '@/components/ui'
+import { runtime } from '@/config/runtime'
+import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
 import useLibraryData from '@/features/library/useLibraryData'
-import useUserActions from '@/features/user/useUserActions'
+import useLocalStorageState from '@/hooks/useLocalStorageState'
+import { useAuthStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
-import { isTrackActive } from '@/domain/media/playback'
+import { showToast } from '@/utils/toast'
 
+const LIKED = 'liked' // the liked songs are a playlist too, at /playlists/liked
+const MANY = 8 // a longer list gets a search field
+const SHORTEST_NAME = 2 // the server wants it
+const LONGEST_NAME = 100
+
+const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+const countSongs = (count) => (count ? `${count} ${count === 1 ? 'song' : 'songs'}` : 'No songs yet')
+
+// "Brahmāstra" is also found with a plain a.
+const toPlain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+// The liked songs stay on top, also from A to Z.
+const sortByName = (list) => [...list].sort((a, b) => (b._id === LIKED) - (a._id === LIKED) || compare(a.title, b.title))
+
+// The same as on its own page, so the key there knows that it plays.
+const fromPlaylist = ({ _id, title }) => ({ type: 'playlist', id: _id, label: title })
+
+/** The playlists, the liked songs and the own songs of an artist: one list at a time. */
 export default function Library() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { user } = useAuthStore()
-  const { playTrack, currentTrack, isPlaying, togglePlay } = usePlayerStore()
-  const { createPlaylist, deletePlaylist } = useUserActions()
-  const canViewCatalog = isArtistApproved(user)
-  const { playlists, songCatalog, likedSongs, loading, error, reload } = useLibraryData({
-    canViewCatalog,
-    refreshKey: location.key,
-  })
-  const [playlistName, setPlaylistName] = useState('')
-  const [playlistCover, setPlaylistCover] = useState(null)
-  const [playlistSearchQuery, setPlaylistSearchQuery] = useState('')
-  const [catalogSearchQuery, setCatalogSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState('recent')
-  const [deleteConfirmPlaylistId, setDeleteConfirmPlaylistId] = useState('')
+  const user = useAuthStore((state) => state.user)
+  const isArtist = isArtistApproved(user)
+  const { playlists, liked, songs, error, reload, createPlaylist, deletePlaylist } = useLibraryData({ isArtist })
+  const [params, setParams] = useSearchParams()
+  const navigationType = useNavigationType()
+  const [text, setText] = useState('')
+  const [order, setOrder] = useLocalStorageState('libraryOrder', 'newest')
+  const [isNaming, setIsNaming] = useState(false)
+  const [chosen, setChosen] = useState(null) // the playlist with the open menu
+  const dots = useRef(null)
 
-  // If navigated with a hash (#library-playlists), scroll to the playlists region
-  useEffect(() => {
-    if (location?.hash === '#library-playlists') {
-      const el = document.getElementById('library-playlists')
-      if (el) {
-        setTimeout(() => {
-          try {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          } catch (error) {
-            console.warn('Scroll into view failed', error)
-          }
-        }, 80)
-      }
-    }
-  }, [location?.hash])
+  const likedRow = liked ? [{ _id: LIKED, title: 'Liked songs', songs: liked }] : []
+  const views = [
+    // Both come together, so no row moves down. When the likes fail, the playlists are still there.
+    { id: 'playlists', name: 'Playlists', list: playlists && (liked || error) ? [...likedRow, ...playlists] : undefined },
+    { id: LIKED, name: 'Liked songs', list: liked, type: 'playlist' },
+    ...(isArtist ? [{ id: 'songs', name: 'Your songs', list: songs, type: 'artist' }] : []),
+  ]
+  const view = views.find(({ id }) => id === params.get('show')) || views[0]
+  const isPlaylists = view.id === 'playlists'
+  const from = { type: view.type, id: view.id, label: view.name } // the liked songs: the same as on their own page
+  const all = view.list
 
-  const filteredCatalog = useMemo(() => {
-    const normalized = String(catalogSearchQuery || '').trim().toLowerCase()
-    if (!normalized) return songCatalog
-    return songCatalog.filter((song) => {
-      const title = String(song?.title || song?.name || '').toLowerCase()
-      const artist = String(song?.artist?.username || song?.artist?.name || song?.artist || '').toLowerCase()
-      return title.includes(normalized) || artist.includes(normalized)
-    })
-  }, [songCatalog, catalogSearchQuery])
+  // The field stays as long as there are words in it, also when the list gets short meanwhile.
+  const hasTools = all?.length > MANY || Boolean(text)
+  const isByName = hasTools && order === 'name'
+  const words = toPlain(text).split(/\s+/).filter(Boolean)
+  const hasWords = (item) => {
+    const name = toPlain(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`)
+    return words.every((word) => name.includes(word))
+  }
+  const shown = all && (isByName ? sortByName(all) : all).filter(hasWords)
+  const isNotFound = words.length > 0 && !shown?.length
+  const isEmpty = !(isPlaylists ? playlists : all)?.length
 
-  const sortedPlaylists = useMemo(() => {
-    const filtered = playlistSearchQuery.trim()
-      ? playlists.filter((playlist) => String(playlist?.title || '').toLowerCase().includes(playlistSearchQuery.trim().toLowerCase()))
-      : playlists
-    const list = [...filtered]
-    if (sortBy === 'alpha') {
-      return list.sort((a, b) => String(a?.title || '').localeCompare(String(b?.title || '')))
-    }
-    return list.sort((a, b) => {
-      const aTime = new Date(a?.createdAt).getTime() || 0
-      const bTime = new Date(b?.createdAt).getTime() || 0
-      return bTime - aTime
-    })
-  }, [playlists, playlistSearchQuery, sortBy])
-
-  const playlistCollectionCount = useMemo(() => {
-    return 1 + sortedPlaylists.length
-  }, [sortedPlaylists])
-
-  const getTrackId = (song) => song?._id || song?.id
-
-  const handleCreatePlaylist = async (event) => {
-    event.preventDefault()
-    const trimmedTitle = playlistName.trim()
-    if (!trimmedTitle) return
-    try {
-      const payload = { title: trimmedTitle, isPublic: true }
-      const data = playlistCover ? await createPlaylist({ ...payload, cover: playlistCover }) : await createPlaylist(payload)
-      const nextPlaylist = data?.playlist || data
-      void reload()
-      setPlaylistName('')
-      setPlaylistCover(null)
-      showToast({ message: 'Playlist created.', tone: 'success' })
-      if (nextPlaylist?._id) {
-        navigate(`/playlists/${nextPlaylist._id}`)
-      }
-    } catch (err) {
-      dispatchErrorToast(err)
-    }
+  // The address keeps the list, so the Back button finds it again.
+  const show = (id) => {
+    setText('')
+    setParams(id === 'playlists' ? {} : { show: id }, { replace: true })
   }
 
-  const handleDeletePlaylist = async (playlistIdToDelete) => {
-    if (!playlistIdToDelete) return
-    try {
-      await deletePlaylist(playlistIdToDelete)
-      void reload()
-      setDeleteConfirmPlaylistId('')
-      showToast({ message: 'Playlist deleted.', tone: 'success' })
-    } catch (err) {
-      dispatchErrorToast(err)
-    }
-  }
-
-  const handlePlaySong = (index) => {
-    playTrack(filteredCatalog[index], filteredCatalog, index)
-  }
-
-  const handlePlayPlaylist = (playlist) => {
-    const songs = Array.isArray(playlist?.songs) ? playlist.songs : []
-    if (songs.length) playTrack(songs[0], songs, 0)
+  const openMenu = (event, playlist) => {
+    dots.current = event.currentTarget
+    setChosen(playlist)
   }
 
   return (
-    <div className="content-shell library-shell">
-      {loading ? (
-        <>
-          <section className="card library-dashboard-header">
-            <div className="skeleton" style={{ minHeight: 120 }}>
-              <Skeleton lines={4} />
-            </div>
-          </section>
-          <section className="surface-grid library-overview-grid">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div className="surface-tile library-stat-card library-stat-card--skeleton" key={index}>
-                <Skeleton lines={3} />
-              </div>
-            ))}
-          </section>
-        </>
-      ) : null}
+    <div className="content-shell library">
+      <div className="library-top">
+        <div className="library-chips" role="group" aria-label="What to show">
+          {views.map(({ id, name }) => (
+            <button type="button" className="chip" key={id} aria-pressed={id === view.id} onClick={() => show(id)}>{name}</button>
+          ))}
+        </div>
+        <button type="button" className="key" onClick={() => setIsNaming(true)} aria-label="New playlist" title="New playlist" aria-haspopup="dialog">
+          <Icon name="add" size={24} />
+        </button>
+      </div>
 
       {error ? (
         <div className="error-banner">
           <span>{error}</span>
-            <button type="button" className="btn btn-ghost btn-compact" onClick={reload}>Retry</button>
+          <button type="button" className="btn btn-ghost btn-compact" onClick={reload}>Retry</button>
         </div>
       ) : null}
 
-      {!loading ? (
-        <>
-          <section className="card library-dashboard-header">
-            <div>
-              <span className="section-kicker">Library</span>
-              <h1>Your music collection</h1>
-              <p className="subtitle">Manage your playlists, view saved songs, and browse your catalog from one workspace.</p>
-            </div>
-            <div className="row-actions library-dashboard-actions">
-              <button type="button" className="btn btn-primary" onClick={() => navigate('/playlists/liked')}>View liked songs</button>
-            </div>
-          </section>
+      {!all && !error ? <LibraryGhost isPlaylists={isPlaylists} /> : null}
 
-          <section className="surface-grid library-overview-grid">
-            <article className="surface-tile library-stat-card">
-              <div>
-                <strong>{sortedPlaylists.length}</strong>
-                <span>Playlists</span>
-              </div>
-              <p>All saved playlists in your library.</p>
-            </article>
-            <article className="surface-tile library-stat-card">
-              <div>
-                <strong>{likedSongs.length}</strong>
-                <span>Liked songs</span>
-              </div>
-              <p>Tracks you have marked as favourites.</p>
-            </article>
-            <article className="surface-tile library-stat-card">
-              <div>
-                <strong>{songCatalog.length}</strong>
-                <span>Tracks</span>
-              </div>
-              <p>All songs available in your catalog.</p>
-            </article>
-          </section>
+      {all ? (
+        // A tap on a chip lets the new list come in. On the way back it is simply there.
+        <div className={`library-view${navigationType === 'REPLACE' ? ' is-new' : ''}`} key={view.id}>
+          {!isPlaylists && all.length ? (
+            <SongKeys songs={shown} from={from} count={words.length ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
+              {view.id === 'songs' ? <Link className="chip library-studio" to="/artist">Artist Studio</Link> : null}
+            </SongKeys>
+          ) : null}
 
-          <section className="card library-toolbar">
-            <div className="library-toolbar-row">
-              <div className="search-field library-search-shell">
-                <input
-                  className="input"
-                  value={playlistSearchQuery}
-                  onChange={(event) => setPlaylistSearchQuery(event.target.value)}
-                  placeholder="Search playlists"
-                />
-                {playlistSearchQuery ? (
-                  <button type="button" className="library-search-clear" onClick={() => setPlaylistSearchQuery('')} aria-label="Clear playlist search">
-                    ×
-                  </button>
-                ) : null}
-              </div>
-              <div className="row-actions library-toolbar-actions">
-                <label className="field library-field-inline">
-                  <span>Sort</span>
-                  <select className="input" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                    <option value="recent">Recent</option>
-                    <option value="alpha">A → Z</option>
-                  </select>
-                </label>
-                <button type="button" className="btn btn-ghost" onClick={() => {
-                  setPlaylistSearchQuery('')
-                  setSortBy('recent')
-                }}>
-                  Clear filters
-                </button>
-              </div>
-            </div>
+          {hasTools ? <LibraryTools text={text} onText={setText} isByName={isByName} onOrder={setOrder} /> : null}
 
-            <form className="library-create-playlist-form" onSubmit={handleCreatePlaylist}>
-              <div className="library-create-row">
-                <input className="input" placeholder="New playlist name" value={playlistName} onChange={(event) => setPlaylistName(event.target.value)} />
-                <button type="submit" className="btn btn-primary">Create playlist</button>
-              </div>
-              <div className="library-create-row library-create-file-row">
-                <label htmlFor="playlist-cover-input" className="field library-cover-field">
-                  <span className="library-cover-label">Cover image</span>
-                  <span className="library-cover-control">
-                    <span className="library-cover-button">Choose cover</span>
-                    <span className="library-cover-name">{playlistCover?.name || 'No image selected'}</span>
-                  </span>
-                  <input
-                    id="playlist-cover-input"
-                    className="library-cover-input"
-                    type="file"
-                    accept="image/*"
-                    aria-label="Choose playlist cover image"
-                    onChange={(event) => setPlaylistCover(event.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-            </form>
-          </section>
-
-          <section className="library-playlist-section">
-            <div id="library-playlists" />
-            <div className="section-heading">
-              <div>
-                <h2>Your playlists</h2>
-                <p className="subtitle">Browse your saved playlists and open them in a dedicated detail view.</p>
-              </div>
-              <span className="subtitle">{playlistCollectionCount} collections</span>
-            </div>
-
-            <div className="library-playlist-grid">
-              <PlaylistCard
-                to="/playlists/liked"
-                title="Liked Songs"
-                subtitle={`${likedSongs.length} songs`}
-                coverItem={{ title: 'Liked Songs', artist: { username: 'Liked Songs' } }}
-                onPlay={() => handlePlayPlaylist({ songs: likedSongs })}
-              />
-              {sortedPlaylists.map((playlist) => (
-                <PlaylistCard
-                  key={playlist._id}
-                  to={`/playlists/${playlist._id}`}
-                  title={playlist.title || 'Untitled playlist'}
-                  subtitle={`${playlist.songs?.length || 0} songs`}
-                  coverItem={playlist}
-                  onPlay={() => handlePlayPlaylist(playlist)}
-                  onDelete={() => setDeleteConfirmPlaylistId(playlist._id)}
-                  onRename={() => navigate(`/playlists/${playlist._id}`)}
-                  onChangeCover={() => navigate(`/playlists/${playlist._id}`)}
-                />
-              ))}
-            </div>
-
-            {sortedPlaylists.length === 0 ? (
-              <div className="home-empty-state">
-                <p>You do not have any playlists yet. Start with a fresh collection.</p>
-                <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/library')}>Create a playlist</button>
-              </div>
-            ) : null}
-
-            {deleteConfirmPlaylistId ? (() => {
-              const playlist = playlists.find((entry) => entry._id === deleteConfirmPlaylistId)
-              return (
-                <ConfirmAction
-                  open={Boolean(deleteConfirmPlaylistId)}
-                  title={playlist?.title || 'Untitled playlist'}
-                  onConfirm={() => handleDeletePlaylist(deleteConfirmPlaylistId)}
-                  onCancel={() => setDeleteConfirmPlaylistId('')}
-                  className="playlist-delete-confirm playlist-delete-confirm--inline"
-                />
-              )
-            })() : null}
-          </section>
-
-          {canViewCatalog ? (
-            <section className="card playlist-detail">
-              <div className="section-heading">
-                <h2>Add from your catalog</h2>
-                <div className="search-field library-search-shell library-catalog-search-shell">
-                  <input
-                    className="input"
-                    value={catalogSearchQuery}
-                    onChange={(event) => setCatalogSearchQuery(event.target.value)}
-                    placeholder="Search your catalog"
-                  />
-                  {catalogSearchQuery ? (
-                    <button type="button" className="library-search-clear" onClick={() => setCatalogSearchQuery('')} aria-label="Clear catalog search">
-                      ×
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              <div className="track-list">
-                {filteredCatalog.length ? filteredCatalog.map((song, index) => {
-                  const songId = getTrackId(song)
-                  const isActive = isTrackActive(song, currentTrack)
-                  const isActivePlaying = isActive && isPlaying
-                  return (
-                    <TrackRow
-                      key={songId || `${song?.title || 'track'}-${index}`}
-                      song={song}
-                      index={index}
-                      isActive={isActive}
-                      isActivePlaying={isActivePlaying}
-                      onPlay={() => handlePlaySong(index)}
-                      onTogglePlayback={() => {
-                        if (isActivePlaying) {
-                          togglePlay()
-                          return
-                        }
-                        handlePlaySong(index)
-                      }}
-                      trailing={(
-                        <>
-                          <button type="button" className="btn btn-ghost btn-compact library-catalog-action" onClick={(event) => { event.stopPropagation(); if (isActivePlaying) { togglePlay(); } else { handlePlaySong(index) } }} aria-label={isActivePlaying ? `Pause ${song?.title || 'track'}` : `Play ${song?.title || 'track'}`}>
-                            {isActivePlaying ? 'Pause' : 'Play'}
-                          </button>
-                          <PlaylistPicker
-                            songId={songId}
-                            buttonLabel="Add to playlist"
-                            buttonTitle="Add to playlist"
-                            buttonClassName="btn btn-primary btn-compact library-catalog-action"
-                            disabled={false}
-                            onError={(message) => showToast({ message, tone: 'error' })}
-                            onSuccess={(message) => showToast({ message, tone: 'success' })}
-                          />
-                        </>
-                      )}
-                    />
-                  )
-                }) : (
-                  <div className="home-empty-state">
-                    <p>{songCatalog.length
-                      ? 'No matching songs in your catalog.'
-                      : 'Your catalog is empty right now.'}
-                    </p>
-                    <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/artist')}>Add tracks in Artist Studio</button>
-                  </div>
-                )}
-              </div>
-            </section>
+          {isPlaylists ? (
+            <ul className="song-list library-lists" aria-label="Playlists">
+              {shown.map((playlist) => <PlaylistRow key={playlist._id} playlist={playlist} onMore={(event) => openMenu(event, playlist)} />)}
+            </ul>
           ) : (
-            <section className="card playlist-detail">
-              <div className="section-heading">
-                <h2>Catalog access</h2>
-              </div>
-              <div className="home-empty-state home-empty-state--artist-prompt">
-                <p>Want to publish music? Request artist access to unlock your catalog workspace.</p>
-                <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/profile')}>Request artist access</button>
-              </div>
-            </section>
+            <ul className="song-list library-songs" aria-label={view.name}>
+              {shown.map((song) => <SongRow key={getTrackId(song)} song={song} songs={shown} from={from} />)}
+            </ul>
           )}
-        </>
+
+          {isNotFound || isEmpty ? <NothingHere view={view.id} words={isNotFound ? text.trim() : ''} onNew={() => setIsNaming(true)} /> : null}
+        </div>
       ) : null}
+
+      {isNaming ? <NewPlaylist onCreate={createPlaylist} onClose={() => setIsNaming(false)} /> : null}
+      {chosen ? <PlaylistMenu playlist={chosen} near={dots} onDelete={deletePlaylist} onClose={() => setChosen(null)} /> : null}
     </div>
+  )
+}
+
+/** The same places as the list that comes, so nothing jumps when it arrives. */
+function LibraryGhost({ isPlaylists }) {
+  return (
+    <div className="library-view" role="status" aria-label="Loading your library">
+      {isPlaylists ? null : <span className="ghost library-ghost-keys" />}
+      <div className={isPlaylists ? 'library-lists' : 'library-songs'}>
+        {[1, 2, 3, 4, 5, 6].map((row) => <span className="ghost ghost-row" key={row} />)}
+      </div>
+    </div>
+  )
+}
+
+/** Why there is nothing, and what to do now. words: what was searched for. */
+function NothingHere({ view, words, onNew }) {
+  if (words) {
+    return (
+      <div className="empty">
+        <h2>No match for “{words}”</h2>
+        <p>{view === 'playlists' ? 'Try a word from the name of the playlist.' : 'Try a word from the title, or the name of the singer.'}</p>
+      </div>
+    )
+  }
+
+  if (view === 'playlists') {
+    return (
+      <div className="empty">
+        <h2>No playlists yet</h2>
+        <p>Put the songs for a trip or a wedding into one list.</p>
+        <button type="button" className="btn btn-primary" onClick={onNew}>New playlist</button>
+      </div>
+    )
+  }
+
+  return view === LIKED ? (
+    <div className="empty">
+      <h2>No liked songs yet</h2>
+      <p>Tap the heart of a song, and it waits for you here.</p>
+      <Link className="btn btn-primary" to="/search">Find songs</Link>
+    </div>
+  ) : (
+    <div className="empty">
+      <h2>No songs of yours yet</h2>
+      <p>The songs you upload in the Artist Studio stand here.</p>
+      <Link className="btn btn-primary" to="/artist">Open Artist Studio</Link>
+    </div>
+  )
+}
+
+/** A field and an order, for a list that is too long to look through. */
+function LibraryTools({ text, onText, isByName, onOrder }) {
+  const field = useRef(null)
+  const order = isByName ? 'A to Z' : 'Newest first'
+
+  const search = (event) => {
+    event.preventDefault()
+    field.current.blur() // the keyboard of the phone goes, the list is seen
+  }
+
+  const clear = () => {
+    onText('')
+    field.current.focus()
+  }
+
+  return (
+    <div className="library-tools">
+      <form className="library-find" role="search" onSubmit={search}>
+        <Icon name="search" size={20} />
+        <input
+          ref={field}
+          type="search"
+          value={text}
+          onChange={(event) => onText(event.target.value)}
+          placeholder="Search in your library"
+          aria-label="Search in your library"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck="false"
+        />
+        {text ? <button type="button" className="key" onClick={clear} aria-label="Clear search"><Icon name="close" size={18} /></button> : null}
+      </form>
+      <button type="button" className="chip" onClick={() => onOrder(isByName ? 'newest' : 'name')} aria-label={`${order}, change the order`} title="Change the order">{order}</button>
+    </div>
+  )
+}
+
+/** Play all of them, or in any order. */
+function SongKeys({ songs, from, count, children }) {
+  const { isPlaying, play, shuffle } = usePlayAll(songs, from)
+  const name = isPlaying ? 'Pause' : 'Play all'
+
+  return (
+    <div className="library-keys">
+      <button type="button" className="key key--play" onClick={play} disabled={!songs.length} aria-label={name} title={name}>
+        <PlayPause isPlaying={isPlaying} />
+      </button>
+      <button type="button" className="key" onClick={shuffle} disabled={songs.length < 2} aria-label="Shuffle" title="Shuffle"><Icon name="shuffle" size={24} /></button>
+      <span className="note" role="status">{count}</span>
+      {children}
+    </div>
+  )
+}
+
+/** A playlist without a cover of its own shows the one of its first song. */
+function PlaylistCover({ playlist, className }) {
+  if (playlist._id === LIKED) return <span className={`artwork liked-cover ${className}`}><Icon name="heart" size={24} /></span>
+  return <Artwork item={{ title: playlist.title, coverUrl: playlist.coverUrl || getCoverUrl(playlist.songs[0]) }} size="small" className={className} />
+}
+
+/** One playlist in the list. A tap opens it, everything else is behind the three dots. */
+function PlaylistRow({ playlist, onMore }) {
+  const { _id, title, coverUrl, songs } = playlist
+  // The picture of a YouTube song carries the sign of YouTube here too.
+  const source = _id === LIKED || coverUrl ? null : songs[0]?.source
+
+  return (
+    <li className="song-row">
+      <Link className="song-hit" to={`/playlists/${_id}`} aria-label={`${title}, ${countSongs(songs.length)}`}>
+        <PlaylistCover playlist={playlist} className="song-cover library-cover" />
+        <SongName title={title} note={countSongs(songs.length)} source={source} />
+      </Link>
+      <button type="button" className="key" onClick={onMore} aria-label={`More for ${title}`} aria-haspopup="dialog"><Icon name="more" size={22} /></button>
+    </li>
+  )
+}
+
+/** The three dots of a playlist. Deleting asks first. */
+function PlaylistMenu({ playlist, near, onDelete, onClose }) {
+  const [isAsking, setIsAsking] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
+  const [error, setError] = useState('')
+  const { _id, title, songs } = playlist
+  const { isPlaying, play } = usePlayAll(songs, fromPlaylist(playlist))
+
+  const remove = async (leave) => {
+    setIsBusy(true)
+    setError('')
+    try {
+      await onDelete(_id)
+      showToast({ message: 'Playlist deleted.', tone: 'success' })
+      leave()
+    } catch (problem) {
+      setError(problem.message)
+      setIsBusy(false)
+    }
+  }
+
+  const question = `Delete “${title}”?`
+  const head = isAsking ? <h2 className="collection-question">{question}</h2> : (
+    <>
+      <PlaylistCover playlist={playlist} className="menu-cover" />
+      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note">{countSongs(songs.length)}</p></div>
+    </>
+  )
+
+  return (
+    <Sheet title={isAsking ? question : title} head={head} near={near} onClose={onClose}>
+      {(leave) => (isAsking ? (
+        <div className="sheet-form sheet-step">
+          <p className="note">The songs stay, only this list goes away.</p>
+          {error ? <p className="note is-error" role="alert">{error}</p> : null}
+          <button type="button" className="btn btn-danger" onClick={() => remove(leave)} disabled={isBusy}>{isBusy ? 'Deleting…' : 'Delete'}</button>
+          {/* The lowest place, where a second quick tap on "Delete playlist" lands. */}
+          <button type="button" className="btn btn-ghost" onClick={leave} autoFocus>Cancel</button>
+        </div>
+      ) : (
+        <div className="menu">
+          {songs.length ? (
+            <button type="button" className="menu-item" onClick={() => { play(); leave() }}>
+              <Icon name={isPlaying ? 'pause' : 'play'} size={22} /><span>{isPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+          ) : null}
+          <Link className="menu-item" to={`/playlists/${_id}`}>
+            <Icon name="forward" size={22} />
+            <span><strong>Open</strong>{_id === LIKED ? null : <small>To rename it or change its cover</small>}</span>
+          </Link>
+          {_id === LIKED ? null : (
+            <button type="button" className="menu-item is-danger" onClick={() => setIsAsking(true)}>
+              <Icon name="trash" size={22} /><span>Delete playlist</span>
+            </button>
+          )}
+        </div>
+      ))}
+    </Sheet>
+  )
+}
+
+/** A name and, if wanted, a picture. Then the new playlist opens. */
+function NewPlaylist({ onCreate, onClose }) {
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [cover, setCover] = useState(null) // { file, url }
+  const [isBusy, setIsBusy] = useState(false)
+  const [error, setError] = useState('')
+  const field = useRef(null)
+
+  // Not autoFocus: that comes before the sheet is open, and then nothing in it can have the focus.
+  useEffect(() => { field.current.focus() }, [])
+
+  // The browser keeps the picture of an address in its memory until it is told to let it go.
+  useEffect(() => () => { if (cover) URL.revokeObjectURL(cover.url) }, [cover])
+
+  const choose = (event) => {
+    const [file] = event.target.files
+    const isTooBig = file?.size > runtime.maxUploadMb * 1024 * 1024
+    setError(isTooBig ? `This picture is larger than ${runtime.maxUploadMb} MB. Choose a smaller one.` : '')
+    if (file && !isTooBig) setCover({ file, url: URL.createObjectURL(file) })
+  }
+
+  const fail = (message) => {
+    setError(message)
+    field.current?.focus()
+  }
+
+  const create = async (event) => {
+    event.preventDefault()
+    const title = name.trim()
+    if (isBusy) return
+    if (title.length < SHORTEST_NAME) {
+      fail(`The name needs at least ${SHORTEST_NAME} letters.`)
+      return
+    }
+
+    setIsBusy(true)
+    setError('')
+    try {
+      const playlist = await onCreate({ title, cover: cover?.file })
+      // Closed in the meantime: then the user is busy with something else.
+      if (field.current) navigate(`/playlists/${playlist._id}`)
+    } catch (problem) {
+      setIsBusy(false)
+      fail(problem.message)
+    }
+  }
+
+  return (
+    <Sheet title="New playlist" onClose={onClose}>
+      <form className="sheet-form" onSubmit={create} noValidate>
+        <div className="library-new">
+          <label className="library-picture" title="Choose a cover">
+            {cover ? <img src={cover.url} alt="" /> : <><Icon name="image" size={22} />Cover</>}
+            <input className="visually-hidden" type="file" accept="image/*" onChange={choose} aria-label="Cover, if you want one" />
+          </label>
+          <input
+            ref={field}
+            className="input"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Name of the playlist"
+            aria-label="Name of the playlist"
+            maxLength={LONGEST_NAME}
+            autoComplete="off"
+            enterKeyHint="done"
+          />
+        </div>
+        {error ? <p className="note is-error" role="alert">{error}</p> : null}
+        <button type="submit" className="btn btn-primary" disabled={isBusy}>{isBusy ? 'Creating…' : 'Create'}</button>
+      </form>
+    </Sheet>
   )
 }

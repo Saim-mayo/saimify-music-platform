@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from '@/api/errors'
+
 export const showToast = ({ message, tone = 'info', actionLabel = null, action = null }) => {
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent('toast', {
@@ -5,9 +7,9 @@ export const showToast = ({ message, tone = 'info', actionLabel = null, action =
   }))
 }
 
-export const dispatchErrorToast = (error, fallbackMessage = 'Something went wrong.') => {
+export const dispatchErrorToast = (error, fallbackMessage) => {
   if (error?.response?.status === 401) return
-  const message = error?.response?.data?.message || error?.message || fallbackMessage
+  const message = getApiErrorMessage(error, fallbackMessage)
   const tone = 'error'
   const detail = { message, tone }
 

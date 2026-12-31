@@ -10,6 +10,32 @@ import { normalizeTrack } from '@/domain/media'
 // starts without one, and a song that may not be played makes no sound.
 let isPlayCounted = true
 
+// A locked phone, another app or another tab.
+const isAway = () => Boolean(globalThis.document?.hidden)
+
+// A video only plays where it is seen (rule of YouTube). While nobody looks, the queue goes on with songs of our own.
+const mayPlayNow = (track) => !isAway() || !isYouTubeUrl(track?.streamUrl)
+
+// Seconds before the end of a song. First the next one is loaded. Then, while nobody looks, it starts over the
+// last notes: a locked phone ends the music when there is silence between two songs.
+const PREPARE_AT = 20
+const CHANGE_AT = 0.5
+
+// The place in the queue that plays after this one. undefined: nothing comes any more.
+const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled, audioElement }) => {
+  const places = [...queue.keys()]
+  const others = [...places.slice(currentIndex + 1), ...places.slice(0, currentIndex)]
+  const coming = shuffleEnabled || repeatEnabled ? others : places.slice(currentIndex + 1)
+  const playable = coming.filter((place) => mayPlayNow(queue[place]))
+
+  // A queue of one song that repeats: it starts again.
+  if (!playable.length) return repeatEnabled ? currentIndex : undefined
+  if (!shuffleEnabled) return playable[0]
+  // Shuffle chooses once. After that its song is loaded already.
+  return playable.find((place) => queue[place].streamUrl === audioElement?.preparedSrc)
+    ?? playable[Math.floor(Math.random() * playable.length)]
+}
+
 // Videos in a row that could not be played. Without an end, a queue of dead
 // videos with repeat would go round for ever.
 let videosFailed = 0
@@ -20,8 +46,16 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) =>
   // Not currentSrc: that keeps the old address after src was removed.
   const isLoaded = () => isSameStreamUrl(audio.src, track.streamUrl)
 
+  // The next song of the queue is here already. It only has to start.
+  if (!isLoaded() && audio.changeTo?.(track.streamUrl)) isPlayCounted = false
+
+  // On a locked phone the music would end while a question is on its way to the server. So there the next
+  // song starts at once, and so does a song that goes on after a pause. The server checks the same rules
+  // when it sends the file. If it says no, there is an error, and then we ask for the reason.
+  const startsAtOnce = !audio.error && (isAway() || isLoaded())
+
   // Only reload if the track source has changed
-  if (!isLoaded()) {
+  if (!isLoaded() && !startsAtOnce) {
     audio.pause()
     audio.removeAttribute('src')
     audio.load()
@@ -29,7 +63,7 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) =>
 
   // A video is played by YouTube, not by our server: nothing to ask and no
   // daily limit (rule of YouTube).
-  if (!isYouTubeUrl(track.streamUrl)) {
+  if (!isYouTubeUrl(track.streamUrl) && !startsAtOnce) {
     try {
       await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
     } catch (error) {
@@ -84,7 +118,7 @@ const playFromQueue = async (set, get, index) => {
     return
   }
 
-  set({ currentTrack: queue[index], currentIndex: index, progress: 0, duration: 0, isPlaying: true, error: '' })
+  set({ currentTrack: queue[index], currentIndex: index, progress: 0, duration: 0, isPlaying: true, isStageOpen: true, error: '' })
   replaceQueue({ queue: queue.map((entry) => entry?._id).filter(Boolean), currentIndex: index }).catch(() => {})
   await ensureCurrentTrackLoaded(set, get, true)
 }
@@ -96,7 +130,9 @@ export const usePlayerStore = create((set, get) => ({
   isPlaying: false,
   progress: 0,
   duration: 0,
-  isQueueOpen: false,
+  // true from the moment a song is started until the player is closed. A song that is
+  // only back from the saved queue is not on the stage: it waits in a small bar.
+  isStageOpen: false,
   loadingQueue: false,
   error: '',
   repeatEnabled: false,
@@ -151,9 +187,20 @@ export const usePlayerStore = create((set, get) => ({
         const nextDuration = Number(audioElement.duration) || 0
         set({ progress: nextProgress })
         if (Number.isFinite(nextDuration) && nextDuration > 0) set({ duration: nextDuration })
+        if (nextDuration > 0) prepareNext(nextDuration - nextProgress)
       } catch {
         // ignore
       }
+    }
+
+    const prepareNext = (secondsLeft) => {
+      const { currentTrack, queue, repeatEnabled } = get()
+      if (secondsLeft > PREPARE_AT || audioElement.paused || isYouTubeUrl(currentTrack?.streamUrl)) return
+
+      const next = repeatEnabled ? currentTrack : queue[findNextPlace(get())]
+      if (!next?.streamUrl || isYouTubeUrl(next.streamUrl)) return
+      audioElement.prepare?.(next.streamUrl)
+      if (secondsLeft < CHANGE_AT && isAway() && audioElement.isPrepared) ended()
     }
 
     const playbackStarted = () => {
@@ -182,24 +229,30 @@ export const usePlayerStore = create((set, get) => ({
       try {
         const nextDuration = Number(audioElement.duration) || 0
         set({ duration: nextDuration })
-        // Don't reset progress here - it's handled by the BottomPlayer useEffect
-        // when a NEW track is selected. Resetting here would break resume/pause.
+        // Not the progress: Player.jsx sets it to 0 for a new song. Here it would break "pause" and "go on".
       } catch {
         // ignore
       }
     }
 
     const ended = () => {
+      // iOS 27 says "ended" at once, with a length of 0, when a song starts without sound. The whole
+      // queue would run through.
+      if (audioElement.duration === 0) return
+
       isPlayCounted = false
       try {
-        set({ progress: 0, isPlaying: false })
-        if (get().repeatEnabled) {
-          audioElement.currentTime = 0
+        const { currentTrack, repeatEnabled, skipNext } = get()
+        if (repeatEnabled) {
+          set({ progress: 0 })
+          if (!audioElement.changeTo?.(currentTrack.streamUrl)) audioElement.currentTime = 0
           audioElement.play().catch(() => {})
           return
         }
-        // call skipNext from the store
-        get().skipNext().catch(() => {})
+        // "Paused" only when nothing comes any more. Said for a moment between two songs, it could cost
+        // us the lock screen: a phone puts a paused player away.
+        set(findNextPlace(get()) === undefined ? { progress: 0, isPlaying: false } : { progress: 0 })
+        skipNext().catch(() => {})
       } catch {
         // ignore
       }
@@ -276,7 +329,7 @@ export const usePlayerStore = create((set, get) => ({
       isPlaying: false,
       progress: 0,
       duration: 0,
-      isQueueOpen: false,
+      isStageOpen: false,
       loadingQueue: false,
       error: '',
       playbackContext: null,
@@ -290,7 +343,7 @@ export const usePlayerStore = create((set, get) => ({
     audio?.pause()
     audio?.removeAttribute('src')
     audio?.load()
-    set({ isPlaying: false, progress: 0, duration: 0 })
+    set({ isPlaying: false, isStageOpen: false, progress: 0, duration: 0 })
   },
 
   setUserSeeking(flag) {
@@ -318,8 +371,9 @@ export const usePlayerStore = create((set, get) => ({
       currentIndex: safeIndex,
       progress: 0,
       duration: 0,
+      isStageOpen: true,
       error: '',
-      playbackContext: playbackContext || get().playbackContext || null,
+      playbackContext,
     })
 
     if (selectedTrack.streamUrl) {
@@ -381,7 +435,7 @@ export const usePlayerStore = create((set, get) => ({
     // Explicitly set isPlaying to true immediately to ensure UI updates
     // The 'play' event listener will also update this, but we set it here
     // to avoid timing issues where the button shows wrong state briefly
-    set({ isPlaying: true })
+    set({ isPlaying: true, isStageOpen: true })
 
     ensureCurrentTrackLoaded(set, get, true)
       .then((authorized) => {
@@ -525,54 +579,42 @@ export const usePlayerStore = create((set, get) => ({
     return get().seekTo(current + delta)
   },
 
+  // Both change at once: "play" can be tapped before the server has answered. It only keeps a copy.
   async toggleRepeat() {
-    const nextEnabled = !get().repeatEnabled
+    const repeatEnabled = !get().repeatEnabled
+    set({ repeatEnabled })
     try {
-      const response = await updateRepeat(nextEnabled ? 'all' : 'off')
-      set({ repeatEnabled: response?.repeatMode ? response.repeatMode !== 'off' : nextEnabled })
-      return response
+      return await updateRepeat(repeatEnabled ? 'all' : 'off')
     } catch (error) {
-      const message = error?.response?.data?.message || 'Unable to update repeat mode.'
-      set({ repeatEnabled: nextEnabled, error: message })
+      set({ error: error?.response?.data?.message || 'Unable to update repeat mode.' })
       return null
     }
   },
 
   async toggleShuffle() {
-    const nextEnabled = !get().shuffleEnabled
+    const shuffleEnabled = !get().shuffleEnabled
+    set({ shuffleEnabled })
     try {
-      const response = await updateShuffle(nextEnabled)
-      set({ shuffleEnabled: typeof response?.isShuffle === 'boolean' ? response.isShuffle : nextEnabled })
-      return response
+      return await updateShuffle(shuffleEnabled)
     } catch (error) {
-      const message = error?.response?.data?.message || 'Unable to update shuffle mode.'
-      set({ shuffleEnabled: nextEnabled, error: message })
+      set({ error: error?.response?.data?.message || 'Unable to update shuffle mode.' })
       return null
     }
   },
 
   async skipNext() {
-    const { queue, currentIndex, repeatEnabled, shuffleEnabled } = get()
-
-    let nextIndex = currentIndex + 1
-    if (shuffleEnabled && queue.length > 1) {
-      do {
-        nextIndex = Math.floor(Math.random() * queue.length)
-      } while (nextIndex === currentIndex)
-    } else if (nextIndex >= queue.length && repeatEnabled) {
-      nextIndex = 0
-    }
-
+    const nextIndex = findNextPlace(get())
     // After the last song nothing comes, and the player stays where it is.
-    if (queue[nextIndex]) await playFromQueue(set, get, nextIndex)
+    if (get().queue[nextIndex]) await playFromQueue(set, get, nextIndex)
   },
 
   // Before the first song nothing comes either, so that one starts again.
   async skipPrevious() {
     const { queue, currentIndex, repeatEnabled } = get()
-
-    let previousIndex = currentIndex - 1
-    if (previousIndex < 0) previousIndex = repeatEnabled ? queue.length - 1 : 0
+    const places = [...queue.keys()].reverse()
+    const before = places.slice(queue.length - currentIndex)
+    const others = repeatEnabled ? [...before, ...places] : before
+    const previousIndex = others.find((place) => mayPlayNow(queue[place])) ?? 0
 
     if (queue[previousIndex]) await playFromQueue(set, get, previousIndex)
   },
@@ -590,10 +632,9 @@ export const usePlayerStore = create((set, get) => ({
 
     try {
       const response = await addToQueue({ songId })
-      const nextQueue = response?.queue || []
-      if (Array.isArray(nextQueue)) {
-        set({ queue: nextQueue.map(normalizeTrack).filter(Boolean), error: '' })
-      }
+      const queue = (response?.queue || []).map(normalizeTrack).filter(Boolean)
+      // The first song of an empty player waits in the small bar. Without it nobody would see that it is there.
+      set({ queue, error: '', ...(get().currentTrack ? {} : { currentTrack: queue[0] || null, currentIndex: 0 }) })
       return response
     } catch (error) {
       const message = error?.response?.data?.message || 'Unable to add track to the queue.'
@@ -622,7 +663,7 @@ export const usePlayerStore = create((set, get) => ({
 
     if (!nextQueue.length) {
       await clearQueue()
-      set({ queue: [], currentTrack: null, currentIndex: 0, isPlaying: false, playbackContext: null, error: '' })
+      set({ queue: [], currentTrack: null, currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null, error: '' })
       return []
     }
 
@@ -658,6 +699,11 @@ export const usePlayerStore = create((set, get) => ({
       const current = currentData?.song || currentData?.currentSong || null
       const queue = Array.isArray(fullQueueData?.queue) ? fullQueueData.queue : (currentData?.queue || [])
       const currentIndex = typeof currentData?.currentIndex === 'number' ? currentData.currentIndex : 0
+      // A song that was started while this was loading is newer than the saved queue.
+      if (get().isStageOpen) {
+        set({ loadingQueue: false })
+        return { currentData, fullQueueData }
+      }
       set({
         currentTrack: normalizeTrack(current),
         queue: Array.isArray(queue) ? queue.map(normalizeTrack).filter(Boolean) : [],
@@ -670,7 +716,7 @@ export const usePlayerStore = create((set, get) => ({
       // and avoid throwing — this reduces client-side churn in dev.
       const status = error?.response?.status
       if (status === 404) {
-        set({ currentTrack: null, queue: [], currentIndex: 0, loadingQueue: false })
+        set(get().isStageOpen ? { loadingQueue: false } : { currentTrack: null, queue: [], currentIndex: 0, loadingQueue: false })
         return { currentData: null, fullQueueData: { queue: [] } }
       }
       const message = error?.response?.data?.message || 'Unable to load your queue.'
@@ -682,19 +728,11 @@ export const usePlayerStore = create((set, get) => ({
   async clearPlaybackQueue() {
     try {
       await clearQueue()
-      set({ queue: [], currentTrack: null, currentIndex: 0, isPlaying: false, playbackContext: null })
+      set({ queue: [], currentTrack: null, currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null })
     } catch (error) {
       const message = error?.response?.data?.message || 'Unable to clear the queue.'
       set({ error: message })
       throw error
     }
-  },
-
-  openQueue() {
-    set({ isQueueOpen: true })
-  },
-
-  closeQueue() {
-    set({ isQueueOpen: false })
   },
 }))

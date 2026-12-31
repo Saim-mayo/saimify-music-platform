@@ -1,0 +1,265 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AxiosError } from 'axios'
+import { apiClient } from '@/api'
+import { runtime } from '@/config/runtime'
+import { usePlayerStore } from '@/store'
+import Search from './Search'
+
+vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
+
+const SONGS = '/music/search/songs'
+const ARTISTS = '/music/search/artists'
+
+describe('Search', () => {
+  const { adapter } = apiClient.defaults
+  const { playTrack } = usePlayerStore.getState()
+  const song = (title) => ({ _id: title, title, artist: { username: 'Band' } })
+  const Address = () => { const { pathname, search } = useLocation(); return <output>{pathname + search}</output> }
+
+  const field = () => screen.getByRole('searchbox', { name: 'Search songs and artists' })
+  const type = (words) => fireEvent.change(field(), { target: { value: words } })
+  const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
+  const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const search = async (words) => { type(words); await wait(runtime.searchDebounceMs + 50) }
+  const found = () => within(screen.getByRole('list', { name: 'Songs' })).getAllByRole('listitem').map((row) => row.querySelector('strong').textContent)
+  const recent = () => {
+    const place = screen.queryByRole('region', { name: 'Recent searches' })
+    return place ? within(place).getAllByRole('button').map((button) => button.textContent).filter((text) => text !== 'Clear') : []
+  }
+  const open = (path = '/search') => render(<MemoryRouter initialEntries={[path]}><Search /><Address /></MemoryRouter>)
+
+  let answers
+  let requests
+  let isHere
+
+  // answers: the data, or an error with its status and message. isHere: a promise the answers have to wait for.
+  beforeEach(() => {
+    vi.useFakeTimers()
+    window.localStorage.clear()
+    requests = []
+    isHere = null
+    answers = { [SONGS]: { results: [song('Tera Hua'), song('Tera Ghata')] }, [ARTISTS]: { results: [] } }
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url.startsWith('/music')) requests.push([config.url, config.params])
+      const data = answers[config.url] || {}
+      await isHere
+      if (data.status) throw new AxiosError('failed', 'ERR', config, null, { status: data.status, data })
+      return { data, status: 200, headers: {}, config }
+    }
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    usePlayerStore.setState({ playTrack })
+    apiClient.defaults.adapter = adapter
+  })
+
+  it('searches songs and artists when somebody stops typing, not with every letter', async () => {
+    open()
+
+    type('t')
+    await wait(100)
+    type('te')
+    await wait(100)
+    type('tera')
+    await wait(runtime.searchDebounceMs - 50)
+    expect(requests).toEqual([])
+
+    await wait(100)
+    expect(requests).toEqual([[SONGS, { q: 'tera' }], [ARTISTS, { q: 'tera' }]])
+    expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+  })
+
+  it('does not say "No match" before it has searched', async () => {
+    open()
+
+    type('tera')
+    await wait(100)
+
+    expect(screen.queryByText(/No match/)).toBeNull()
+  })
+
+  it('keeps the old songs on the page while the new ones are on their way', async () => {
+    open()
+    await search('tera')
+
+    const { promise, resolve: answer } = Promise.withResolvers()
+    isHere = promise
+    answers[SONGS] = { results: [song('Tera Ghata')] }
+    await search('tera g')
+    expect(requests).toHaveLength(4)
+    expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+
+    answer()
+    await wait(0)
+    expect(found()).toEqual(['Tera Ghata'])
+  })
+
+  it('finds all songs of a kind by one tap on it, or by its name in small letters', async () => {
+    open()
+
+    await press('Punjabi')
+    await wait(runtime.searchDebounceMs)
+    expect(field()).toHaveValue('Punjabi')
+    expect(requests[0]).toEqual([SONGS, { q: 'Punjabi', genre: 'Punjabi' }])
+
+    requests = []
+    await search('sufi')
+    expect(requests[0]).toEqual([SONGS, { q: 'sufi', genre: 'Sufi' }])
+  })
+
+  it('plays a song with the others that were found after it', async () => {
+    const play = vi.fn()
+    usePlayerStore.setState({ playTrack: play })
+    open()
+    await search('tera')
+
+    await press('Play Tera Ghata by Band')
+
+    expect(play.mock.lastCall.slice(0, 3)).toEqual([song('Tera Ghata'), [song('Tera Hua'), song('Tera Ghata')], 1])
+  })
+
+  describe('the words in the address', () => {
+    it('are kept, so the way back finds them again', async () => {
+      open()
+      expect(screen.getByRole('status')).toHaveTextContent('/search')
+
+      await search('tera hua')
+
+      expect(screen.getByRole('status')).toHaveTextContent('/search?q=tera+hua')
+    })
+
+    it('are searched at once when somebody opens such a link', async () => {
+      open('/search?q=tera')
+      await wait(0)
+
+      expect(field()).toHaveValue('tera')
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+      expect(screen.getByRole('status')).toHaveTextContent('/search?q=tera')
+    })
+
+    it('go away with the cross, which also puts the cursor back', async () => {
+      open('/search?q=tera')
+      await wait(0)
+
+      await press('Clear search')
+      await wait(runtime.searchDebounceMs)
+
+      expect(field()).toHaveFocus()
+      expect(screen.getByRole('status').textContent).toBe('/search')
+      expect(screen.getByRole('region', { name: 'Kinds of songs' })).toBeInTheDocument()
+    })
+  })
+
+  describe('the recent searches', () => {
+    it('have only words that led to a song', async () => {
+      open()
+      await search('ter')
+      await search('tera')
+      await press('Play Tera Hua by Band')
+      await search('xyz')
+
+      type('')
+
+      expect(recent()).toEqual(['tera'])
+    })
+
+    it('have the words that somebody sent with Enter, also a fast one', async () => {
+      open()
+      await search('te')
+      type('tera')
+      fireEvent.submit(screen.getByRole('search'))
+      await wait(runtime.searchDebounceMs)
+
+      type('')
+
+      expect(recent()).toEqual(['tera'])
+    })
+
+    it('have every search once, the newest first, and not more than six', async () => {
+      window.localStorage.setItem('recentSearches', JSON.stringify(['a', 'b', 'c', 'Tera', 'd', 'e']))
+      open()
+      expect(recent()).toEqual(['a', 'b', 'c', 'Tera', 'd', 'e'])
+
+      await search('tera')
+      await press('Play Tera Hua by Band')
+      type('')
+      expect(recent()).toEqual(['tera', 'a', 'b', 'c', 'd', 'e'])
+
+      await search('new')
+      await press('Play Tera Hua by Band')
+      type('')
+      expect(recent()).toEqual(['new', 'tera', 'a', 'b', 'c', 'd'])
+      expect(JSON.parse(window.localStorage.getItem('recentSearches'))).toEqual(recent())
+    })
+
+    it('search again at one tap, and can be cleared', async () => {
+      window.localStorage.setItem('recentSearches', JSON.stringify(['tera']))
+      open()
+
+      await press('tera')
+      await wait(runtime.searchDebounceMs)
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+
+      await press('Clear search')
+      await press('Clear')
+      expect(recent()).toEqual([])
+    })
+  })
+
+  it('says that nothing was found, with the words', async () => {
+    answers[SONGS] = { results: [] }
+    open()
+
+    await search('qwertz')
+
+    expect(screen.getByRole('heading', { name: 'No match for “qwertz”' })).toBeInTheDocument()
+  })
+
+  it('says what went wrong, and tries the same words again', async () => {
+    answers[SONGS] = { status: 429, message: 'Too many searches. Wait a moment.' }
+    open()
+    await search('tera')
+    expect(screen.getByText('Too many searches. Wait a moment.')).toBeInTheDocument()
+    expect(screen.queryByText(/No match/)).toBeNull()
+
+    answers[SONGS] = { results: [song('Tera Hua')] }
+    await press('Retry')
+
+    expect(requests.at(-2)).toEqual([SONGS, { q: 'tera' }])
+    expect(found()).toEqual(['Tera Hua'])
+    expect(screen.queryByText('Too many searches. Wait a moment.')).toBeNull()
+  })
+
+  describe('an artist', () => {
+    beforeEach(() => { answers[ARTISTS] = { results: [{ _id: 'band', username: 'Band' }] } })
+
+    it('plays all own songs at one tap', async () => {
+      const play = vi.fn()
+      usePlayerStore.setState({ playTrack: play })
+      answers['/music/artist/band/songs'] = { songs: [song('One'), song('Two')] }
+      open()
+      await search('band')
+
+      await press('Play songs by Band')
+      await wait(0)
+
+      expect(play).toHaveBeenCalledWith(song('One'), [song('One'), song('Two')], 0)
+    })
+
+    it('without songs gets a message', async () => {
+      const heard = vi.fn()
+      window.addEventListener('toast', heard, { once: true })
+      answers['/music/artist/band/songs'] = { songs: [] }
+      open()
+      await search('band')
+
+      await press('Play songs by Band')
+      await wait(0)
+
+      expect(heard.mock.lastCall[0].detail.message).toBe('Band has no songs yet.')
+    })
+  })
+})

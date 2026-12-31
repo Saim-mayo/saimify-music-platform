@@ -1,66 +1,209 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiClient } from '@/api'
 import useHomeData from '@/features/home/useHomeData'
 import { useAuthStore, usePlayerStore } from '@/store'
+import { youtubeMedia } from '@/store/youtubeMedia'
 import Home from './Home'
 
+vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
 vi.mock('@/features/home/useHomeData', () => ({ default: vi.fn() }))
-vi.mock('@/store/youtubeMedia', () => ({ youtubeMedia: { prepare: vi.fn() } }))
 
 const song = (n, genre) => ({ _id: `song-${n}`, title: `Song ${n}`, source: 'youtube', youtubeId: `video-${n}`, artistName: 'Singer', genre })
 const popular = [song(1, 'Bollywood'), song(2, 'Pakistani'), song(3, 'Bollywood'), song(4, 'Pakistani')]
 
 describe('Home', () => {
   const { playTrack } = usePlayerStore.getState()
+  const { adapter } = apiClient.defaults
   const play = vi.fn()
+  const reload = vi.fn()
 
-  const show = (songs, isDemo = false) => {
-    useHomeData.mockReturnValue({ history: [], albums: [], trending: [], popular: songs, loading: {}, errors: {}, reload: vi.fn() })
-    useAuthStore.setState({ user: { isDemo } })
+  const show = (data = {}, user = {}) => {
+    useHomeData.mockReturnValue({ history: [], albums: [], trending: [], popular: [], errors: {}, isLoading: false, reload, ...data })
+    useAuthStore.setState({ user })
     return render(<MemoryRouter><Home /></MemoryRouter>)
   }
 
+  const deck = () => screen.queryByRole('region', { name: 'Popular songs' })
+  const kinds = () => screen.queryByRole('region', { name: 'Songs by kind' })
+  const titlesIn = (place) => [...place.querySelectorAll('.song-name strong')].map((title) => title.textContent)
+
   beforeEach(() => {
-    play.mockClear()
+    vi.clearAllMocks()
+    vi.spyOn(youtubeMedia, 'prepare').mockImplementation(() => {})
+    apiClient.defaults.adapter = async (config) => ({ data: {}, status: 200, headers: {}, config })
     usePlayerStore.setState({ playTrack: play })
   })
 
   afterEach(() => {
-    usePlayerStore.setState({ playTrack })
+    usePlayerStore.setState({ playTrack, currentTrack: null, queue: [], currentIndex: 0, isStageOpen: false })
     useAuthStore.setState({ user: null })
+    apiClient.defaults.adapter = adapter
+    vi.restoreAllMocks()
   })
 
-  it('plays the big song at one click', () => {
-    show(popular)
+  describe('the big covers', () => {
+    // jsdom has no layout: every cover is 300 px wide here.
+    const WIDTH = 300
+    const swipeTo = (index) => {
+      const track = deck().querySelector('.deck-track')
+      ;[...track.children].forEach((cover, i) => Object.defineProperties(cover, { offsetLeft: { value: i * WIDTH, configurable: true }, offsetWidth: { value: WIDTH, configurable: true } }))
+      track.scrollLeft = index * WIDTH
+      fireEvent.scroll(track)
+    }
 
-    fireEvent.click(screen.getByLabelText('Featured song').querySelector('button'))
+    it('play at one click, with the whole list after them', () => {
+      show({ popular })
 
-    expect(play).toHaveBeenCalledWith(popular[0], popular, 0)
-    expect(screen.getByLabelText('Featured song')).toHaveTextContent('from YouTube')
+      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 1 by Singer' }))
+      expect(play).toHaveBeenLastCalledWith(popular[0], popular, 0)
+
+      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 3 by Singer' }))
+      expect(play).toHaveBeenLastCalledWith(popular[2], popular, 2)
+    })
+
+    it('say that the song comes from YouTube', () => {
+      show({ popular })
+
+      expect(within(deck()).getByRole('img', { name: 'YouTube' })).toBeInTheDocument()
+    })
+
+    it('change the name, the heart, the play button and the light when somebody swipes', async () => {
+      const light = () => document.documentElement.style.getPropertyValue('--song-h')
+      await act(async () => { show({ popular }) })
+      expect(deck()).toHaveTextContent('Song 1')
+      expect(light()).toBe('30')
+
+      swipeTo(1)
+
+      expect(deck()).toHaveTextContent('Song 2')
+      expect(deck()).not.toHaveTextContent('Song 1')
+      expect(light()).toBe('165')
+      fireEvent.click(within(deck()).getByRole('button', { name: 'Play Song 2' }))
+      expect(play).toHaveBeenLastCalledWith(popular[1], popular, 1)
+    })
+
+    it('turn with two keys on a laptop, which end with the list', () => {
+      show({ popular: popular.slice(0, 2) })
+      swipeTo(0)
+      const track = deck().querySelector('.deck-track')
+      track.scrollBy = ({ left }) => swipeTo((track.scrollLeft + left) / WIDTH)
+      const key = (name) => within(deck()).getByRole('button', { name })
+      expect(key('Previous cover')).toBeDisabled()
+
+      fireEvent.click(key('Next cover'))
+      expect(deck()).toHaveTextContent('Song 2')
+      expect(key('Next cover')).toBeDisabled()
+
+      fireEvent.click(key('Previous cover'))
+      expect(deck()).toHaveTextContent('Song 1')
+    })
+
+    it('make room for the next songs while a song plays', () => {
+      usePlayerStore.setState({ currentTrack: popular[0], queue: popular, currentIndex: 0, isStageOpen: true })
+      show({ popular })
+
+      expect(deck()).toBeNull()
+      expect(titlesIn(screen.getByRole('region', { name: 'Up next' }))).toEqual(['Song 2', 'Song 3', 'Song 4'])
+      expect(kinds()).toBeInTheDocument()
+    })
   })
 
-  it('has a panel for each kind of song, and plays a whole panel', () => {
-    show(popular)
+  describe('the kinds of songs', () => {
+    it('share one place: a tap on a kind shows its songs', () => {
+      show({ popular })
+      expect(within(kinds()).getByRole('button', { name: 'Pakistani' })).toHaveAttribute('aria-pressed', 'true')
+      expect(titlesIn(kinds())).toEqual(['Song 2', 'Song 4'])
 
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)
-    expect(headings.slice(0, 2)).toEqual(['Pakistani', 'Bollywood'])
+      fireEvent.click(within(kinds()).getByRole('button', { name: 'Bollywood' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play all of Pakistani' }))
+      expect(within(kinds()).getByRole('button', { name: 'Bollywood' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(kinds()).getByRole('button', { name: 'Pakistani' })).toHaveAttribute('aria-pressed', 'false')
+      expect(titlesIn(kinds())).toEqual(['Song 1', 'Song 3'])
+    })
 
-    expect(play).toHaveBeenCalledWith(popular[1], [popular[1], popular[3]], 0)
+    it('play as a whole at one click', () => {
+      show({ popular })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Play all of Pakistani' }))
+      expect(play).toHaveBeenLastCalledWith(popular[1], [popular[1], popular[3]], 0)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Bollywood' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Play all of Bollywood' }))
+      expect(play).toHaveBeenLastCalledWith(popular[0], [popular[0], popular[2]], 0)
+    })
+  })
+
+  describe('the shelves', () => {
+    const own = (n) => ({ _id: `own-${n}`, title: `Own ${n}`, artist: { username: 'Band' } })
+    const album = { _id: 'album/1', title: 'First album', artist: { username: 'Band' } }
+
+    it('show a song of the history once, and play it with its shelf', () => {
+      show({ history: [own(1), own(2), own(1)], trending: [own(3)], albums: [album] })
+      const recent = screen.getByRole('region', { name: 'Recently played' })
+      expect(titlesIn(recent)).toEqual(['Own 1', 'Own 2'])
+
+      fireEvent.click(within(recent).getByRole('button', { name: 'Play Own 2 by Band' }))
+
+      expect(play.mock.lastCall[0]).toEqual(own(2))
+      expect(play.mock.lastCall[1]).toEqual([own(1), own(2)])
+      expect(play.mock.lastCall[2]).toBe(1)
+    })
+
+    it('work without any popular song', () => {
+      show({ history: [own(1)], trending: [own(3)], albums: [album] })
+
+      expect(deck()).toBeNull()
+      expect(kinds()).toBeNull()
+      expect(youtubeMedia.prepare).not.toHaveBeenCalled()
+      expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual(['Recently played', 'Trending', 'Albums'])
+      expect(screen.getByRole('link', { name: /First album/ })).toHaveAttribute('href', '/albums/album%2F1')
+    })
+
+    it('are not there without songs, so no heading stands over nothing', () => {
+      show({ popular })
+
+      expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+    })
+  })
+
+  // Loading it takes seconds, and a phone starts a video more surely when it is there at the tap.
+  it('loads the player of YouTube before the first tap', () => {
+    show({ popular })
+
+    expect(youtubeMedia.prepare).toHaveBeenCalled()
+  })
+
+  it('shows places for the songs at the first visit, and later the songs of the last one', () => {
+    const { unmount } = show({ isLoading: true })
+    expect(screen.getByRole('status', { name: 'Loading songs' })).toBeInTheDocument()
+    unmount()
+
+    show({ isLoading: true, popular })
+    expect(screen.queryByRole('status', { name: 'Loading songs' })).toBeNull()
+    expect(deck()).toBeInTheDocument()
+  })
+
+  it('says what did not load, shows the rest and tries again', () => {
+    show({ popular, errors: { albums: 'Unable to load albums right now.' } })
+    expect(screen.getByText('Unable to load albums right now.')).toBeInTheDocument()
+    expect(deck()).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('tells a demo visitor at the end of the page, after the music', () => {
-    const { container } = show(popular, true)
+    const { container } = show({ popular }, { isDemo: true })
 
-    expect(container.querySelector('.home-shell').lastElementChild).toHaveTextContent('Demo account')
+    expect(container.querySelector('.home').lastElementChild).toHaveTextContent('Demo account')
   })
 
-  it('works without any popular song', () => {
-    show([])
+  it('says nothing about a demo to everybody else', () => {
+    show({ popular })
 
-    expect(screen.queryByLabelText('Featured song')).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Recently played' })).toBeInTheDocument()
+    expect(screen.queryByText(/Demo account/)).toBeNull()
   })
 })

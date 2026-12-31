@@ -1,237 +1,160 @@
-import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { PlaylistHero, TrackRow } from '@/components/ui'
-import { ConfirmAction, QueueButton, Skeleton } from '@/components/common'
-import { useAuthStore, usePlayerStore } from '@/store'
-import { dispatchErrorToast } from '@/utils/toast'
+import { useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { CollectionHead, CollectionSongs, CollectionWait, SongRow } from '@/components/song'
+import { Icon, Sheet } from '@/components/ui'
+import { getCoverUrl, getTrackId } from '@/domain/media'
 import { usePlaylistData } from '@/features/user/usePlaylistData'
+import { useAuthStore, useLikesStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
-import { isTrackActive } from '@/domain/media/playback'
+import { showToast } from '@/utils/toast'
+
+const SHORTEST_NAME = 2 // the server wants it
+const LONGEST_NAME = 100
+const SHEET_MS = 280 // so long a sheet needs to go away
 
 export default function PlaylistView() {
   const { playlistId } = useParams()
-  const navigate = useNavigate()
-  const { user } = useAuthStore()
-  const userIsArtist = isArtistApproved(user)
-  const { playTrack, currentTrack, isPlaying, togglePlay } = usePlayerStore()
-  const { playlist, likedSongs, loading, error, setError, removeSong, toggleLike, rename, changeCover, removePlaylist } = usePlaylistData(playlistId, user)
-  const likedTrackIds = useMemo(() => new Set((likedSongs || []).map((song) => song?._id || song?.id).filter(Boolean)), [likedSongs])
-  const [deleteConfirm, setDeleteConfirm] = useState(false)
-  const [songPage, setSongPage] = useState(1)
-  const SONGS_PER_PAGE = 20
+  const user = useAuthStore((state) => state.user)
+  const { playlist, loading, error, retry, rename, changeCover, removeSong, removePlaylist } = usePlaylistData(playlistId)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const isLikedPlaylist = playlistId === 'liked'
+  const isLiked = playlistId === 'liked'
+  const songs = playlist?.songs || []
+  // A song whose heart is taken away stays here, so a mistake can be taken back. It does not count any more.
+  const count = useLikesStore(({ ids }) => (isLiked ? songs.filter((song) => ids.has(getTrackId(song))).length : songs.length))
 
+  if (!playlist) return <CollectionWait type="playlist" isLiked={isLiked} loading={loading} error={error} retry={retry} />
 
-  const allSongs = useMemo(() => Array.isArray(playlist?.songs) ? playlist.songs : [], [playlist])
-  const totalSongs = allSongs.length
-  const totalPages = Math.ceil(totalSongs / SONGS_PER_PAGE)
-  const playlistSongs = useMemo(() => {
-    const start = (songPage - 1) * SONGS_PER_PAGE
-    return allSongs.slice(start, start + SONGS_PER_PAGE)
-  }, [allSongs, songPage])
+  const from = { type: 'playlist', id: playlist._id, label: playlist.title }
+  // Friends can open a public playlist by its link, but only the owner can change it.
+  const isMine = !isLiked && playlist.user?._id === user?._id
 
-  const getTrackId = (song) => song?._id || song?.id
-  const handlePlayPlaylist = async () => {
-    if (!allSongs.length) return
-    const firstSong = allSongs[0]
-    try {
-      await playTrack(firstSong, allSongs, 0)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
+  const saveCover = async (cover) => {
+    setIsSaving(true)
+    const problem = await changeCover(cover)
+    setIsSaving(false)
+    showToast(problem ? { message: problem, tone: 'error' } : { message: 'Cover changed.', tone: 'success' })
   }
 
-  const handlePlaySong = async (song, index) => {
-    if (!song) return
-    const actualIndex = ((songPage - 1) * SONGS_PER_PAGE) + index
-    try {
-      await playTrack(song, allSongs, actualIndex)
-    } catch (error) {
-      dispatchErrorToast(error)
-    }
-  }
-
-  const handleRemoveSong = async (songId) => {
-    if (!playlist || isLikedPlaylist) return
-    try {
-      await removeSong(songId)
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to remove track from playlist.')
-    }
-  }
-
-  const handleLikeToggle = async (song) => {
-    const songId = getTrackId(song)
-    if (!songId) return
-    try {
-      await toggleLike(song)
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to update liked status.')
-    }
-  }
-
-  const handleRename = async (newTitle) => {
-    if (!playlist || isLikedPlaylist || !newTitle.trim()) return
-    try {
-      await rename(newTitle.trim())
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to rename playlist.')
-    }
-  }
-
-  const handleConfirmDelete = () => {
-    if (!playlist || isLikedPlaylist) return
-    setDeleteConfirm((current) => !current)
-  }
-
-  const handleDeletePlaylist = async () => {
-    if (!playlist || isLikedPlaylist) return
-    try {
-      await removePlaylist()
-      setDeleteConfirm(false)
-      setError('')
-      navigate('/library')
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to delete playlist.')
-    }
-  }
-
-  const handleChangeCover = async (file) => {
-    if (!playlist || isLikedPlaylist || !file) return
-    try {
-      await changeCover(file)
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to update playlist cover.')
-    }
-  }
-
-  const ownerLabel = isLikedPlaylist ? user?.username || 'You' : playlist?.owner?.username || 'You'
-
-  if (loading) {
-    return (
-      <div className="content-shell playlist-shell">
-        <div className="card playlist-hero playlist-hero--loading">
-          <Skeleton lines={3} />
-        </div>
-        <section className="card track-list">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} lines={2} />
-          ))}
-        </section>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="content-shell playlist-shell">
-        <div className="error-banner">
-          <span>{error}</span>
-          <div className="row-actions">
-            <button type="button" className="btn btn-ghost btn-compact" onClick={() => navigate('/library')}>Back to Library</button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (!playlist || (!isLikedPlaylist && !playlist._id)) {
-    return (
-      <div className="content-shell playlist-shell">
-        <div className="error-banner">
-          <span>Playlist not found.</span>
-          <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/library')}>Back to Library</button>
-        </div>
-      </div>
-    )
+  const takeOut = (song, leave) => {
+    leave()
+    // The menu belongs to the row of the song. The row waits until the menu has gone.
+    setTimeout(async () => {
+      const problem = await removeSong(song)
+      if (problem) showToast({ message: problem, tone: 'error' })
+    }, SHEET_MS)
   }
 
   return (
-    <div className="content-shell playlist-shell">
-      <PlaylistHero
-        playlist={playlist}
-        isLiked={isLikedPlaylist}
-        onPlay={handlePlayPlaylist}
-        onShuffle={() => handlePlayPlaylist()}
-        onChangeCover={isLikedPlaylist ? null : handleChangeCover}
-        onRename={isLikedPlaylist ? null : handleRename}
-        onDelete={isLikedPlaylist ? null : handleConfirmDelete}
-        ownerLabel={ownerLabel}
-      />
+    <div className="content-shell">
+      <CollectionHead from={from} coverUrl={playlist.coverUrl || getCoverUrl(songs[0])} by={isLiked || isMine ? '' : playlist.user?.username} songs={songs} count={count} isLiked={isLiked} isSaving={isSaving}>
+        {isMine ? <PlaylistMenu title={playlist.title} rename={rename} saveCover={saveCover} removePlaylist={removePlaylist} /> : null}
+      </CollectionHead>
 
-      <ConfirmAction
-        open={deleteConfirm && !isLikedPlaylist}
-        title={playlist?.title || 'Untitled playlist'}
-        onConfirm={handleDeletePlaylist}
-        onCancel={() => setDeleteConfirm(false)}
-        className="card playlist-delete-confirm-panel"
-      />
-
-      <section className="card track-list">
-        <div className="section-heading">
-          <h2>Tracks</h2>
-          <div className="row-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="subtitle">{totalSongs ? `${totalSongs} ${totalSongs === 1 ? 'song' : 'songs'}` : 'This playlist has no tracks yet.'}</span>
-            {totalPages > 1 ? (
-              <div className="pagination-controls" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <button type="button" className="btn btn-ghost btn-compact" disabled={songPage <= 1} onClick={() => setSongPage((p) => Math.max(1, p - 1))}>← Previous</button>
-                <span className="subtitle" style={{ minWidth: '80px', textAlign: 'center' }}>Page {songPage} of {totalPages}</span>
-                <button type="button" className="btn btn-ghost btn-compact" disabled={songPage >= totalPages} onClick={() => setSongPage((p) => Math.min(totalPages, p + 1))}>Next →</button>
-              </div>
-            ) : null}
-          </div>
+      {songs.length ? (
+        <CollectionSongs songs={songs}>
+          {(song) => (
+            <SongRow key={getTrackId(song)} song={song} songs={songs} from={from}>
+              {isMine ? (leave) => (
+                <button type="button" className="menu-item" onClick={() => takeOut(song, leave)}>
+                  <Icon name="trash" size={22} /><span>Remove from this playlist</span>
+                </button>
+              ) : null}
+            </SongRow>
+          )}
+        </CollectionSongs>
+      ) : (
+        <div className="empty">
+          <p>{isLiked ? 'Tap the heart of a song, and it waits for you here.' : 'This playlist has no songs yet.'}</p>
+          <Link className="btn btn-primary" to="/search">Find songs</Link>
+          {isMine && isArtistApproved(user) ? <Link className="btn btn-ghost" to="/artist">Open Artist Studio</Link> : null}
         </div>
-        {playlistSongs.length ? playlistSongs.map((song, index) => {
-          const trackId = getTrackId(song)
-          const liked = likedTrackIds.has(trackId)
-          const isActive = isTrackActive(song, currentTrack)
-          const isActivePlaying = isActive && isPlaying
-          return (
-            <TrackRow
-              key={trackId || `${song?.title || 'track'}-${index}`}
-              song={song}
-              index={index}
-              isActive={isActive}
-              isActivePlaying={isActivePlaying}
-              onPlay={() => handlePlaySong(song, index)}
-              onTogglePlayback={() => {
-                if (isActivePlaying) {
-                  togglePlay()
-                  return
-                }
-                handlePlaySong(song, index)
-              }}
-              trailing={(
-                <>
-                  <button type="button" className="icon-button" onClick={(event) => { event.stopPropagation(); handleLikeToggle(song) }} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Tap to unlike' : 'Tap to like'}>
-                    {liked ? '♥' : '♡'}
-                  </button>
-                  <QueueButton songId={trackId} className="btn btn-ghost btn-compact" title="Add this track to the queue">＋</QueueButton>
-                  {!isLikedPlaylist ? (
-                    <button type="button" className="btn btn-ghost btn-compact" onClick={(event) => { event.stopPropagation(); handleRemoveSong(trackId) }}>
-                      Remove
-                    </button>
-                  ) : null}
-                </>
-              )}
-            />
-          )
-        }) : (
-          <div className="home-empty-state">
-            <p>{isLikedPlaylist ? 'You have not liked any songs yet.' : 'This playlist is empty. Add songs from the library or your catalog to get started.'}</p>
-            {!isLikedPlaylist ? (
-              <div className="home-empty-actions">
-                {userIsArtist ? (
-                  <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/artist')}>Add tracks in Artist Studio</button>
-                ) : (
-                  <button type="button" className="btn btn-primary btn-compact" onClick={() => navigate('/search')}>Browse music to add songs</button>
-                )}
-              </div>
-            ) : null}
-          </div>
-        )}
-      </section>
+      )}
     </div>
+  )
+}
+
+/** The three dots of a playlist: what its owner can change. The songs have menus of their own. */
+function PlaylistMenu({ title, rename, saveCover, removePlaylist }) {
+  const navigate = useNavigate()
+  const [step, setStep] = useState('') // '', 'menu', 'rename' or 'delete'
+  const [name, setName] = useState('')
+  const [problem, setProblem] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
+  const button = useRef(null)
+  const coverInput = useRef(null)
+
+  const open = (next) => {
+    setName(title)
+    setProblem('')
+    setStep(next)
+  }
+
+  const send = async (change, done) => {
+    setIsBusy(true)
+    const failure = await change()
+    setIsBusy(false)
+    setProblem(failure)
+    if (!failure) done()
+  }
+
+  const pickCover = (event) => {
+    const [cover] = event.target.files
+    if (cover) saveCover(cover)
+    event.target.value = '' // so the same picture can be chosen again
+  }
+
+  const leaveForLibrary = () => {
+    navigate('/library', { replace: true }) // Back must not lead to a playlist that is gone
+    showToast({ message: 'Playlist deleted.', tone: 'success' })
+  }
+
+  const question = `Delete “${title}”?`
+  const heading = { menu: title, rename: 'Rename playlist', delete: question }[step]
+  const head = step === 'menu' ? <div className="menu-song"><h2 dir="auto">{title}</h2></div> : (
+    <>
+      <button type="button" className="key" onClick={() => open('menu')} aria-label="Back to the menu"><Icon name="back" size={22} /></button>
+      <h2 className="collection-question">{heading}</h2>
+    </>
+  )
+
+  return (
+    <>
+      <button ref={button} type="button" className="key" onClick={() => open('menu')} aria-label="More for this playlist" aria-haspopup="dialog"><Icon name="more" size={24} /></button>
+      <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} aria-label="New cover" />
+      {step ? (
+        <Sheet title={heading} head={head} near={button} onClose={() => setStep('')}>
+          {(leave) => (
+            <div className="sheet-step" key={step}>
+              {step === 'menu' ? (
+                <div className="menu">
+                  <button type="button" className="menu-item" onClick={() => open('rename')}><Icon name="edit" size={22} /><span>Rename</span></button>
+                  <button type="button" className="menu-item" onClick={() => { coverInput.current.click(); leave() }}><Icon name="image" size={22} /><span>Change cover</span></button>
+                  <button type="button" className="menu-item is-danger" onClick={() => open('delete')}><Icon name="trash" size={22} /><span>Delete playlist</span></button>
+                </div>
+              ) : null}
+
+              {step === 'rename' ? (
+                <form className="sheet-form sheet-form--line" onSubmit={(event) => { event.preventDefault(); send(() => rename(name.trim()), leave) }}>
+                  <input className="input" value={name} onChange={(event) => setName(event.target.value)} aria-label="Name of the playlist" maxLength={LONGEST_NAME} autoFocus autoComplete="off" enterKeyHint="done" />
+                  <button type="submit" className="btn btn-primary" disabled={isBusy || name.trim().length < SHORTEST_NAME}>Save</button>
+                </form>
+              ) : null}
+
+              {step === 'delete' ? (
+                <div className="sheet-form">
+                  <p className="note">The songs stay, only this list goes away.</p>
+                  <button type="button" className="btn btn-danger" onClick={() => send(removePlaylist, leaveForLibrary)} disabled={isBusy}>Delete</button>
+                  {/* The lowest place, where a second quick tap on "Delete playlist" lands. */}
+                  <button type="button" className="btn btn-ghost" onClick={leave} autoFocus>Cancel</button>
+                </div>
+              ) : null}
+
+              {problem ? <p className="sheet-note is-error" role="alert">{problem}</p> : null}
+            </div>
+          )}
+        </Sheet>
+      ) : null}
+    </>
   )
 }

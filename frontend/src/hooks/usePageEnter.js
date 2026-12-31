@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import { isCalm } from '@/utils/motion'
 
 /**
  * A new page starts at its top and comes in from just below.
@@ -10,15 +11,20 @@ export default function usePageEnter() {
   const { pathname } = useLocation()
   const type = useNavigationType()
 
-  useEffect(() => {
+  // Only another path is another page. The search changes the address while somebody types.
+  const enter = useEffectEvent(() => {
     if (type === 'POP') return
     window.scrollTo(0, 0)
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (isCalm()) return
     ref.current?.animate?.(
       [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
       { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
-  }, [pathname, type])
+  })
+
+  useEffect(() => {
+    enter()
+  }, [pathname])
 
   return ref
 }

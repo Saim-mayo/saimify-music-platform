@@ -27,7 +27,7 @@ the player asks for a new one and goes on at the same second.
 
 Code: `services/storage.service.js`, `middlewares/mediaAccess.middleware.js`,
 `frontend/src/store/playerStore.js`. Tests: `music.test.js`, `security.test.js`,
-`BottomPlayer.test.jsx`.
+`Player.test.jsx`.
 
 ## The daily limit cannot be tricked
 

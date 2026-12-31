@@ -1,23 +1,17 @@
 :root {
-  /*
-   Standard breakpoints used across the project (documented here).
-   Use these numbers in media queries: 480px (mobile), 768px (tablet), 1024px (desktop).
-   Note: CSS custom properties cannot be used directly inside @media conditions,
-   so keep these values here as a single source-of-truth comment and for reference.
-  */
+  /* Screens: a phone, from 600px a tablet, from 1025px a laptop. A phone on its side is
+     (min-width: 640px) and (max-height: 500px). A media query cannot read a variable, so the numbers stand there. */
   color-scheme: dark;
   --bg: #000000;
   /* a card lies on the light and lets a little of it through, a field lies on a card */
   --card: rgba(255, 255, 255, 0.07);
   --field: rgba(255, 255, 255, 0.11);
-  --surface: #141414;
   --surface-strong: #1e1e1e;
   --surface-soft: #2a2a2a;
   --line: rgba(255, 255, 255, 0.1);
   --line-strong: rgba(255, 255, 255, 0.18);
   --text: #ffffff;
   --muted: #b0b0b0;
-  --dim: #8f8f8f;
   --brand: #ffffff;
   --brand-ink: var(--glow);
   --font-text: 'Anek Latin', 'Segoe UI', system-ui, sans-serif;
@@ -33,43 +27,34 @@
     radial-gradient(80% 380px at 100% -60px, oklch(44% var(--song-c) calc(var(--song-h) - 42) / 0.55), transparent 74%);
   --like: #ff3b5c;
   --danger: #ff6b6b;
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
-  --radius-lg: 24px;
-  --radius-md: 18px;
-  --radius-sm: 12px;
-  --radius-pill: 999px;
-  /* Standardized spacing scale (px): 4, 8, 12, 16, 24, 32 */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --font-base: 14px;
-  --font-sm: 0.85rem;
-  --font-md: 0.95rem;
-  --font-lg: 1rem;
-  --font-xl: 1.15rem;
-  --bp-mobile: 480px;
-  --bp-tablet: 768px;
-  --bp-desktop: 1024px;
-  --bp-wide: 1400px;
-  --motion-duration-short: 120ms;
-  --motion-duration-medium: 200ms;
-  --motion-duration-long: 320ms;
+  /* Frosted glass of sheets and bars. Dark enough that a white cover behind it never eats a text. */
+  --glass: rgba(26, 26, 28, 0.74);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-blur: blur(28px) saturate(1.7);
+  --scrim: rgba(0, 0, 0, 0.5);
+  /* The frame of the app. The player sets data-stage on <html> when it needs room, see player.css. */
+  --side: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --nav-h: calc(58px + env(safe-area-inset-bottom, 0px));
+  --bar-h: 0px;
+  --free-top: var(--safe-top);
+  --free-right: 0px;
+  /* Letters: seven styles, each with one job, in the steps that the big music apps use too. Anek looks
+     about 5 % smaller than the letters of a phone, so 16 and 14 read like 15 and 13.
+     The sums say the size in px for a browser with normal letters (1rem is 14 px here, see index.css).
+     Somebody who sets bigger letters gets bigger ones. */
+  --type-hero: 600 calc(32rem / 14)/1.12 var(--font-text);
+  --type-title: 600 calc(24rem / 14)/1.17 var(--font-text);
+  --type-head: 600 calc(20rem / 14)/1.2 var(--font-text);
+  --type-text: 400 calc(16rem / 14)/1.5 var(--font-text);
+  --type-song: 600 calc(16rem / 14)/1.25 var(--font-text);
+  --type-note: 400 calc(14rem / 14)/1.4 var(--font-text);
+  --type-mini: 500 calc(12rem / 14)/1.33 var(--font-text);
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.22);
-  --shadow-strong: 0 18px 48px rgba(0, 0, 0, 0.34);
-  --transparent: transparent;
-  --white: #fff;
   --on-brand: #000000;
-  --surface-161616: #161616;
-  --surface-1e1e1e: #1e1e1e;
-  --surface-202020: #202020;
   --artwork-neutral: #2a2a2a;
-  --spinner-track: #333333;
   --artwork-lime-light: #d8f35d;
   --artwork-lime-dark: #4e711d;
   --artwork-coral-light: #ffb38a;
@@ -81,93 +66,18 @@
   --artwork-amber-light: #ffca6e;
   --artwork-amber-dark: #7b331f;
   --text-placeholder: #a0a0a0;
-  --text-owner: #a6a6a6;
-  --text-brand-hover: #ffffff;
-  --text-success-soft: #d9ffdf;
   --text-success: #d5ffdf;
-  --text-success-strong: #d7ffe0;
-  --text-success-pale: #dfffe7;
-  --text-approved: #bdf8c9;
-  --text-warning: #ffe4b2;
-  --text-error: #ffdcdc;
   --text-error-soft: #ffd7d7;
   --text-danger: #ff7b7b;
-  --brand-highlight: var(--glow);
-  --brand-overlay-08: color-mix(in srgb, var(--glow) 8%, transparent);
-  --brand-overlay-12: color-mix(in srgb, var(--glow) 12%, transparent);
-  --brand-overlay-16: color-mix(in srgb, var(--glow) 16%, transparent);
-  --brand-overlay-18: color-mix(in srgb, var(--glow) 18%, transparent);
-  --brand-overlay-24: color-mix(in srgb, var(--glow) 24%, transparent);
-  --brand-overlay-35: color-mix(in srgb, var(--glow) 35%, transparent);
-  --brand-overlay-45: color-mix(in srgb, var(--glow) 45%, transparent);
-  --overlay-light-01: rgba(255,255,255,0.01);
-  --overlay-light-012: rgba(255,255,255,0.012);
-  --overlay-light-015: rgba(255,255,255,0.015);
-  --overlay-light-02: rgba(255,255,255,0.02);
-  --overlay-light-026: rgba(255,255,255,0.026);
-  --overlay-light-028: rgba(255,255,255,0.028);
-  --overlay-light-03: rgba(255,255,255,0.03);
-  --overlay-light-04: rgba(255,255,255,0.04);
-  --overlay-light-05: rgba(255,255,255,0.05);
-  --overlay-light-06: rgba(255,255,255,0.06);
-  --overlay-light-07: rgba(255,255,255,0.07);
-  --overlay-light-08: rgba(255,255,255,0.08);
-  --overlay-light-10: rgba(255,255,255,0.1);
-  --overlay-light-12: rgba(255,255,255,0.12);
-  --overlay-light-14: rgba(255,255,255,0.14);
-  --overlay-light-16: rgba(255,255,255,0.16);
   --overlay-light-18: rgba(255,255,255,0.18);
   --overlay-light-20: rgba(255,255,255,0.2);
   --overlay-light-28: rgba(255,255,255,0.28);
-  --overlay-light-58: rgba(255,255,255,0.58);
-  --overlay-light-72: rgba(255,255,255,0.72);
-  --overlay-light-78: rgba(255,255,255,0.78);
-  --overlay-light-82: rgba(255,255,255,0.82);
   --overlay-light-88: rgba(255,255,255,0.88);
-  --overlay-light-92: rgba(255,255,255,0.92);
-  --scrim-black-08: rgba(0,0,0,0.08);
-  --scrim-black-12: rgba(0,0,0,0.12);
-  --scrim-black-14: rgba(0,0,0,0.14);
-  --scrim-black-18: rgba(0,0,0,0.18);
-  --scrim-black-20: rgba(0, 0, 0, 0.2);
-  --scrim-black-24: rgba(0, 0, 0, 0.24);
-  --scrim-black-35: rgba(0,0,0,0.35);
-  --scrim-black-40: rgba(0,0,0,0.4);
-  --scrim-black-45: rgba(0, 0, 0, 0.45);
-  --scrim-black-48: rgba(0,0,0,0.48);
-  --scrim-black-50: rgba(0,0,0,0.5);
-  --scrim-black-55: rgba(0,0,0,0.55);
-  --scrim-black-60: rgba(0,0,0,0.6);
-  --scrim-black-65: rgba(0, 0, 0, 0.65);
-  --shadow-scrim-92: rgba(0, 0, 0, 0.6);
-  --shadow-scrim-94: transparent;
-  --shadow-scrim-95: rgba(10, 10, 10, 0.95);
-  --surface-scrim-98: rgba(24, 24, 24, 0.98);
-  --surface-scrim-96: rgba(20, 20, 20, 0.96);
-  --status-error-bg: rgba(116,27,27,0.35);
   --status-error-bg-strong: rgba(116, 27, 27, 0.45);
-  --status-error-border: rgba(255,100,100,0.3);
-  --status-error-border-strong: rgba(255,100,100,0.35);
-  --status-error-border-soft: rgba(255,100,100,0.45);
-  --status-toast-success-border: rgba(30,215,96,0.45);
-  --status-error-bg-soft: rgba(255,107,107,0.16);
-  --status-error-border-soft-alt: rgba(255,107,107,0.24);
   --status-danger-bg: rgba(255,123,123,0.08);
-  --status-danger-border: rgba(255,123,123,0.16);
-  --status-warning-bg: rgba(255, 199, 76, 0.16);
   --status-success-bg: rgba(20,116,55,0.35);
-  --status-success-border: rgba(30,215,96,0.35);
   --status-success-text: #d5ffdf;
-  --search-spotlight-text: #ffffff;
-  --app-frame-accent-gradient: var(--light);
   --app-frame-public-accent-gradient: radial-gradient(80% 520px at 50% -40px, oklch(46% var(--song-c) var(--song-h) / 0.62), transparent 76%);
-  --hero-panel-gradient: linear-gradient(120deg, var(--surface-strong), var(--surface) 62%);
-  --search-result-text: #fff;
-  --search-control-text: #fff;
-  --control-active-bg: var(--brand-overlay-16);
-  /* Content container max width used by layout utilities */
-  --content-max: 1320px;
-  --container-padding-inline: 16px;
 }
 
 [data-theme="light"] {
@@ -175,114 +85,47 @@
   --bg: #f6f6f6;
   --card: rgba(255, 255, 255, 0.8);
   --field: rgba(0, 0, 0, 0.06);
-  --surface: #ffffff;
   --surface-strong: #ffffff;
   --surface-soft: #e9e9e9;
   --line: rgba(0, 0, 0, 0.12);
   --line-strong: rgba(0, 0, 0, 0.2);
   --text: #0a0a0a;
   --muted: #525252;
-  --dim: #666666;
   --glow: oklch(46% calc(var(--song-c) * 0.85) var(--song-h));
   --light:
     radial-gradient(90% 420px at 6% -40px, oklch(84% calc(var(--song-c) * 0.7) var(--song-h) / 0.9), transparent 74%),
     radial-gradient(80% 380px at 100% -60px, oklch(86% calc(var(--song-c) * 0.6) calc(var(--song-h) - 42) / 0.8), transparent 74%);
   --like: #d81f45;
+  --glass: rgba(250, 250, 250, 0.84);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --scrim: rgba(0, 0, 0, 0.32);
   --app-frame-public-accent-gradient: radial-gradient(80% 520px at 50% -40px, oklch(86% calc(var(--song-c) * 0.7) var(--song-h) / 0.9), transparent 76%);
   --brand: #0a0a0a;
   --danger: #c83f50;
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.14);
-  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.1);
-  --shadow-strong: 0 18px 48px rgba(0, 0, 0, 0.14);
-  --transparent: transparent;
-  --white: #fff;
   --on-brand: #ffffff;
-  --surface-161616: #f1f1f1;
-  --surface-1e1e1e: #e9e9e9;
-  --surface-202020: #ececec;
   --artwork-neutral: #d0d0d0;
-  --spinner-track: #d8d8d8;
-  --artwork-lime-light: #d8f35d;
-  --artwork-lime-dark: #4e711d;
-  --artwork-coral-light: #ffb38a;
-  --artwork-coral-dark: #8f201c;
-  --artwork-violet-light: #a68ce9;
-  --artwork-violet-dark: #33205b;
-  --artwork-sky-light: #85d9de;
-  --artwork-sky-dark: #1d4a5f;
-  --artwork-amber-light: #ffca6e;
-  --artwork-amber-dark: #7b331f;
-  --text-placeholder: #616161;
-  --text-owner: #5c5c5c;
-  --text-brand-hover: #000000;
-  --text-success-soft: #126b35;
+  --text-placeholder: #565656;
   --text-success: #146b36;
-  --text-success-strong: #0e6933;
-  --text-success-pale: #0b6230;
-  --text-approved: #0f5c2d;
-  --text-warning: #865900;
-  --text-error: #a32939;
   --text-error-soft: #9d2938;
   --text-danger: #b52f42;
-  --overlay-light-01: rgba(0, 0, 0, 0.01);
-  --overlay-light-012: rgba(0, 0, 0, 0.012);
-  --overlay-light-015: rgba(0, 0, 0, 0.015);
-  --overlay-light-02: rgba(0, 0, 0, 0.02);
-  --overlay-light-026: rgba(0, 0, 0, 0.026);
-  --overlay-light-028: rgba(0, 0, 0, 0.028);
-  --overlay-light-03: rgba(0, 0, 0, 0.03);
-  --overlay-light-04: rgba(0, 0, 0, 0.04);
-  --overlay-light-05: rgba(0, 0, 0, 0.05);
-  --overlay-light-06: rgba(0, 0, 0, 0.06);
-  --overlay-light-07: rgba(0, 0, 0, 0.07);
-  --overlay-light-08: rgba(0, 0, 0, 0.08);
-  --overlay-light-10: rgba(0, 0, 0, 0.1);
-  --overlay-light-12: rgba(0, 0, 0, 0.12);
-  --overlay-light-14: rgba(0, 0, 0, 0.14);
-  --overlay-light-16: rgba(0, 0, 0, 0.16);
   --overlay-light-18: rgba(0, 0, 0, 0.18);
   --overlay-light-20: rgba(0, 0, 0, 0.2);
   --overlay-light-28: rgba(0, 0, 0, 0.28);
-  --overlay-light-58: rgba(0, 0, 0, 0.58);
-  --overlay-light-72: rgba(0, 0, 0, 0.72);
-  --overlay-light-78: rgba(0, 0, 0, 0.78);
-  --overlay-light-82: rgba(0, 0, 0, 0.82);
   --overlay-light-88: rgba(0, 0, 0, 0.88);
-  --overlay-light-92: rgba(0, 0, 0, 0.92);
-  --scrim-black-08: rgba(0, 0, 0,0.08);
-  --scrim-black-12: rgba(0, 0, 0,0.12);
-  --scrim-black-14: rgba(0, 0, 0,0.14);
-  --scrim-black-18: rgba(0, 0, 0,0.18);
-  --scrim-black-20: rgba(0, 0, 0, 0.2);
-  --scrim-black-24: rgba(0, 0, 0, 0.24);
-  --scrim-black-35: rgba(0, 0, 0,0.35);
-  --scrim-black-40: rgba(0, 0, 0,0.4);
-  --scrim-black-45: rgba(0, 0, 0, 0.45);
-  --scrim-black-48: rgba(0, 0, 0,0.48);
-  --scrim-black-50: rgba(0, 0, 0,0.5);
-  --scrim-black-55: rgba(0, 0, 0,0.55);
-  --scrim-black-60: rgba(0, 0, 0,0.6);
-  --scrim-black-65: rgba(0, 0, 0, 0.65);
-  --shadow-scrim-92: rgba(246, 246, 246, 0.72);
-  --shadow-scrim-94: transparent;
-  --shadow-scrim-95: rgba(255,255,255,0.95);
-  --surface-scrim-98: rgba(255,255,255,0.98);
-  --surface-scrim-96: rgba(255,255,255,0.96);
-  --status-error-bg: rgba(196, 54, 70, 0.1);
   --status-error-bg-strong: rgba(196, 54, 70, 0.14);
-  --status-error-border: rgba(196, 54, 70, 0.3);
-  --status-error-border-strong: rgba(196, 54, 70, 0.35);
-  --status-error-border-soft: rgba(196, 54, 70, 0.45);
-  --status-toast-success-border: rgba(30, 150, 75, 0.45);
-  --status-error-bg-soft: rgba(196, 54, 70, 0.12);
-  --status-error-border-soft-alt: rgba(196, 54, 70, 0.24);
   --status-danger-bg: rgba(196, 54, 70, 0.08);
-  --status-danger-border: rgba(196, 54, 70, 0.16);
-  --status-warning-bg: rgba(210, 145, 20, 0.14);
   --status-success-bg: rgba(20, 130, 65, 0.1);
-  --status-success-border: rgba(20, 130, 65, 0.35);
   --status-success-text: #146b36;
-  --search-spotlight-text: #0a0a0a;
-  --search-result-text: #0a0a0a;
-  --search-control-text: #0a0a0a;
+}
+
+/* Without glass the same panes are plain. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: var(--surface-strong); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root, [data-theme="light"] { --glass: var(--surface-strong); --glass-blur: none; }
+}
+
+@media (min-width: 1025px) {
+  :root { --side: 24px; --nav-h: 0px; --type-hero: 600 calc(40rem / 14)/1.1 var(--font-text); }
 }

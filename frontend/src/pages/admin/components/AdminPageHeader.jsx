@@ -1,12 +1,9 @@
-export default function AdminPageHeader({ eyebrow = 'Workspace', title, description, meta, children }) {
+/** What this page is, and in small letters how much there is on it. */
+export default function AdminPageHeader({ title, meta }) {
   return (
-    <header className="admin-page-header">
-      <div>
-        <span className="section-kicker">{eyebrow}</span>
-        <h1>{title}</h1>
-        {description ? <p className="subtitle">{description}</p> : null}
-      </div>
-      {children || meta ? <div className="admin-page-header-side">{children || <span className="admin-page-meta">{meta}</span>}</div> : null}
+    <header className="admin-head">
+      <h1>{title}</h1>
+      <span className="note">{meta}</span>
     </header>
   )
 }

@@ -2,6 +2,10 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdminAuditLog } from '@/features/admin/useAdminData'
 import AdminLayout from './components/AdminLayout'
+import AdminPageHeader from './components/AdminPageHeader'
+
+// The server writes "ban_user".
+const inWords = (action) => `${action.charAt(0).toUpperCase()}${action.slice(1).replaceAll('_', ' ')}`
 
 export default function Dashboard() {
   const { items: logs, page, setPage, loading, error, pagination } = useAdminAuditLog()
@@ -12,91 +16,54 @@ export default function Dashboard() {
   }, [logs])
 
   const quickActions = [
-    { label: 'Review users', detail: 'Manage access and subscriptions', to: '/admin/users', tone: 'mint' },
-    { label: 'Artist requests', detail: 'Approve or reject new artists', to: '/admin/artists', tone: 'coral' },
-    { label: 'Moderate songs', detail: 'Inspect the latest catalog uploads', to: '/admin/songs', tone: 'gold' },
-    { label: 'Manage playlists', detail: 'Keep shared content organized', to: '/admin/playlists', tone: 'blue' },
+    { label: 'Users', detail: 'Access and subscriptions', to: '/admin/users' },
+    { label: 'Artist requests', detail: 'Approve or reject new artists', to: '/admin/artists' },
+    { label: 'Songs', detail: 'The latest uploads', to: '/admin/songs' },
+    { label: 'Playlists', detail: 'What listeners made', to: '/admin/playlists' },
   ]
 
   return (
     <AdminLayout>
-      <div className="admin-dashboard">
-        <header className="admin-dashboard-hero">
-          <div>
-            <span className="section-kicker">Control room</span>
-            <h1>Welcome back, admin.</h1>
-            <p className="subtitle">Keep the catalog healthy, the community moving, and every decision visible.</p>
-          </div>
-          <div className="admin-dashboard-pulse" aria-label="Audit status">
-            <span className="admin-pulse-dot" aria-hidden="true" />
-            <span>Live audit feed</span>
-          </div>
-        </header>
+      <div className="admin-section">
+        <AdminPageHeader title="Dashboard" meta={loading ? 'Loading…' : ''} />
 
-        <section className="admin-stat-grid" aria-label="Audit summary">
-          <article className="admin-stat-card admin-stat-card--accent">
-            <span className="admin-stat-label">Total audit records</span>
+        <section className="admin-cards" aria-label="Summary of the actions">
+          <article>
+            <span>All actions</span>
             <strong>{pagination.totalItems || 0}</strong>
-            <span className="admin-stat-note">Across all admin actions</span>
           </article>
-          <article className="admin-stat-card">
-            <span className="admin-stat-label">Visible this page</span>
+          <article>
+            <span>On this page</span>
             <strong>{logs.length}</strong>
-            <span className="admin-stat-note">Latest activity window</span>
           </article>
-          <article className="admin-stat-card">
-            <span className="admin-stat-label">Top action</span>
-            <strong className="admin-stat-value-text">{actionSummary[0]?.[0] || 'Waiting'}</strong>
-            <span className="admin-stat-note">{actionSummary[0]?.[1] || 0} recent records</span>
+          <article>
+            <span>Most often here</span>
+            <strong>{actionSummary.length ? inWords(actionSummary[0][0]) : 'Nothing yet'}</strong>
           </article>
         </section>
 
-        <section className="admin-quick-actions">
-          <div className="section-heading">
-            <div>
-              <span className="section-kicker">Shortcuts</span>
-              <h2>Jump into a workspace</h2>
-            </div>
-            <span className="subtitle">Your most common admin actions</span>
-          </div>
-          <div className="admin-action-grid">
+        <section>
+          <h2>Shortcuts</h2>
+          <div className="admin-cards">
             {quickActions.map((action) => (
-              <Link key={action.to} to={action.to} className={`admin-action-card admin-action-card--${action.tone}`}>
-                <span className="admin-action-copy">
-                  <strong>{action.label}</strong>
-                  <span>{action.detail}</span>
-                </span>
-                <span className="admin-action-arrow" aria-hidden="true">→</span>
+              <Link key={action.to} to={action.to}>
+                <strong>{action.label}</strong>
+                <span>{action.detail}</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="admin-audit-panel">
-          <div className="section-heading">
-            <div>
-              <span className="section-kicker">Accountability</span>
-              <h2>Recent audit</h2>
-            </div>
-            <span className="subtitle">{pagination.totalItems || 0} records tracked</span>
-          </div>
-          {loading ? <div className="admin-loading-bar" aria-label="Loading audit activity" /> : null}
-        {error ? <p className="error-banner">{error}</p> : null}
-          {logs.length === 0 ? (
-            <div className="admin-empty-state">
-              <strong>No recent audit activity</strong>
-              <span>Admin actions will appear here as the team works.</span>
-            </div>
-          ) : (
+        <section>
+          <h2>Last actions</h2>
+          {error ? <p className="error-banner" role="alert">{error}</p> : null}
+          {logs.length === 0 && !loading ? <p>No admin has changed anything yet.</p> : null}
+          {logs.length === 0 ? null : (
             <>
-              <ul className="admin-audit-list">
+              <ul className="admin-list">
                 {logs.map((it) => (
                   <li key={it._id}>
-                    <span className="admin-audit-mark" aria-hidden="true" />
-                    <span className="admin-audit-copy">
-                      <strong>{it.action}</strong>
-                      <span>{it.targetUsername || it.targetUserId || 'Unknown target'}</span>
-                    </span>
+                    <span><strong>{inWords(it.action)}</strong><small>{it.targetUsername || it.targetUserId || 'Unknown target'}</small></span>
                     <time dateTime={it.createdAt}>{new Date(it.createdAt).toLocaleString()}</time>
                   </li>
                 ))}

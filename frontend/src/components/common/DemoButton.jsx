@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '@/api'
+import { PlayPause } from '@/components/ui'
 import { useAuthStore } from '@/store'
 import Button from './Button'
 
@@ -26,6 +27,7 @@ export default function DemoButton({ variant }) {
   return (
     <div className="demo-start">
       <Button variant={variant} onClick={handleClick} disabled={busy}>
+        <PlayPause />
         {busy ? 'Opening the demo…' : 'Try the demo'}
       </Button>
       {error

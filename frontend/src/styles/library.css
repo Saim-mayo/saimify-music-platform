@@ -1,0 +1,132 @@
+/* The library and the notifications. The rows and covers of songs stand in song.css. */
+
+/* ---- which list, and a new one ---- */
+.library > * + * { margin-top: 12px; }
+.library-top { display: flex; align-items: center; }
+.library-top > .key { background: var(--field); }
+/* Where they do not fit they move sideways and fade out before the key. The padding keeps the focus ring whole. */
+.library-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  margin: -5px 0 -5px calc(var(--side) * -1);
+  padding: 5px 12px 5px var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+}
+.library-chips::-webkit-scrollbar { display: none; }
+/* All three of an artist have room on a small phone too. */
+@media (max-width: 380px) {
+  .library-chips { gap: 6px; }
+  .library-chips .chip { padding: 0 12px; }
+}
+
+.library-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.library-view.is-new { animation: come 240ms var(--motion-ease) backwards; }
+.library .empty { padding: 20px 0; }
+.library .empty h2 { overflow-wrap: anywhere; }
+.library .empty a { text-decoration: none; }
+
+/* ---- play, search, order ---- */
+.library-keys, .library-tools { display: flex; align-items: center; gap: 8px; }
+.library-keys .note { font-variant-numeric: tabular-nums; }
+.library-studio { display: inline-flex; align-items: center; margin-left: auto; text-decoration: none; }
+.library-find {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding-left: 14px;
+  border-radius: 22px;
+  color: var(--muted);
+  background: var(--field);
+  transition: box-shadow 200ms ease;
+}
+.library-find:focus-within { box-shadow: inset 0 0 0 2px var(--glow); }
+.library-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; color: var(--text); background: none; font: var(--type-text); }
+.library-find input::-webkit-search-cancel-button { display: none; }
+.library-tools .chip { min-width: 7.6em; } /* both of its texts have the same room, so the field keeps its size */
+@media (min-width: 700px) {
+  /* All in one line: so one more row of songs is seen. */
+  .library-view { grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; }
+  .library-view > * { grid-column: 1 / -1; }
+  .library-keys:has(+ .library-tools) { grid-column: 1; }
+  .library-keys + .library-tools { grid-column: 2; }
+  .library-keys .note { min-width: 8em; } /* the search must not move while its result is counted */
+}
+
+/* ---- the lists ---- */
+.library-lists, .library-songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); column-gap: 24px; }
+/* A laptop has a heart in every row, and the titles are long. */
+@media (min-width: 1025px) { .library-songs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); } }
+.library-cover { display: grid; width: 100px; }
+.library .song-hit { text-decoration: none; }
+.library .ghost-row { grid-column: auto; margin: 5px 0; border-radius: 8px; }
+.library-lists .ghost-row { height: 56px; }
+.library-ghost-keys { width: 180px; height: 44px; border-radius: 22px; }
+
+/* ---- a new playlist ---- */
+.sheet-form .is-error { color: var(--text-danger); }
+.library-new { display: flex; align-items: center; gap: 12px; }
+.library-picture {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 100px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  background: var(--field);
+  font: var(--type-mini);
+  cursor: pointer;
+}
+.library-picture:focus-within { box-shadow: 0 0 0 2px var(--glow); }
+.library-picture img { width: 100px; height: 56px; object-fit: cover; }
+
+/* ---- notifications ---- */
+.notices:not(:has(> .empty)) { max-width: calc(720px + 2 * var(--side)); } /* longer lines are hard to read */
+.notices > * + * { margin-top: 8px; }
+.notices-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.notices ul { margin-bottom: 0; padding: 0; list-style: none; }
+.notice {
+  --out: 16px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  width: calc(100% + 2 * var(--out));
+  margin: 0 calc(var(--out) * -1);
+  padding: 10px var(--out);
+  border: 0;
+  color: inherit;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.notice:active { background: var(--card); }
+.notice strong { font: var(--type-song); overflow-wrap: anywhere; }
+.notice time { font: var(--type-note); font-variant-numeric: tabular-nums; color: var(--muted); }
+.notice-text { grid-column: 1 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--type-note); color: var(--muted); overflow-wrap: anywhere; }
+.notice[aria-expanded='true'] .notice-text { display: block; color: var(--text); }
+.notice small { grid-column: 1 / -1; font: var(--type-note); font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Beside the text, so a new message starts at the same edge as the others. */
+.notice-dot { position: absolute; top: 16px; left: calc(var(--out) - 12px); width: 8px; height: 8px; border-radius: 50%; background: var(--glow); }
+.notice-ghost { height: 62px; margin-top: 10px; }
+.notices-more { display: flex; margin-inline: auto; }
+
+@media (hover: hover) and (pointer: fine) {
+  .notice { border-radius: 12px; }
+  .notice:hover { background: var(--card); }
+}

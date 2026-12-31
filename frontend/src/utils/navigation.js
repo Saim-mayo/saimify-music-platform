@@ -8,44 +8,27 @@ export const publicPaths = [
   '/auth/google/callback',
 ]
 
+/** The places of the navigation: as many as a phone has room for. The sign of the profile is the picture of the user. */
 export const navItems = [
   { to: '/home', label: 'Home', icon: 'home' },
   { to: '/search', label: 'Search', icon: 'search' },
   { to: '/library', label: 'Library', icon: 'library' },
+  { to: '/billing', label: 'Billing', icon: 'billing' },
+  { to: '/profile', label: 'Profile' },
 ]
 
-export const accountItemsFor = ({ isArtist, isAdmin, isAuthenticated }) => {
-  const items = []
+/** The pages of the navigation. Every other page has a way back. */
+export const mainPaths = navItems.map((item) => item.to)
 
-  if (isArtist) {
-    items.push({ to: '/artist', label: 'Artist Studio', icon: 'artist' })
-  }
-
-  if (isAuthenticated) {
-    items.push({ to: '/notifications', label: 'Notifications', icon: 'bell' })
-    items.push({ to: '/billing', label: 'Billing', icon: 'billing' })
-  }
-
-  if (isAdmin) {
-    items.push({ to: '/admin', label: 'Admin', icon: 'admin' })
-  }
-
-  return items
-}
-
-export const isInnerPagePath = (pathname) => {
-  return [
-    '/home',
-    '/search',
-    '/library',
-    '/profile',
-    '/player',
-    '/billing',
-    '/notifications',
-    '/artist',
-    '/admin',
-    '/albums',
-  ].some((path) => pathname.startsWith(path))
+/** Pages whose name stands in the first line of the frame. The others have a heading of their own. */
+export const pageTitles = {
+  '/search': 'Search',
+  '/library': 'Your library',
+  '/player': 'Player',
+  '/profile': 'Profile',
+  '/billing': 'Billing',
+  '/notifications': 'Notifications',
+  '/artist': 'Artist Studio',
 }
 
 export const getActiveRoute = (pathname) => {
@@ -62,4 +45,3 @@ export const getActiveRoute = (pathname) => {
   if (pathname === '/' || pathname === '') return '/home'
   return pathname
 }
-

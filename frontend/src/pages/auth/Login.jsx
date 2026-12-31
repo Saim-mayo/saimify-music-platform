@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
-import { AuthHead, Button, DemoButton, Input, Skeleton } from '@/components/common'
-import { Icon } from '@/components/ui'
+import { AuthHead, Button, DemoButton, Input } from '@/components/common'
 import { extractFieldErrors, getLoginFieldErrors } from '@/utils/authValidation'
-import { buildOAuthUrl } from '@/config/runtime'
 import { getApiErrorMessage } from '@/api'
 import useAuthActions from '@/features/auth/useAuthActions'
+import GoogleButton from './GoogleButton'
+import PasswordField from './PasswordField'
 
 export default function Login() {
   const { resendVerification } = useAuthActions()
@@ -15,14 +15,14 @@ export default function Login() {
   const { login, loading } = useAuthStore()
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [errors, setErrors] = useState({})
+  const [isSending, setIsSending] = useState(false)
   const [resending, setResending] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [toast, setToast] = useState('')
+  const [notice, setNotice] = useState('')
 
   const onSubmit = async (event) => {
     event.preventDefault()
     setErrors({})
-    setToast('')
+    setNotice('')
 
     const validationErrors = getLoginFieldErrors(form)
     if (Object.keys(validationErrors).length) {
@@ -30,6 +30,7 @@ export default function Login() {
       return
     }
 
+    setIsSending(true)
     try {
       const payload = form.identifier.includes('@')
         ? { email: form.identifier.trim(), password: form.password }
@@ -49,6 +50,8 @@ export default function Login() {
           general: banReason ? `${responseMessage}: ${banReason}` : responseMessage
         }))
       }
+    } finally {
+      setIsSending(false)
     }
   }
 
@@ -64,7 +67,7 @@ export default function Login() {
 
     try {
       await resendVerification({ email: identifier })
-      setToast('If an account with that email exists and is not yet verified, a new verification link has been sent.')
+      setNotice('If an account with that email exists and is not yet verified, a new verification link has been sent.')
     } catch (err) {
       const fieldErrors = extractFieldErrors(err)
       if (Object.keys(fieldErrors).length) {
@@ -77,83 +80,50 @@ export default function Login() {
     }
   }
 
-  const onGoogleLogin = () => {
-    window.location.assign(buildOAuthUrl('/api/auth/google'))
-  }
-
   return (
     <div className="auth-shell">
-      <form className="auth-card" onSubmit={onSubmit}>
+      <form className="auth-card" onSubmit={onSubmit} aria-busy={isSending}>
         <AuthHead title="Log in" back="/welcome" />
-        {loading ? <Skeleton className="auth-banner" lines={4} /> : null}
-        {!loading ? (
-          <>
-            <Input
-              id="identifier"
-              name="identifier"
-              autoComplete="username"
-              label="Email or username"
-              value={form.identifier}
-              onChange={(e) => setForm({ ...form, identifier: e.target.value })}
-              onInput={(e) => setForm((prev) => ({ ...prev, identifier: e.target.value }))}
-              error={errors.identifier}
-            />
-            <div className="field">
-              <span>Password</span>
-              <div className="password-field-shell">
-                <input
-                  id="password"
-                  name="password"
-                  autoComplete="current-password"
-                  className={`input ${errors.password ? 'input-error' : ''}`}
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  onInput={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label="Toggle password visibility"
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  <Icon name={showPassword ? 'eyeOff' : 'eye'} size={16} />
-                </button>
-              </div>
-              {errors.password ? <small className="error-text">{errors.password}</small> : null}
-            </div>
-            <div className="auth-card-inline">
-              <Link to="/forgot-password" className="auth-inline-link">Forgot password?</Link>
-              <Link to="/register" className="auth-inline-link">Create account</Link>
-            </div>
-            {errors.general ? (
-              <div className="auth-banner auth-banner-error">
-                <p style={{ marginBottom: 0 }}>{errors.general}</p>
-                {errors.general === 'Please verify your email before logging in' ? (
-                  <button type="button" className="auth-inline-link" onClick={onResendVerification} disabled={resending} style={{ textAlign: 'left' }}>
-                    {resending ? 'Sending…' : 'Resend verification email'}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {errors.identifier && !errors.general ? <div className="auth-banner auth-banner-error"><p style={{ marginBottom: 0 }}>{errors.identifier}</p></div> : null}
-            {errors.password && !errors.general ? <div className="auth-banner auth-banner-error"><p style={{ marginBottom: 0 }}>{errors.password}</p></div> : null}
-            {toast ? <div className="auth-banner auth-banner-success"><p style={{ marginBottom: 0 }}>{toast}</p></div> : null}
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Logging in…' : 'Log in'}
-            </Button>
-            <div className="auth-divider">Or continue with</div>
-            <div className="auth-socials">
-              <button type="button" className="auth-social-btn" onClick={onGoogleLogin}>
-                <span className="auth-social-icon">G</span>
-                <span>Continue with Google</span>
+        <Input
+          id="identifier"
+          name="identifier"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck="false"
+          label="Email or username"
+          value={form.identifier}
+          onChange={(e) => setForm({ ...form, identifier: e.target.value })}
+          onInput={(e) => setForm((prev) => ({ ...prev, identifier: e.target.value }))}
+          error={errors.identifier}
+        />
+        <PasswordField
+          id="password"
+          name="password"
+          autoComplete="current-password"
+          label="Password"
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          onInput={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
+          error={errors.password}
+        />
+        <Link to="/forgot-password" className="auth-forgot">Forgot password?</Link>
+        {errors.general ? (
+          <div className="error-banner" role="alert">
+            <span>{errors.general}</span>
+            {errors.general === 'Please verify your email before logging in' ? (
+              <button type="button" className="btn btn-ghost btn-compact" onClick={onResendVerification} disabled={resending}>
+                {resending ? 'Sending…' : 'Resend verification email'}
               </button>
-            </div>
-          </>
+            ) : null}
+          </div>
         ) : null}
-        <div className="auth-divider">Just looking around?</div>
+        {notice ? <p className="success-banner" role="status">{notice}</p> : null}
+        <Button type="submit" disabled={loading}>{isSending ? 'Logging in…' : 'Log in'}</Button>
+        <p className="auth-divider">or</p>
+        <GoogleButton>Continue with Google</GoogleButton>
+        <p className="auth-divider">Just looking around?</p>
         <DemoButton variant="ghost" />
+        <p className="auth-link-row">New here? <Link to="/register">Create account</Link></p>
       </form>
     </div>
   )

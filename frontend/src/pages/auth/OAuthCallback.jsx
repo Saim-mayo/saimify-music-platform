@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '@/store'
-import { Skeleton } from '@/components/common'
+import { AuthHead, LoadingSpinner } from '@/components/common'
 import useAuthActions from '@/features/auth/useAuthActions'
 
 export default function OAuthCallback() {
   const { exchangeOAuthCode } = useAuthActions()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [message, setMessage] = useState('Finishing sign-in…')
+  const [error, setError] = useState('')
   const fetchMe = useAuthStore((state) => state.fetchMe)
 
   useEffect(() => {
     const run = async () => {
       const code = searchParams.get('code')
       if (!code) {
-        setMessage('Google sign-in was not completed correctly.')
+        setError('Google sign-in was not completed correctly.')
         return
       }
 
@@ -27,9 +27,9 @@ export default function OAuthCallback() {
           return
         }
 
-        setMessage('We could not finish your Google sign-in.')
+        setError('We could not finish your Google sign-in.')
       } catch {
-        setMessage('We could not finish your Google sign-in.')
+        setError('We could not finish your Google sign-in.')
       }
     }
 
@@ -39,9 +39,13 @@ export default function OAuthCallback() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <h1>Finishing sign-in</h1>
-        <p className="subtitle">We’re completing the Google flow and redirecting you back into Saimify.</p>
-        {message === 'Finishing sign-in…' ? <Skeleton className="auth-banner" lines={3} /> : <div className="auth-banner auth-banner-success"><p style={{ marginBottom: 0 }}>{message}</p></div>}
+        <AuthHead title="Google sign-in" />
+        {error ? (
+          <>
+            <p className="error-banner" role="alert">{error}</p>
+            <Link className="btn" to="/login">Back to login</Link>
+          </>
+        ) : <LoadingSpinner label="Finishing sign-in…" />}
       </div>
     </div>
   )
