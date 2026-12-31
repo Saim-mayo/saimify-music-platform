@@ -5,6 +5,8 @@
 const API_URL = 'https://www.youtube.com/iframe_api'
 const PREFIX = 'youtube:'
 const TICK_MS = 250
+// After a longer break nobody expects the music to go on by itself.
+const SHORT_BREAK_MS = 10 * 60 * 1000
 
 export const isYouTubeUrl = (url) => String(url || '').startsWith(PREFIX)
 
@@ -45,13 +47,31 @@ export class YouTubeMedia extends EventTarget {
     this.error = null
     this.timer = null
     this.knownDuration = 0
+    this.leftAt = 0
     this._volume = 1
     this._muted = false
 
     // Not there in the tests that run in plain Node.
     globalThis.document?.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.wantsPlay) this.pause()
+      if (document.hidden) this.leave()
+      else this.comeBack()
     })
+  }
+
+  // No sound from a video that nobody sees.
+  leave() {
+    if (!this.wantsPlay) return
+    this.pause()
+    this.leftAt = Date.now()
+  }
+
+  // The video is in its place on the page again, so it may go on by itself.
+  comeBack() {
+    if (!this.leftAt) return
+    const wasShort = Date.now() - this.leftAt < SHORT_BREAK_MS
+    this.leftAt = 0
+    if (wasShort) this.play()
+    this.emit('returned')
   }
 
   // The element of the page the video is shown in.
@@ -185,6 +205,7 @@ export class YouTubeMedia extends EventTarget {
     this.loadedId = ''
     this.startAt = 0
     this.knownDuration = 0
+    this.leftAt = 0
     this.error = null
   }
 
@@ -245,6 +266,11 @@ export class YouTubeMedia extends EventTarget {
 
     if (state === 1) {
       this.hasStarted = true
+      // Started by a key of the browser or of the phone while nobody sees the video.
+      if (document.hidden) {
+        this.player.pauseVideo()
+        return
+      }
       // Also when the button inside the video was used.
       if (!this.wantsPlay) {
         this.wantsPlay = true
@@ -252,6 +278,8 @@ export class YouTubeMedia extends EventTarget {
       }
       this.emit('playing')
       this.startTicking()
+    } else if (state === 3) {
+      this.emit('waiting')
     } else if (state === 2) {
       // YouTube answers late: a "paused" before the new video has started
       // belongs to the one before. And no command back: the video has stopped

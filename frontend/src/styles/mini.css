@@ -1,0 +1,56 @@
+/* The small window above all other windows, see components/player/MiniWindow.jsx. It is a page of its own, so
+   100vh and @media mean this window. It can be 240 x 52 px or nearly the whole screen, and it never scrolls. */
+
+html:has(> body > .mini) { overflow: hidden; scrollbar-gutter: auto; }
+body:has(> .mini) { min-width: 0; } /* the pages need 320 px, this one can be smaller */
+
+.mini {
+  --cover: min(100vh - 40px, 100vw - 176px); /* beside it there is always room for the three keys */
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template:
+    'cover name' minmax(0, 1fr)
+    'cover keys' minmax(0, 1fr)
+    'time time' auto / auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 12px 4px;
+  background: var(--light), var(--bg);
+}
+.mini-cover { grid-area: cover; width: var(--cover); height: var(--cover); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.mini-cover span { font: var(--type-title); }
+
+.mini .song-name { grid-area: name; align-self: end; }
+.mini .song-name strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
+/* Not --muted: here the light of the room is at its brightest. */
+.mini .song-name small { color: inherit; opacity: 0.86; }
+
+.mini-keys { grid-area: keys; align-self: start; display: flex; gap: 8px; margin-left: -10px; }
+.mini-keys .key:active:not(:disabled) { scale: 0.97; }
+
+.mini .time-line { grid-area: time; }
+.mini .time-line input { height: 24px; margin: 0; }
+
+/* ---- low: one line. Very low: only play, title and next ---- */
+@media (max-height: 123px) {
+  .mini { grid-template: 'play name next' auto 'time time time' auto / auto minmax(0, 1fr) auto; align-content: center; column-gap: 8px; padding: 0 8px; }
+  .mini .song-name { align-self: center; }
+  .mini-cover, .mini-keys .key:first-child { display: none; }
+  .mini-keys { display: contents; }
+  .mini-keys .key--play { grid-area: play; }
+  .mini-keys .key:last-child { grid-area: next; }
+  .mini :focus-visible { outline-offset: 1px; } /* the ring around a key of 44 px must fit into 52 px */
+}
+@media (max-height: 79px) {
+  .mini { padding: 0 4px; }
+  .mini .song-name small, .mini .time-line { display: none; }
+}
+
+/* ---- tall: a big cover on top ---- */
+@media (min-height: 240px) and (max-aspect-ratio: 5/4) {
+  .mini { --cover: min(100vw - 32px, 100vh - 150px); grid-template: 'cover' 'name' 'time' 'keys' / minmax(0, 1fr); align-content: center; padding: 16px 16px 8px; }
+  .mini-cover { justify-self: center; }
+  .mini .song-name { margin-top: 12px; }
+  .mini-keys { justify-self: center; gap: 20px; margin: 0; }
+}

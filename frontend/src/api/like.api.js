@@ -1,14 +1,14 @@
 import apiClient from './client'
 
-const emitLibraryRefresh = () => {
+const emitLibraryRefresh = (detail) => {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent('library:refresh', { detail: { source: 'likes' } }))
+    window.dispatchEvent(new CustomEvent('library:refresh', { detail: { source: 'likes', ...detail } }))
   }
 }
 
 export const likeSong = async (payload) => {
   const { data } = await apiClient.post('/likes/like', payload)
-  emitLibraryRefresh()
+  emitLibraryRefresh({ playlistId: 'liked' }) // the open page of the liked songs gets one more
   return data
 }
 

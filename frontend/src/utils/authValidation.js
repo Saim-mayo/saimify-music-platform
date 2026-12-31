@@ -120,9 +120,9 @@ export const extractFieldErrors = (error) => {
 
   if (Array.isArray(errors)) {
     errors.forEach((item) => {
-      const param = item?.param || 'general'
-      if (!fieldErrors[param]) {
-        fieldErrors[param] = item?.msg || item?.message || 'Invalid value'
+      const field = item?.path || 'general'
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = item?.msg || item?.message || 'Invalid value'
       }
     })
   }

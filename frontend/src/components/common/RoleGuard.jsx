@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Link, Navigate, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import LoadingSpinner from './LoadingSpinner'
 
@@ -11,6 +11,17 @@ const isEntitled = (subscription = {}) => {
   }
   return false
 }
+
+/** A closed door says why, and shows the way out: the admin pages have no other link here. */
+const Closed = ({ title, text, to = '/home', label = 'Go to Home' }) => (
+  <div className="page-state">
+    <div className="empty">
+      <h2>{title}</h2>
+      <p>{text}</p>
+      <Link className="btn" to={to}>{label}</Link>
+    </div>
+  </div>
+)
 
 export default function RoleGuard({
   children,
@@ -26,25 +37,25 @@ export default function RoleGuard({
   if (!user) return <Navigate to="/login" replace />
 
   if (user.isBanned) {
-    return <div className="page-state">Your account has been suspended.</div>
+    return <Closed title="Your account has been suspended" text="You cannot open this page." />
   }
 
   if (allow.length > 0 && !allow.includes(user.role)) {
-    return <div className="page-state">You do not have access to this page.</div>
+    return <Closed title="This page is closed" text="You do not have access to this page." />
   }
 
   if (requireArtistApproval) {
     const approvalStatus = user.artistVerification?.status || 'none'
 
     if (user.role !== 'artist' || approvalStatus !== 'approved') {
-      return <div className="page-state">Artist access is required for this page.</div>
+      return <Closed title="Only for artists" text="You can ask for artist access in your profile." to="/profile" label="Open profile" />
     }
   }
 
   if (requireSubscription) {
     const subscription = user.subscription || {}
     if (!isEntitled(subscription)) {
-      return <div className="page-state">A paid subscription is required to access this area.</div>
+      return <Closed title="Only with a paid plan" text="Choose a plan to open this page." to="/billing" label="See the plans" />
     }
   }
 
@@ -52,7 +63,7 @@ export default function RoleGuard({
     const subscription = user.subscription || {}
     const plan = String(subscription.plan || 'free').toLowerCase()
     if (plan !== String(requiredPlan).toLowerCase() || !isEntitled(subscription)) {
-      return <div className="page-state">This feature requires the {requiredPlan} plan.</div>
+      return <Closed title={`Only with the ${requiredPlan} plan`} text="Change your plan to open this page." to="/billing" label="See the plans" />
     }
   }
 

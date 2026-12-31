@@ -15,6 +15,8 @@ export const getArtistName = (track) => {
   return 'Unknown artist'
 }
 
+export const getCoverUrl = (track) => track?.coverUrl || track?.thumbnail || ''
+
 export const normalizeTrack = (track) => {
   if (!track) return null
   const song = track.song || track

@@ -1,108 +1,27 @@
-import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
-import { Artwork, TrackRow } from '@/components/ui'
-import { PlaylistPicker, QueueButton, Skeleton } from '@/components/common'
-import { usePlayerStore } from '@/store'
+import { CollectionHead, CollectionSongs, CollectionWait, SongRow } from '@/components/song'
+import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
 import { useAlbumData } from '@/features/user/useAlbumData'
-import { formatDuration } from '@/utils/formatDuration'
-import { getArtistName } from '@/domain/media'
 
 export default function AlbumDetail() {
   const { albumId } = useParams()
-  const { playTrack } = usePlayerStore()
-  const { album, likedTrackIds, loading, error, setError, reload: loadAlbum, toggleLike } = useAlbumData(albumId)
+  const { album, loading, error, retry } = useAlbumData(albumId)
 
-  const tracks = useMemo(() => Array.isArray(album?.musics) ? album.musics : Array.isArray(album?.songs) ? album.songs : [], [album])
-  const totalDuration = useMemo(() => tracks.reduce((sum, track) => sum + Number(track?.duration || 0), 0), [tracks])
+  if (!album) return <CollectionWait type="album" loading={loading} error={error} retry={retry} />
 
-  // The album goes on with the next track after the chosen one.
-  const handlePlayTrack = (index) => {
-    playTrack(tracks[index], tracks, index)
-  }
-
-  const handlePlaylistError = (message) => {
-    setError(message || 'Unable to add the track to the playlist.')
-  }
-
-  const handleLikeToggle = async (track) => {
-    const trackId = track?._id || track?.id
-    if (!trackId) return
-
-    await toggleLike(track)
-  }
-
-  if (loading) return <div className="content-shell"><section className="card"><Skeleton className="profile-skeleton" lines={5} /></section><section className="card"><Skeleton className="profile-skeleton" lines={6} /></section></div>
-  if (error) return <div className="content-shell"><div className="error-banner"><span>{error}</span><button type="button" className="btn btn-ghost btn-compact" onClick={loadAlbum}>Retry</button></div></div>
-  if (!album) return <div className="content-shell"><div className="home-empty-state"><p>We could not find that album. Return to Home and choose another release.</p></div></div>
-
-  const albumTitle = album.title || album.name || 'Album'
-  const artistName = getArtistName(album)
-  // Songs do not store their length yet, and "0:00" would be wrong.
-  const summary = [
-    artistName,
-    `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`,
-    totalDuration > 0 ? formatDuration(totalDuration) : null,
-  ].filter(Boolean).join(' • ')
+  const songs = album.musics
+  const from = { type: 'album', id: album._id, label: album.title }
+  // The album has the cover already, so its songs only have a number. A video needs its own cover (rule of YouTube).
+  const hasVideos = songs.some((song) => song.source === 'youtube')
 
   return (
     <div className="content-shell">
-      <section className="playlist-hero section-hero">
-        <Artwork item={album} size="medium" />
-        <div className="playlist-hero-copy">
-          <span className="section-kicker">Album</span>
-          <h1>{albumTitle}</h1>
-          <p className="subtitle">{summary}</p>
-          <div className="row-actions">
-            <button type="button" className="btn btn-primary" onClick={() => handlePlayTrack(0)} disabled={!tracks.length}>
-              Play album
-            </button>
-            <PlaylistPicker
-              songId={tracks[0]?._id || tracks[0]?.id}
-              buttonLabel="Add to playlist"
-              buttonClassName="btn btn-ghost"
-              disabled={!tracks.length}
-              onSuccess={() => setError('')}
-              onError={handlePlaylistError}
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className="card playlist-detail">
-        <div className="section-heading">
-          <h2>Tracks</h2>
-        </div>
-        <div className="track-list">
-          {tracks.length ? tracks.map((track, index) => {
-            const trackId = track?._id || track?.id
-            const liked = likedTrackIds.has(trackId)
-            return (
-              <TrackRow
-                key={trackId || `${track?.title || 'track'}-${index}`}
-                song={track}
-                index={index}
-                onPlay={() => handlePlayTrack(index)}
-                trailing={(
-                  <>
-                    <button type="button" className="icon-button" onClick={(event) => { event.stopPropagation(); handleLikeToggle(track) }} aria-label={liked ? 'Unlike track' : 'Like track'} title={liked ? 'Tap to unlike' : 'Tap to like'}>
-                      {liked ? '♥' : '♡'}
-                    </button>
-                    <QueueButton songId={trackId} className="btn btn-ghost btn-compact" title="Add this track to the queue">＋</QueueButton>
-                    <PlaylistPicker
-                      songId={trackId}
-                      buttonLabel="Add"
-                      buttonClassName="btn btn-primary btn-compact"
-                      disabled={!trackId}
-                      onSuccess={() => setError('')}
-                      onError={handlePlaylistError}
-                    />
-                  </>
-                )}
-              />
-            )
-          }) : <div className="home-empty-state"><p>No tracks available for this album yet.</p></div>}
-        </div>
-      </section>
+      <CollectionHead from={from} coverUrl={album.coverUrl || getCoverUrl(songs[0])} genre={album.genre} by={getArtistName(album)} songs={songs} />
+      {songs.length ? (
+        <CollectionSongs songs={songs}>
+          {(song, i) => <SongRow key={getTrackId(song)} song={song} songs={songs} from={from} number={hasVideos ? 0 : i + 1} />}
+        </CollectionSongs>
+      ) : <div className="empty"><p>This album has no songs yet.</p></div>}
     </div>
   )
 }

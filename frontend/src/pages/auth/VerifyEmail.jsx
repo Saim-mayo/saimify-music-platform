@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AuthHead, Button, Input, Skeleton } from '@/components/common'
+import { AuthHead, Button, Input, LoadingSpinner } from '@/components/common'
 import { validateEmail } from '@/utils/authValidation'
 import useAuthActions from '@/features/auth/useAuthActions'
 
@@ -81,37 +81,33 @@ export default function VerifyEmail() {
       <div className="auth-card">
         <AuthHead title="Verify email" />
 
-        {status === 'loading' ? <Skeleton className="auth-banner" lines={3} /> : null}
+        {status === 'loading' ? <LoadingSpinner label="Checking your link…" /> : null}
 
         {status === 'success' ? (
-          <div className="auth-banner auth-banner-success">
-            <p style={{ marginBottom: 0 }}>{message}</p>
-            <Link className="btn" to="/login">
-              Go to login
-            </Link>
-          </div>
+          <>
+            <p className="success-banner" role="status">{message}</p>
+            <Link className="btn" to="/login">Go to login</Link>
+          </>
         ) : null}
 
         {status === 'error' ? (
-          <div className="auth-banner auth-banner-error">
-            {message ? <p style={{ marginBottom: 0 }}>{message}</p> : null}
-            <form className="auth-form-stack" onSubmit={handleResend}>
-              <Input
-                id="verify-email"
-                name="email"
-                autoComplete="email"
-                label="Email address"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                onInput={(event) => setEmail(event.target.value)}
-                error={validateEmail(email) ? '' : 'Enter a valid email address.'}
-              />
-              <Button type="submit" disabled={resending}>{resending ? 'Sending…' : 'Resend verification email'}</Button>
-            </form>
-            {resendMessage ? <div className="auth-banner auth-banner-success" style={{ marginTop: 12 }}><p style={{ marginBottom: 0 }}>{resendMessage}</p></div> : null}
-            <Link className="auth-inline-link" to="/login">Back to login</Link>
-          </div>
+          <form className="auth-form" onSubmit={handleResend} aria-busy={resending}>
+            {message ? <p className="error-banner" role="alert">{message}</p> : null}
+            <Input
+              id="verify-email"
+              name="email"
+              autoComplete="email"
+              label="Email address"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              onInput={(event) => setEmail(event.target.value)}
+              error={!email || validateEmail(email) ? '' : 'Enter a valid email address.'}
+            />
+            {resendMessage ? <p className="success-banner" role="status">{resendMessage}</p> : null}
+            <Button type="submit" disabled={resending}>{resending ? 'Sending…' : 'Resend verification email'}</Button>
+            <p className="auth-link-row"><Link to="/login">Back to login</Link></p>
+          </form>
         ) : null}
       </div>
     </div>

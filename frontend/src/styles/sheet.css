@@ -1,0 +1,117 @@
+/* Panes of glass that come from below: menus, the queue, small forms. See components/ui/Sheet.jsx. */
+
+.sheet {
+  position: fixed;
+  inset: var(--free-top) var(--free-right) 0 0; /* under the video, never over it */
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--scrim);
+  transition: background-color 320ms ease;
+}
+.sheet[open] { display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet::backdrop { display: none; } /* it would lie over the video */
+.sheet.is-leaving { background-color: transparent; transition-duration: 240ms; }
+
+.sheet-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 640px);
+  max-height: calc(100% - 20px);
+  margin: 0 auto;
+  border-radius: 26px 26px 0 0;
+  background: radial-gradient(90% 120px at 50% 0, color-mix(in oklab, var(--glow) 16%, transparent), transparent), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 -12px 40px rgb(0 0 0 / 0.35);
+  transition: translate 420ms var(--motion-ease-drawer);
+}
+.sheet.is-leaving .sheet-panel { translate: 0 100%; transition-duration: 260ms; }
+.sheet-panel.is-held { transition: none; }
+.sheet-panel.is-short, .sheet-head { touch-action: none; }
+
+.sheet-head { position: relative; flex: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 14px 8px 4px 20px; }
+.sheet-head::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--overlay-light-28); }
+.sheet-head h2 { flex: 1; min-width: 0; font: var(--type-head); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.sheet-head .key { color: var(--muted); }
+.sheet-body { min-height: 0; padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+
+/* one line that does something */
+.menu { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0 8px; list-style: none; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  background: none;
+  font: var(--type-text);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.menu-item:active { background: var(--field); }
+.menu-item:disabled { opacity: 0.5; cursor: default; }
+.menu-item > span:not([class]) { flex: 1; min-width: 0; } /* the words, not the picture or the number */
+.menu-item strong, .menu-item small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu-item strong { font-weight: 500; }
+.menu-item small { font: var(--type-note); color: var(--muted); }
+.menu-item.is-danger { color: var(--text-danger); }
+.menu-item.is-on > .icon:last-child { color: var(--glow); }
+.menu-item .count { flex: none; min-width: 22px; padding: 2px 6px; border-radius: 999px; color: var(--on-brand); background: var(--brand); font: var(--type-mini); text-align: center; }
+
+.sheet-form { display: grid; gap: 12px; padding: 4px 20px 8px; }
+.sheet-form .field { margin: 0; }
+.sheet-note { margin: 0; padding: 4px 20px 10px; font: var(--type-note); color: var(--muted); }
+.sheet-note.is-error { color: var(--text-danger); }
+
+@starting-style {
+  .sheet[open] { background-color: transparent; }
+  .sheet[open] .sheet-panel { translate: 0 100%; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover:not(:disabled) { background: var(--field); }
+}
+
+/* laptop: a small window, or a menu at its button */
+@media (min-width: 1025px) {
+  .sheet { background: rgb(0 0 0 / 0.28); }
+  .sheet[open] { align-items: center; justify-content: center; }
+  .sheet-panel {
+    width: min(400px, calc(100% - 32px));
+    max-height: min(640px, calc(100% - 48px));
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 1px var(--glass-edge), 0 24px 60px rgb(0 0 0 / 0.45);
+    transition: scale 200ms var(--motion-ease), opacity 160ms ease;
+  }
+  .sheet.is-leaving .sheet-panel { translate: none; scale: 0.97; opacity: 0; transition-duration: 140ms; }
+  .sheet-head { min-height: 52px; padding: 8px 8px 4px 20px; }
+  .sheet-head::before { display: none; }
+  .menu-item { min-height: 44px; }
+  @starting-style {
+    .sheet[open] .sheet-panel { translate: none; scale: 0.97; opacity: 0; }
+  }
+}
+
+/* less motion: the pane only fades */
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel { transition: opacity 160ms ease; }
+  .sheet.is-leaving .sheet-panel { translate: none; scale: none; opacity: 0; }
+  @starting-style {
+    .sheet[open] .sheet-panel { translate: none; scale: none; opacity: 0; }
+  }
+}

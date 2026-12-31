@@ -1,0 +1,369 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiClient } from '@/api'
+import { SongRow } from '@/components/song'
+import { normalizeTrack } from '@/domain/media'
+import { usePlayerStore } from '@/store'
+import Player from './Player'
+
+vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
+
+const video = (n) => ({ _id: `688219d7e7af17ff2a2ee95${n}`, title: `Video ${n}`, artistName: 'Singer', source: 'youtube', youtubeId: `video-id-0${n}`, coverUrl: `https://i.ytimg.com/vi/video-id-0${n}/hq720.jpg` })
+const own = { _id: '688219d7e7af17ff2a2ee9aa', title: 'Own song' }
+
+// The player of YouTube, as far as Saimify talks to it.
+class FakePlayer {
+  static last = null
+
+  constructor(element, { events }) {
+    FakePlayer.last = this
+    this.element = element
+    this.events = events
+    this.calls = []
+    this.time = 0
+    queueMicrotask(() => events.onReady())
+  }
+
+  note(...call) { this.calls.push(call.join(' ')) }
+  loadVideoById({ videoId }) { this.note('load', videoId) }
+  cueVideoById({ videoId }) { this.note('cue', videoId) }
+  playVideo() { this.note('play') }
+  pauseVideo() { this.note('pause') }
+  stopVideo() { this.note('stop') }
+  seekTo(seconds) { this.note('seek', seconds); this.time = seconds }
+  setVolume() {}
+  mute() {}
+  unMute() {}
+  destroy() {}
+  getDuration() { return 200 }
+  getCurrentTime() { return this.time }
+}
+
+const PLAYING = 1
+const PAUSED = 2
+const ENDED = 0
+
+describe('a YouTube song in the player', () => {
+  const { adapter } = apiClient.defaults
+  const store = () => usePlayerStore.getState()
+  let requests
+  let toasts
+  const onToast = (event) => toasts.push(event.detail.message)
+
+  const state = (value) => act(async () => { FakePlayer.last.events.onStateChange({ data: value }) })
+  const broken = () => act(async () => { FakePlayer.last.events.onError({ data: 150 }) })
+  const loaded = (track) => vi.waitFor(() => expect(FakePlayer.last.calls).toContain(`load ${track.youtubeId}`))
+
+  const renderPlayer = () => render(<MemoryRouter><Player /></MemoryRouter>)
+  const box = () => screen.getByRole('group', { name: 'YouTube video' })
+
+  const play = async (track, queue) => {
+    await act(async () => { store().playTrack(track, queue, queue ? queue.indexOf(track) : 0) })
+  }
+
+  beforeEach(() => {
+    requests = []
+    toasts = []
+    apiClient.defaults.adapter = async (config) => {
+      requests.push(config.url)
+      return { data: { playCount: 1 }, status: 200, headers: {}, config }
+    }
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    window.YT = { Player: FakePlayer }
+    window.addEventListener('toast', onToast)
+  })
+
+  afterEach(() => {
+    act(() => store().resetPlayback())
+    window.removeEventListener('toast', onToast)
+    apiClient.defaults.adapter = adapter
+    delete window.YT
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('plays in the video, without asking our server and without the audio element', async () => {
+    const { container } = renderPlayer()
+
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+
+    expect(store().isPlaying).toBe(true)
+    expect(container.querySelector('audio').hasAttribute('src')).toBe(false)
+    expect(requests.some((url) => url.includes('can-stream'))).toBe(false)
+    expect(box()).toHaveClass('is-open')
+    // Nothing may stop it again after it was told to play.
+    expect(FakePlayer.last.calls).not.toContain('pause')
+  })
+
+  it('shows no empty video for a song that is only back from the saved queue', async () => {
+    renderPlayer()
+
+    await act(async () => { usePlayerStore.setState({ currentTrack: normalizeTrack(video(1)) }) })
+    expect(box()).not.toHaveClass('is-open')
+
+    await act(async () => { store().togglePlay() })
+    expect(box()).toHaveClass('is-open')
+  })
+
+  it('can be closed: the video stops, and play opens it again', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+
+    await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
+
+    expect(box()).not.toHaveClass('is-open')
+    expect(FakePlayer.last.calls).toContain('stop')
+    expect(store().isPlaying).toBe(false)
+    expect(store().currentTrack.title).toBe('Video 1')
+
+    await act(async () => { store().togglePlay() })
+    expect(box()).toHaveClass('is-open')
+    expect(FakePlayer.last.calls.filter((call) => call.startsWith('load'))).toHaveLength(2)
+  })
+
+  it('can be stopped from the player bar: video and player go away', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+    expect(document.documentElement).toHaveAttribute('data-stage', 'video')
+
+    await act(async () => { screen.getByRole('button', { name: 'Stop playback' }).click() })
+
+    await vi.waitFor(() => expect(store().currentTrack).toBeNull())
+    expect(document.documentElement).not.toHaveAttribute('data-stage')
+    expect(store().isPlaying).toBe(false)
+    expect(FakePlayer.last.calls).toContain('stop')
+    expect(box()).not.toHaveClass('is-open')
+    expect(screen.queryByRole('button', { name: 'Stop playback' })).toBeNull()
+  })
+
+  it('counts one play, also after pause and play', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+
+    await state(PLAYING)
+    await state(PAUSED)
+    expect(store().isPlaying).toBe(false)
+    await state(PLAYING)
+
+    expect(store().isPlaying).toBe(true)
+    expect(requests.filter((url) => url.startsWith('/music/play/'))).toHaveLength(1)
+  })
+
+  it('goes on to our own song and back', async () => {
+    const queue = [video(1), own].map(normalizeTrack)
+    const { container } = renderPlayer()
+    const audio = container.querySelector('audio')
+
+    await play(queue[0], queue)
+    await loaded(video(1))
+    await state(PLAYING)
+    await state(ENDED)
+
+    await vi.waitFor(() => expect(audio.src).toContain(`/music/stream/${own._id}`))
+    expect(FakePlayer.last.calls).toContain('stop')
+    expect(requests).toContain(`/music/can-stream/${own._id}`)
+    expect(box()).not.toHaveClass('is-open')
+
+    await act(async () => { await store().skipPrevious() })
+    await vi.waitFor(() => expect(audio.hasAttribute('src')).toBe(false))
+    await vi.waitFor(() => expect(FakePlayer.last.calls.filter((call) => call.startsWith('load'))).toHaveLength(2))
+  })
+
+  // Seen in Chrome: "next" loaded the second video and left it standing.
+  it('is not stopped by the late "paused" of the video before', async () => {
+    const queue = [video(1), video(2)].map(normalizeTrack)
+    renderPlayer()
+    await play(queue[0], queue)
+    await loaded(video(1))
+    await state(PLAYING)
+
+    await act(async () => { await store().skipNext() })
+    await loaded(video(2))
+    const sent = FakePlayer.last.calls.length
+    await state(PAUSED)
+
+    expect(store().isPlaying).toBe(true)
+    expect(FakePlayer.last.calls.slice(sent)).not.toContain('pause')
+  })
+
+  it('skips a video that YouTube refuses, and says so', async () => {
+    const queue = [video(1), video(2)].map(normalizeTrack)
+    renderPlayer()
+
+    await play(queue[0], queue)
+    await loaded(video(1))
+    await broken()
+
+    await loaded(video(2))
+    expect(store().currentTrack.title).toBe('Video 2')
+    expect(toasts).toContain('YouTube cannot play "Video 1" here.')
+  })
+
+  it('stops when every video of a repeating queue is refused', async () => {
+    const queue = [video(1), video(2)].map(normalizeTrack)
+    renderPlayer()
+    act(() => usePlayerStore.setState({ repeatEnabled: true }))
+
+    await play(queue[0], queue)
+    await loaded(video(1))
+    await broken()
+    await loaded(video(2))
+    await broken()
+
+    await vi.waitFor(() => expect(store().isPlaying).toBe(false))
+    expect(store().currentTrack.title).toBe('Video 2')
+    act(() => usePlayerStore.setState({ repeatEnabled: false }))
+  })
+
+  it('pauses when the page is hidden, because it may not play in the background', async () => {
+    renderPlayer()
+    await play(video(1))
+    await loaded(video(1))
+    await state(PLAYING)
+
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+
+    expect(FakePlayer.last.calls).toContain('pause')
+    expect(store().isPlaying).toBe(false)
+  })
+
+  it('jumps in the video with the arrow keys on the time line', async () => {
+    renderPlayer()
+    await play({ ...video(1), duration: 200 })
+    await loaded(video(1))
+    await state(PLAYING)
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Seek' }), { target: { value: '31' } })
+
+    expect(FakePlayer.last.calls).toContain('seek 31')
+  })
+
+  // The styles of the page, the sheets and the messages make room by this word.
+  it('tells the page what there is: a video, a song, a waiting song or nothing', async () => {
+    const { documentElement: page } = document
+    const { unmount } = renderPlayer()
+    expect(page).not.toHaveAttribute('data-stage')
+
+    await play(video(1))
+    expect(page).toHaveAttribute('data-stage', 'video')
+    await play(own)
+    expect(page).toHaveAttribute('data-stage', 'song')
+    await play(video(1))
+    await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
+    expect(page).toHaveAttribute('data-stage', 'bar')
+    await act(async () => { screen.getByRole('button', { name: 'Close player' }).click() })
+    await vi.waitFor(() => expect(page).not.toHaveAttribute('data-stage'))
+
+    // The admin pages have no player.
+    await play(video(1))
+    unmount()
+    expect(page).not.toHaveAttribute('data-stage')
+  })
+
+  it('keeps the place of a page that is scrolled when the video comes and goes', async ({ onTestFinished }) => {
+    const style = document.head.appendChild(document.createElement('style'))
+    style.textContent = '.stage.is-open { display: contents }'
+    onTestFinished(() => style.remove())
+    // Like in player.css: the video only has a height when the page knows that there is one.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
+      return this.matches('[data-stage="video"] .stage-video') ? 220 : 0
+    })
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    vi.stubGlobal('scrollY', 900)
+    renderPlayer()
+
+    await play(video(1))
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 220)
+
+    await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
+    expect(scrollBy).toHaveBeenLastCalledWith(0, -220)
+  })
+
+  describe('rules of YouTube', () => {
+    it('nothing of ours lies on the video: the cover waits behind the frame', async () => {
+      renderPlayer()
+      await play(video(1))
+      await loaded(video(1))
+      await state(PLAYING)
+
+      // What comes later in the page lies on top.
+      const [cover, frame, ...others] = box().children
+      expect(cover).toHaveAttribute('src', video(1).coverUrl)
+      expect([...frame.children]).toEqual([FakePlayer.last.element])
+      expect(others).toEqual([])
+    })
+
+    describe('a tapped cover flies to the video', () => {
+      const queue = [video(1), video(2)]
+      const flight = () => document.querySelector('.flight')
+      const tap = (title) => act(async () => { screen.getAllByRole('button', { name: `Play ${title} by Singer` }).at(-1).click() })
+
+      // What jsdom leaves out: a movement that takes its time, and sizes.
+      const showList = (heightOfVideo) => {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+          return new DOMRect(0, 0, 160, this.matches('.stage-video') ? heightOfVideo : 90)
+        })
+        render(<MemoryRouter><Player />{queue.map((song) => <SongRow key={song._id} song={song} songs={queue} />)}</MemoryRouter>)
+      }
+
+      beforeEach(() => {
+        vi.stubGlobal('matchMedia', () => ({ matches: false }))
+        Element.prototype.animate = () => {
+          const { promise, resolve } = Promise.withResolvers()
+          return { playState: 'running', finished: promise, finish: resolve }
+        }
+      })
+
+      afterEach(() => {
+        delete Element.prototype.animate
+        document.querySelectorAll('.flight').forEach((copy) => copy.remove())
+      })
+
+      it('but never over one that is there already', async () => {
+        showList(90)
+
+        await tap('Video 1')
+        expect(flight()).toHaveAttribute('src', video(1).coverUrl)
+        // It ends as soon as the video moves.
+        await loaded(video(1))
+        await state(PLAYING)
+        expect(flight()).toBeNull()
+
+        await tap('Video 2')
+        expect(store().currentTrack.title).toBe('Video 2')
+        expect(flight()).toBeNull()
+      })
+
+      it('and stays where it is when the place for the video has no height', async () => {
+        showList(0)
+
+        await tap('Video 1')
+
+        expect(store().currentTrack.title).toBe('Video 1')
+        expect(flight()).toBeNull()
+      })
+    })
+
+    it('says where the video comes from, and leaves its title as it is', async () => {
+      const title = 'Pasoori (Official Video) | Ali Sethi x Shae Gill | Coke Studio | Season 14 | Full HD 1080p'
+      renderPlayer()
+      await play({ ...video(1), title })
+
+      expect(screen.getByText(title)).toHaveAttribute('title', title)
+      expect(screen.getByRole('link', { name: 'This video on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=video-id-01')
+      expect(screen.getByRole('link', { name: 'YouTube terms' })).toHaveAttribute('href', 'https://www.youtube.com/t/terms')
+      expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html')
+    })
+  })
+})

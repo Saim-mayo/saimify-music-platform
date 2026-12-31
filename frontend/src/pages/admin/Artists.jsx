@@ -7,28 +7,21 @@ export default function Artists() {
 
   return (
     <AdminLayout>
-      <div className="admin-artists">
-        <AdminPageHeader
-          eyebrow="People & access"
-          title="Artist approvals"
-          description="Give new artists a thoughtful review before they enter the catalog."
-          meta={`${pagination.totalItems || 0} requests`}
-        />
-        {loading ? <p>Loading…</p> : null}
-        {error ? <p className="error-banner">{error}</p> : null}
-        <ul className="admin-approval-list">
+      <div className="admin-section">
+        <AdminPageHeader title="Artist requests" meta={loading ? 'Loading…' : `${pagination.totalItems || 0} requests`} />
+        {error ? <p className="error-banner" role="alert">{error}</p> : null}
+        <ul className="admin-list">
           {pending.map((u) => (
             <li key={u._id}>
-              <div>{u.username || 'Unknown'} — {u.email || 'No email'}</div>
-              <div className="subtitle">Status: {u.artistVerification?.status || 'none'}</div>
-              <div className="admin-row-buttons">
+              <span><strong>{u.username || 'Unknown'}</strong><small>{u.email || 'No email'}</small><small>Status: {u.artistVerification?.status || 'none'}</small></span>
+              <div className="row-actions">
                 <button type="button" className="btn btn-primary btn-compact" onClick={() => decideArtist(u._id, true)}>Approve</button>
                 <button type="button" className="btn btn-danger btn-compact" onClick={() => decideArtist(u._id, false)}>Reject</button>
               </div>
             </li>
           ))}
-          {!loading && pending.length === 0 ? <li>No pending artist requests.</li> : null}
         </ul>
+        {!loading && pending.length === 0 ? <p>No artist waits for an answer.</p> : null}
 
         <div className="admin-pagination">
           <button

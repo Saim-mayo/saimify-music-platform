@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { NavLink } from 'react-router-dom'
 
 const links = [
@@ -15,19 +16,21 @@ const links = [
 ]
 
 export default function AdminSidebar() {
+  const nav = useRef(null)
+
+  // On a phone the links are one long row, and every page builds it again: bring the open page into sight.
+  useLayoutEffect(() => {
+    const open = nav.current.querySelector('.is-active')
+    if (open) nav.current.scrollLeft = open.offsetLeft - (nav.current.clientWidth - open.offsetWidth) / 2
+  }, [])
+
   return (
-    <aside className="admin-sidebar">
-      <div className="admin-brand-block">
-        <div className="admin-brand">Admin</div>
-        <span className="admin-brand-note">Workspace</span>
-      </div>
-      <nav>
-        {links.map(([label, path]) => (
-          <NavLink key={path} to={path} className={({ isActive }) => `admin-link ${isActive ? 'is-active' : ''}`}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-    </aside>
+    <nav className="admin-nav" ref={nav} aria-label="Admin pages">
+      {links.map(([label, path]) => (
+        <NavLink key={path} to={path} className={({ isActive }) => `admin-link ${isActive ? 'is-active' : ''}`}>
+          {label}
+        </NavLink>
+      ))}
+    </nav>
   )
 }

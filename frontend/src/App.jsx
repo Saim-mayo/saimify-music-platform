@@ -1,127 +1,117 @@
-import { useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ProtectedRoute, RoleGuard, LoadingSpinner, Toast } from '@/components/common'
-import { BottomPlayer, Navbar, Sidebar } from '@/components/layout'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { LoadingSpinner, PageBoundary, ProtectedRoute, RoleGuard, Toast } from '@/components/common'
+import ServerWakeNotice from '@/components/common/ServerWakeNotice'
+import { MainNav, Navbar } from '@/components/layout'
+import Player from '@/components/player/Player'
+import { Light } from '@/components/ui'
 import Home from '@/pages/user/Home'
-import Login from '@/pages/auth/Login'
-import Register from '@/pages/auth/Register'
-import Search from '@/pages/user/Search'
-import Profile from '@/pages/user/Profile'
-import Library from '@/pages/user/Library'
-import PlaylistView from '@/pages/user/PlaylistView'
-import ArtistUpload from '@/pages/artist/ArtistUpload'
-import AlbumDetail from '@/pages/user/AlbumDetail'
-import BillingPage from '@/pages/user/BillingPage'
-import NotificationsPage from '@/pages/user/NotificationsPage'
-import AdminRoutes from '@/pages/admin'
-import VerifyEmail from '@/pages/auth/VerifyEmail'
-import ForgotPassword from '@/pages/auth/ForgotPassword'
-import ResetPassword from '@/pages/auth/ResetPassword'
-import OAuthCallback from '@/pages/auth/OAuthCallback'
-import MusicPlayer from '@/pages/user/MusicPlayer'
-import Welcome from '@/pages/auth/Welcome'
-import { BottomNav } from '@/components/ui'
 import { useAuthStore } from '@/store'
 import usePageEnter from '@/hooks/usePageEnter'
 import useSessionRefresh from '@/hooks/useSessionRefresh'
 import { publicPaths } from '@/utils/navigation'
 import { runtime } from '@/config/runtime'
 import { waitForServer } from '@/api/wakeServer'
-import ServerWakeNotice from '@/components/common/ServerWakeNotice'
-import YouTubeStage from '@/components/player/YouTubeStage'
+
+// Every page is a file of its own and comes when it is needed. These few are fetched as soon as
+// the first page stands, so a tap on them never waits.
+const nextPages = {
+  search: () => import('@/pages/user/Search'),
+  library: () => import('@/pages/user/Library'),
+  playlist: () => import('@/pages/user/PlaylistView'),
+  album: () => import('@/pages/user/AlbumDetail'),
+  player: () => import('@/pages/user/MusicPlayer'),
+}
+const Search = lazy(nextPages.search)
+const Library = lazy(nextPages.library)
+const PlaylistView = lazy(nextPages.playlist)
+const AlbumDetail = lazy(nextPages.album)
+const MusicPlayer = lazy(nextPages.player)
+const Profile = lazy(() => import('@/pages/user/Profile'))
+const BillingPage = lazy(() => import('@/pages/user/BillingPage'))
+const NotificationsPage = lazy(() => import('@/pages/user/NotificationsPage'))
+const ArtistUpload = lazy(() => import('@/pages/artist/ArtistUpload'))
+const AdminRoutes = lazy(() => import('@/pages/admin'))
+const Welcome = lazy(() => import('@/pages/auth/Welcome'))
+const Login = lazy(() => import('@/pages/auth/Login'))
+const Register = lazy(() => import('@/pages/auth/Register'))
+const VerifyEmail = lazy(() => import('@/pages/auth/VerifyEmail'))
+const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'))
+const ResetPassword = lazy(() => import('@/pages/auth/ResetPassword'))
+const OAuthCallback = lazy(() => import('@/pages/auth/OAuthCallback'))
+
+const PAGES_AFTER_MS = 1500
+
+const isPublicPath = (pathname) => publicPaths.some((path) => pathname.startsWith(path))
 
 function AppFrame() {
-  const location = useLocation()
-  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const pageRef = usePageEnter()
-  const [toast, setToast] = useState({ message: '', tone: 'info', actionLabel: null, action: null })
-  const isPublic = publicPaths.some((path) => location.pathname.startsWith(path))
-  const isAdminRoute = location.pathname.startsWith('/admin')
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const isPublic = isPublicPath(pathname)
 
   useEffect(() => {
-    const handleToast = (event) => {
-      const detail = event?.detail || {}
-      if (!detail.message) return
-      setToast({
-        message: detail.message,
-        tone: detail.tone || 'info',
-        actionLabel: detail.actionLabel || null,
-        action: detail.action || null
-      })
-    }
-    window.addEventListener('toast', handleToast)
-    return () => window.removeEventListener('toast', handleToast)
-  }, [])
+    if (!isAuthenticated) return undefined
+    const timer = window.setTimeout(() => {
+      Object.values(nextPages).forEach((load) => load().catch(() => {}))
+    }, PAGES_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [isAuthenticated])
 
-  const handleToastAction = () => {
-    if (toast.action?.type === 'navigate' && typeof toast.action.to === 'string') {
-      navigate(toast.action.to)
-    }
-    setToast({ message: '', tone: 'info', actionLabel: null, action: null })
-  }
-
-  if (isAdminRoute) {
+  if (pathname.startsWith('/admin')) {
     return (
-      <div className={`app-frame admin-route`}>
-        {toast.message ? (
-          <Toast
-            message={toast.message}
-            tone={toast.tone}
-            actionLabel={toast.actionLabel}
-            onAction={toast.action ? handleToastAction : undefined}
-            onClose={() => setToast({ message: '', tone: 'info', actionLabel: null, action: null })}
-          />
-        ) : null}
-        <Routes>
-          <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']}><AdminRoutes /></RoleGuard></ProtectedRoute>} />
-          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-        </Routes>
+      <div className="app-frame admin-route">
+        <Toast />
+        <Suspense fallback={<LoadingSpinner />}>
+          <PageBoundary>
+            <Routes>
+              <Route path="/admin/*" element={<ProtectedRoute><RoleGuard allow={['admin']}><AdminRoutes /></RoleGuard></ProtectedRoute>} />
+              <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+            </Routes>
+          </PageBoundary>
+        </Suspense>
       </div>
     )
   }
 
   return (
-    <div className={`app-frame${isPublic ? ' is-public' : ''}`}>
-      {toast.message ? (
-        <Toast
-          message={toast.message}
-          tone={toast.tone}
-          actionLabel={toast.actionLabel}
-          onAction={toast.action ? handleToastAction : undefined}
-          onClose={() => setToast({ message: '', tone: 'info', actionLabel: null, action: null })}
-        />
-      ) : null}
+    <div className={`app-frame${isPublic ? ' is-public' : ' has-nav'}${pathname === '/home' ? ' is-home' : ''}`}>
+      <Toast />
+      {!isPublic ? <Light /> : null}
       {!isPublic ? <Navbar /> : null}
       <div className="main-layout">
-        {!isPublic ? <Sidebar /> : null}
         <main className="content-area" ref={pageRef}>
-          <Routes>
-            <Route path="/welcome" element={<Welcome />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/verify-email" element={<VerifyEmail />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/auth/google/callback" element={<OAuthCallback />} />
-            <Route path="/" element={<Navigate to="/home" replace />} />
-            <Route path="/home" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-            <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
-            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-            <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
-            <Route path="/playlists" element={<Navigate to="/library" replace />} />
-            <Route path="/playlists/:playlistId" element={<ProtectedRoute><PlaylistView /></ProtectedRoute>} />
-            <Route path="/player" element={<ProtectedRoute><MusicPlayer /></ProtectedRoute>} />
-            <Route path="/artist" element={<ProtectedRoute><RoleGuard requireArtistApproval><ArtistUpload /></RoleGuard></ProtectedRoute>} />
-            <Route path="/albums/:albumId" element={<ProtectedRoute><AlbumDetail /></ProtectedRoute>} />
-            <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
-            <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          {/* The old page stays until the new one has arrived: this Suspense is never built again. */}
+          <Suspense fallback={<LoadingSpinner />}>
+            <PageBoundary key={pathname}>
+              <Routes>
+                <Route path="/welcome" element={<Welcome />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/auth/google/callback" element={<OAuthCallback />} />
+                <Route path="/" element={<Navigate to="/home" replace />} />
+                <Route path="/home" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+                <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+                <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
+                <Route path="/playlists" element={<Navigate to="/library" replace />} />
+                <Route path="/playlists/:playlistId" element={<ProtectedRoute><PlaylistView /></ProtectedRoute>} />
+                <Route path="/player" element={<ProtectedRoute><MusicPlayer /></ProtectedRoute>} />
+                <Route path="/artist" element={<ProtectedRoute><RoleGuard requireArtistApproval><ArtistUpload /></RoleGuard></ProtectedRoute>} />
+                <Route path="/albums/:albumId" element={<ProtectedRoute><AlbumDetail /></ProtectedRoute>} />
+                <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
+                <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </PageBoundary>
+          </Suspense>
         </main>
       </div>
-      {!isPublic ? <BottomNav /> : null}
-      {!isPublic ? <BottomPlayer /> : null}
-      {!isPublic ? <YouTubeStage /> : null}
+      {!isPublic ? <MainNav /> : null}
+      {!isPublic ? <Player /> : null}
     </div>
   )
 }
@@ -141,8 +131,7 @@ export default function App() {
   const refreshDelayMs = Math.max(runtime.accessTokenExpiresMs - runtime.accessTokenRefreshLeadMs, runtime.minimumRefreshDelayMs)
 
   useEffect(() => {
-    const isPublicRoute = publicPaths.some((path) => window.location.pathname.startsWith(path))
-    if (isPublicRoute) return
+    if (isPublicPath(window.location.pathname)) return
     if (hasFetchedMe.current) return
     hasFetchedMe.current = true
     fetchMe()
@@ -150,10 +139,7 @@ export default function App() {
 
   useSessionRefresh({ isAuthenticated, refresh: refreshAccessToken, delayMs: refreshDelayMs })
 
-  if (
-    !initialized &&
-    !publicPaths.some((path) => window.location.pathname.startsWith(path))
-  ) {
+  if (!initialized && !isPublicPath(window.location.pathname)) {
     return <><ServerWakeNotice /><LoadingSpinner label="Preparing your listening space…" /></>
   }
 

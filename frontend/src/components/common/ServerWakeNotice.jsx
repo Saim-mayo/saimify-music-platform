@@ -7,7 +7,7 @@ export default function ServerWakeNotice() {
 
   return (
     <div className="server-wake-notice" role="status">
-      <div className="spinner" aria-hidden="true" />
+      <div className="spinner" aria-hidden="true"><i /><i /><i /></div>
       <span>The free server is waking up. One moment, please.</span>
     </div>
   )

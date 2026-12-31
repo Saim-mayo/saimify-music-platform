@@ -1,3 +1,2 @@
-export { default as BottomPlayer } from './BottomPlayer'
+export { default as MainNav } from './MainNav'
 export { default as Navbar } from './Navbar'
-export { default as Sidebar } from './Sidebar'

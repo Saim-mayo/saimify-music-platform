@@ -7,10 +7,9 @@ export default function Payments() {
 
   return (
     <AdminLayout>
-      <div className="admin-payments">
-        <AdminPageHeader eyebrow="Revenue operations" title="Payments" description="Monitor payment activity and spot billing issues early." meta={`${history.length} loaded records`} />
-        {loading ? <p>Loading…</p> : null}
-        <div className="table-scroll admin-data-panel">
+      <div className="admin-section">
+        <AdminPageHeader title="Payments" meta={loading ? 'Loading…' : `${history.length} payments`} />
+        <div className="table-scroll">
           <table className="table">
             <thead><tr><th>Date</th><th>User</th><th>Amount</th><th>Status</th></tr></thead>
             <tbody>
@@ -20,6 +19,7 @@ export default function Payments() {
             </tbody>
           </table>
         </div>
+        {!loading && !history.length ? <p>No payments yet.</p> : null}
       </div>
     </AdminLayout>
   )

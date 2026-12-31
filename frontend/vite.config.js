@@ -18,6 +18,20 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.jsx'],
       setupFiles: './src/test/setup.js',
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // React and the other libraries stay the same for weeks. In a file of their own they stay in the
+          // cache of a visitor, and after a new version only our own code is loaded again.
+          codeSplitting: {
+            groups: [
+              { name: 'vendor', test: /[\\/]node_modules[\\/]/, priority: 2 },
+              { name: 'app', test: /[\\/]frontend[\\/]src[\\/]/, tags: ['$initial'], priority: 1 },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       port: 5173,

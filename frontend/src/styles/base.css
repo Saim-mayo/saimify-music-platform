@@ -1,0 +1,138 @@
+/* Rules for every page: letters, spaces, buttons, and what makes a page feel like an app.
+   main.jsx loads this after index.css, which keeps the styles of the older pages. */
+
+/* ---- app feel ---- */
+html {
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--surface-soft) transparent; /* its strip has the colour of the page */
+  overscroll-behavior: none; /* pulling down would load the page again and stop the song */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; /* our own pressed state answers the finger */
+}
+/* "hidden" here would make the body a box of its own, and nothing could stick to the top. */
+body {
+  overflow-x: clip;
+  text-align: left; /* not "start": a title in Urdu runs from the right, but it stands where all others stand */
+}
+/* An open sheet holds the page. */
+html:has(dialog[open]) { overflow: hidden; }
+
+button, a, label, summary { touch-action: manipulation; }
+button { user-select: none; -webkit-user-select: none; }
+::selection { background: color-mix(in oklab, var(--glow) 40%, transparent); }
+
+/* ---- letters ---- */
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+.head { font: var(--type-head); letter-spacing: -0.01em; }
+.note { margin: 0; font: var(--type-note); color: var(--muted); }
+
+/* ---- a button with words ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; font: var(--type-song); letter-spacing: 0; text-decoration: none; }
+.btn-compact { min-height: 40px; padding: 0 16px; font: var(--type-note); font-weight: 600; }
+@media (min-width: 1025px) { .btn-compact { min-height: 36px; padding: 0 14px; } }
+
+/* ---- a button that is only a sign ---- */
+.key {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  font: var(--type-song);
+  text-decoration: none;
+  cursor: pointer;
+  transition: scale 160ms var(--motion-ease), background-color 160ms ease, color 160ms ease;
+}
+.key--play { color: var(--on-brand); background: var(--brand); }
+.key:active:not(:disabled) { scale: 0.92; }
+.key:active:not(:disabled, .key--play) { background: var(--field); }
+.key:disabled { opacity: 0.45; cursor: default; }
+.key.is-on, .btn.is-on { color: var(--glow); }
+.key--solid .icon svg { fill: currentColor; stroke-width: 1 !important; }
+.like.is-on { color: var(--like); }
+.like.is-on .icon svg { fill: currentColor; }
+.key.like > span { display: grid; }
+
+/* play turns into pause: the same corners move */
+.play-pause { position: relative; flex: none; display: block; width: 22px; height: 22px; }
+.play-pause::before, .play-pause::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transition: clip-path 220ms var(--motion-ease-in-out);
+}
+.play-pause::before { clip-path: polygon(12% 0, 54% 24%, 54% 76%, 12% 100%); }
+.play-pause::after { clip-path: polygon(52% 23%, 100% 50%, 100% 50%, 52% 77%); }
+.play-pause.is-playing::before { clip-path: polygon(10% 4%, 38% 4%, 38% 96%, 10% 96%); }
+.play-pause.is-playing::after { clip-path: polygon(62% 4%, 90% 4%, 90% 96%, 62% 96%); }
+
+.key .count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+}
+.count { min-width: 20px; padding: 1px 6px; border-radius: 999px; color: var(--on-brand); background: var(--glow); font: var(--type-mini); font-variant-numeric: tabular-nums; text-align: center; }
+
+@media (hover: hover) and (pointer: fine) {
+  .key:hover:not(:disabled, .key--play) { background: var(--field); }
+  .key--play:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 84%, var(--surface-soft)); }
+}
+
+/* ---- the light of the song ---- */
+.light {
+  position: fixed;
+  z-index: -1;
+  inset: calc(var(--free-top) - var(--safe-top) - 60px) 0 auto;
+  height: 700px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.62;
+  transition: opacity 700ms ease;
+}
+:root[data-stage='video'] .light, :root[data-stage='song'] .light { opacity: 1; }
+.light i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms ease;
+  background:
+    radial-gradient(85% 60% at 10% 2%, oklch(var(--l1) calc(var(--c1) * 1.2) var(--h1)), transparent 74%),
+    radial-gradient(80% 58% at 96% 0%, oklch(var(--l2) calc(var(--c2) * 1.15) var(--h2)), transparent 74%),
+    radial-gradient(100% 56% at 50% 30%, oklch(var(--l3) calc(var(--c3) * 1.1) var(--h3)), transparent 78%);
+}
+.light i.is-on { opacity: 1; }
+.light { --l1: 58%; --l2: 50%; --l3: 38%; }
+[data-theme='light'] .light { --l1: 84%; --l2: 86%; --l3: 91%; }
+
+/* A laptop has a strip for the scroll bar on the right. The light fades out before it, else it would end like cut off. */
+@media (min-width: 1025px) {
+  .light { mask-image: linear-gradient(to left, transparent, rgb(0 0 0 / 0.3) 70px, rgb(0 0 0 / 0.72) 170px, #000 300px); }
+}
+
+/* ---- the liked songs have a heart where other lists have a picture ---- */
+.liked-cover { color: var(--like); background: var(--field); }
+.liked-cover svg { fill: currentColor; }
+
+/* ---- pictures of people ---- */
+.avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: var(--field); font: var(--type-note); font-weight: 600; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---- the sign of YouTube, beside every song that comes from there ----
+   The official files for small use, not changed (branding rules of YouTube). */
+.youtube-sign { flex: none; display: inline-block; width: 20px; height: 14px; background: url('../assets/youtube/icon-14-light-grey.svg') center / contain no-repeat; }
+.youtube-sign--large { width: 26px; height: 18px; background-image: url('../assets/youtube/icon-18-white.svg'); }
+[data-theme='light'] .youtube-sign { background-image: url('../assets/youtube/icon-14-grey.svg'); }
+[data-theme='light'] .youtube-sign--large { background-image: url('../assets/youtube/icon-18-black.svg'); }
+
+/* ---- only for a laptop ---- */
+@media (max-width: 1024px) { .wide-only { display: none !important; } }
+@media (min-width: 1025px) { .phone-only { display: none !important; } }

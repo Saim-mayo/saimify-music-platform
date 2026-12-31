@@ -11,18 +11,17 @@ export default function Subscriptions() {
 
   return (
     <AdminLayout>
-      <div className="admin-subscriptions">
-        <AdminPageHeader eyebrow="Revenue operations" title="Subscription plans" description="Understand which plans are available and ready for customers." meta={`${plans.length} plans`} />
-        {loading ? <p>Loading…</p> : null}
-        <ul className="admin-plan-list">
+      <div className="admin-section">
+        <AdminPageHeader title="Subscription plans" meta={loading ? 'Loading…' : `${plans.length} plans`} />
+        <ul className="admin-list">
           {plans.map((p) => (
             <li key={p.key}>
-              <span><strong>{getPlanName(p)}</strong><small>{getPlanFeatures(p).join(' • ')}</small></span>
+              <span><strong>{getPlanName(p)}</strong><small>{getPlanFeatures(p).join(' · ')}</small></span>
               <span className={`admin-status admin-status--${isOnSale(p) ? 'active' : 'inactive'}`}>{isOnSale(p) ? 'Active' : 'Inactive'}</span>
             </li>
           ))}
-          {!loading && !plans.length ? <li className="admin-empty-state"><strong>No plans available</strong><span>Plans will appear here when the catalog is connected.</span></li> : null}
         </ul>
+        {!loading && !plans.length ? <p>There are no plans yet.</p> : null}
       </div>
     </AdminLayout>
   )
