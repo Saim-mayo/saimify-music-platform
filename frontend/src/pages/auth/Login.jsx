@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
-import { Button, DemoButton, Input, Skeleton } from '@/components/common'
+import { AuthHead, Button, DemoButton, Input, Skeleton } from '@/components/common'
 import { Icon } from '@/components/ui'
 import { extractFieldErrors, getLoginFieldErrors } from '@/utils/authValidation'
 import { buildOAuthUrl } from '@/config/runtime'
@@ -84,20 +84,10 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <form className="auth-card" onSubmit={onSubmit}>
-        <div className="auth-card-top">
-          <Link className="icon-button" to="/welcome" aria-label="Back">←</Link>
-          <div style={{ textAlign: 'right' }}>
-            <h1 style={{ marginBottom: 0 }}>Log in</h1>
-            <p className="subtitle" style={{ marginBottom: 0 }}>Welcome back</p>
-          </div>
-        </div>
+        <AuthHead title="Log in" back="/welcome" />
         {loading ? <Skeleton className="auth-banner" lines={4} /> : null}
         {!loading ? (
           <>
-            <div className="auth-card-inline">
-              <span className="subtitle">Email or username</span>
-              <Link to="/register" className="auth-inline-link">Create account</Link>
-            </div>
             <Input
               id="identifier"
               name="identifier"
@@ -135,6 +125,7 @@ export default function Login() {
             </div>
             <div className="auth-card-inline">
               <Link to="/forgot-password" className="auth-inline-link">Forgot password?</Link>
+              <Link to="/register" className="auth-inline-link">Create account</Link>
             </div>
             {errors.general ? (
               <div className="auth-banner auth-banner-error">
@@ -150,9 +141,9 @@ export default function Login() {
             {errors.password && !errors.general ? <div className="auth-banner auth-banner-error"><p style={{ marginBottom: 0 }}>{errors.password}</p></div> : null}
             {toast ? <div className="auth-banner auth-banner-success"><p style={{ marginBottom: 0 }}>{toast}</p></div> : null}
             <Button type="submit" disabled={loading}>
-              {loading ? 'Signing in…' : 'Log In'}
+              {loading ? 'Logging in…' : 'Log in'}
             </Button>
-            <div className="auth-divider">or continue with</div>
+            <div className="auth-divider">Or continue with</div>
             <div className="auth-socials">
               <button type="button" className="auth-social-btn" onClick={onGoogleLogin}>
                 <span className="auth-social-icon">G</span>
@@ -161,7 +152,7 @@ export default function Login() {
             </div>
           </>
         ) : null}
-        <div className="auth-divider">just looking around?</div>
+        <div className="auth-divider">Just looking around?</div>
         <DemoButton variant="ghost" />
       </form>
     </div>

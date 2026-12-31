@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Input, Skeleton } from '@/components/common'
+import { AuthHead, Button, Input, Skeleton } from '@/components/common'
 import { extractFieldErrors, getForgotPasswordFieldErrors } from '@/utils/authValidation'
 import useAuthActions from '@/features/auth/useAuthActions'
 
@@ -41,13 +41,7 @@ export default function ForgotPassword() {
   return (
     <div className="auth-shell">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <div className="auth-card-top">
-          <Link className="icon-button" to="/login" aria-label="Back">←</Link>
-          <div style={{ textAlign: 'right' }}>
-            <h1 style={{ marginBottom: 0 }}>Forgot password</h1>
-            <p className="subtitle" style={{ marginBottom: 0 }}>Reset your password</p>
-          </div>
-        </div>
+        <AuthHead title="Forgot password" />
         {loading ? <Skeleton className="auth-banner" lines={3} /> : null}
         {!loading ? (
           <>

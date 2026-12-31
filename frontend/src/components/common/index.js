@@ -1,3 +1,4 @@
+export { default as AuthHead } from './AuthHead'
 export { default as Button } from './Button'
 export { default as ConfirmAction } from './ConfirmAction'
 export { default as DemoButton } from './DemoButton'
