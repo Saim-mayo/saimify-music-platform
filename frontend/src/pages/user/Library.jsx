@@ -45,9 +45,9 @@ export default function Library() {
   const views = [
     // Both come together, so no row moves down. When the likes fail, the playlists are still there.
     { id: 'playlists', name: 'Playlists', list: playlists && (liked || error) ? [...likedRow, ...playlists] : undefined },
-    { id: LIKED, name: 'Liked songs', list: liked, type: 'playlist' },
+    { id: LIKED, name: 'Liked songs', chip: 'Liked', list: liked, type: 'playlist' },
     { id: FILES, name: 'My files', list: files, type: 'files' },
-    ...(isArtist ? [{ id: 'songs', name: 'Your songs', list: songs, type: 'artist' }] : []),
+    ...(isArtist ? [{ id: 'songs', name: 'Your songs', chip: 'Uploads', list: songs, type: 'artist' }] : []),
   ]
   const view = views.find(({ id }) => id === params.get('show')) || views[0]
   const isPlaylists = view.id === 'playlists'
@@ -78,8 +78,9 @@ export default function Library() {
     <div className="content-shell library">
       <div className="library-top">
         <div className="library-chips" role="group" aria-label="What to show">
-          {views.map(({ id, name }) => (
-            <button type="button" className="chip" key={id} aria-pressed={id === view.id} onClick={() => show(id)}>{name}</button>
+          {/* Short words: a phone has room for all four. */}
+          {views.map(({ id, name, chip = name }) => (
+            <button type="button" className="chip" key={id} aria-pressed={id === view.id} onClick={() => show(id)}>{chip}</button>
           ))}
         </div>
         <button type="button" className="key" onClick={() => setIsNaming(true)} aria-label="New playlist" title="New playlist" aria-haspopup="dialog">
@@ -166,9 +167,11 @@ function NothingHere({ view, words, onNew }) {
   if (view === FILES) {
     return (
       <div className="empty">
-        <h2>Play the songs on your phone</h2>
+        <h2>Play your own songs</h2>
         <p>Choose MP3 or M4A files that you own. They go on when the screen is off.</p>
         <AddFiles className="btn btn-primary" />
+        {/* Chrome on Android asks this before it opens the files. */}
+        <p className="note only-phone">If your phone asks for the microphone, you can say no.</p>
       </div>
     )
   }

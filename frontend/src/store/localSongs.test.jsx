@@ -18,6 +18,7 @@ describe('songs of this device', () => {
   const { createObjectURL, revokeObjectURL } = URL
   const files = () => useLocalSongsStore.getState()
   const player = () => usePlayerStore.getState()
+  const heard = () => FakeAudio.all.filter(({ src, paused }) => src && !paused).map(({ src }) => src)
   const online = (n) => ({ _id: `688219d7e7af17ff2a2ee95${n}`, title: `Song ${n}` })
   let requests
   let stored
@@ -28,14 +29,47 @@ describe('songs of this device', () => {
     await nextTick(10)
   }
 
+  // Such an address makes no sound. The event "error" and the answer of play() come in another order in each browser.
+  const breakFor = (isBroken, isEventFirst) => {
+    const { play: playWell } = FakeAudio.prototype
+    const playing = vi.spyOn(FakeAudio.prototype, 'play').mockImplementation(async function playOrFail() {
+      const { src } = this
+      if (!isBroken(src)) return playWell.call(this)
+      const fail = () => {
+        if (this.src !== src) return // load() of another song takes the event away
+        this.error = { code: 4 }
+        this.emit('error')
+      }
+      this.paused = false
+      if (isEventFirst) fail()
+      else setTimeout(fail)
+      throw new DOMException('no', 'NotSupportedError')
+    })
+    return () => playing.mockRestore()
+  }
+
+  const listenToToasts = (onTestFinished) => {
+    const told = []
+    const listen = ({ detail }) => told.push(detail.message)
+    window.addEventListener('toast', listen)
+    onTestFinished(() => window.removeEventListener('toast', listen))
+    return told
+  }
+
+  const lock = (onTestFinished) => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    onTestFinished(() => { delete document.hidden })
+  }
+
   beforeEach(() => {
     let id = 0
     stored = []
-    disk.readFiles.mockImplementation(async (owner) => stored.filter((record) => record.owner === owner))
-    disk.storeFile.mockImplementation(async (owner, file) => {
+    disk.readFiles.mockImplementation(async () => [...stored])
+    disk.storeFile.mockImplementation(async (entry) => {
       id += 1
-      stored.push({ id, owner, name: file.name, size: file.size, file })
-      return id
+      // A browser keeps a copy of its own.
+      stored.push({ ...entry, id, file: new File([entry.file], entry.name) })
+      return stored.at(-1)
     })
     disk.deleteFile.mockImplementation(async (gone) => { stored = stored.filter((record) => record.id !== gone) })
     let url = 0
@@ -67,7 +101,10 @@ describe('songs of this device', () => {
   it.each([
     ['Atif_Aslam - Aadat.mp3', 'Aadat', 'Atif Aslam'],
     ['A - B - live.m4a', 'B - live', 'A'],
-    ['02 Aadat.MP3', '02 Aadat', 'Your file'],
+    ['01 - Aadat.mp3', 'Aadat', 'Your file'],
+    ['03. Atif Aslam - Aadat.mp3', 'Aadat', 'Atif Aslam'],
+    ['3 Peg.MP3', '3 Peg', 'Your file'],
+    ['295.mp3', '295', 'Your file'],
   ])('reads the name %s', (name, title, artistName) => {
     expect(readName(name)).toEqual({ title, artistName })
   })
@@ -79,13 +116,12 @@ describe('songs of this device', () => {
     await play([one, two])
     expect(first).toMatchObject({ src: one.fileUrl, paused: false })
 
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
-    onTestFinished(() => { delete document.hidden })
+    lock(onTestFinished)
     first.playedTo(99)
     first.end()
     await nextTick(10)
 
-    expect(FakeAudio.all.filter(({ src, paused }) => src && !paused).map(({ src }) => src)).toEqual([two.fileUrl])
+    expect(heard()).toEqual([two.fileUrl])
     expect(requests).toEqual([])
   })
 
@@ -104,34 +140,187 @@ describe('songs of this device', () => {
     expect(player().isPlaying).toBe(true)
   })
 
-  it('say so, when this device cannot play them', async ({ onTestFinished }) => {
-    const told = []
-    const listen = ({ detail }) => told.push(detail.message)
-    window.addEventListener('toast', listen)
-    onTestFinished(() => window.removeEventListener('toast', listen))
-    await files().load()
-    await files().add([mp3('one.ogg')])
-    vi.spyOn(first, 'play').mockRejectedValue(new DOMException('no', 'NotSupportedError'))
+  // The order of the two is not the same in every browser.
+  describe.each([['the event', true], ['the answer of play()', false]])('that this device cannot play, told first by %s', (name, isEventFirst) => {
+    let told
 
-    await play([files().songs[0]])
+    beforeEach(async ({ onTestFinished }) => {
+      told = listenToToasts(onTestFinished)
+      onTestFinished(breakFor((src) => files().songs.some(({ fileUrl, title }) => fileUrl === src && title.startsWith('broken')), isEventFirst))
+      await files().load()
+      await files().add([mp3('two.mp3'), mp3('broken 2.ogg'), mp3('broken 1.ogg'), mp3('one.mp3')])
+    })
 
-    expect(told).toEqual(['This device cannot play "one".'])
-    expect(player().isPlaying).toBe(false)
+    it('are skipped, also on a locked phone', async ({ onTestFinished }) => {
+      const [one, broken] = files().songs
+      await play([one, broken, files().songs.at(-1)])
+      lock(onTestFinished)
+      first.playedTo(99)
+      first.end()
+      await nextTick(20)
+
+      expect(told).toEqual(['This device cannot play "broken 1".'])
+      expect(player()).toMatchObject({ currentIndex: 2, isPlaying: true })
+      expect(heard()).toEqual([files().songs.at(-1).fileUrl])
+    })
+
+    it('end the music when there is nothing else, also with repeat', async ({ onTestFinished }) => {
+      usePlayerStore.setState({ repeatEnabled: true })
+      onTestFinished(() => usePlayerStore.setState({ repeatEnabled: false }))
+      await play(files().songs.slice(1, 3))
+      await nextTick(20)
+
+      expect(new Set(told)).toEqual(new Set(['This device cannot play "broken 1".', 'This device cannot play "broken 2".']))
+      expect(player().isPlaying).toBe(false)
+      const { length } = told
+      await nextTick(20)
+      expect(told).toHaveLength(length)
+    })
   })
 
-  it('stay out of the queue that the server keeps', async () => {
-    await files().load()
-    await files().add([mp3('one.mp3')])
-    await play([files().songs[0], online(1), online(2)], 2)
+  // An iPhone can throw the addresses away while the app is closed for a while. The files are still stored.
+  describe.each([['the event', true], ['the answer of play()', false]])('whose address has died, told first by %s', (name, isEventFirst) => {
+    let told
+    let dead
 
-    expect(requests.find(([url]) => url === '/queue/set')[1]).toEqual({ queue: [online(1)._id, online(2)._id], currentIndex: 1 })
+    beforeEach(async ({ onTestFinished }) => {
+      told = listenToToasts(onTestFinished)
+      await files().load()
+      await files().add([mp3('three.mp3'), mp3('two.mp3'), mp3('one.mp3')])
+      await play(files().songs)
+      dead = files().songs.map(({ fileUrl }) => fileUrl)
+      onTestFinished(breakFor((src) => dead.includes(src), isEventFirst))
+    })
+
+    it('are read again, and go on where they stopped', async () => {
+      first.playedTo(42)
+      player().togglePlay()
+      await nextTick(10)
+      first.error = { code: 2 }
+      player().togglePlay()
+      await nextTick(20)
+
+      const now = files().songs.map(({ fileUrl }) => fileUrl)
+      expect(now.filter((address) => dead.includes(address))).toEqual([])
+      expect(heard()).toEqual([now[0]])
+      expect(first.currentTime).toBe(42)
+      expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: { title: 'one' } })
+      expect(player().queue.map(({ streamUrl }) => streamUrl)).toEqual(now)
+      expect(dead.every((address) => URL.revokeObjectURL.mock.calls.flat().includes(address))).toBe(true)
+      expect(told).toEqual([])
+    })
+
+    it('are read again on a locked phone too, once for all that follow', async ({ onTestFinished }) => {
+      lock(onTestFinished)
+      disk.readFiles.mockClear()
+      for (const title of ['two', 'three']) {
+        const playing = FakeAudio.all.find(({ paused }) => !paused)
+        playing.playedTo(99)
+        playing.end()
+        await nextTick(20)
+        expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title } })
+        expect(heard()).toEqual([player().currentTrack.streamUrl])
+      }
+      expect(disk.readFiles).toHaveBeenCalledTimes(1)
+      expect(told).toEqual([])
+    })
+
+    it('say what helps, when the storage does not open either', async () => {
+      disk.readFiles.mockRejectedValueOnce(new DOMException('lost', 'UnknownError'))
+      await player().skipNext()
+      await nextTick(20)
+
+      expect(told).toEqual(['Your files cannot be read right now. Close Saimify and open it again.'])
+      expect(player()).toMatchObject({ isPlaying: false, currentIndex: 1 })
+
+      // The next tap tries it again.
+      player().playTrack(player().currentTrack, player().queue, 1)
+      await nextTick(20)
+      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+    })
+
+    it('are skipped when another tab has removed them', async () => {
+      stored = stored.filter((record) => record.name !== 'two.mp3')
+      await player().skipNext()
+      await nextTick(30)
+
+      expect(told).toEqual(['This device cannot play "two".'])
+      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'three' } })
+      expect(files().songs.map(({ title }) => title)).toEqual(['one', 'three'])
+    })
+
+    it('do not stop the song that was chosen in between', async () => {
+      const read = disk.readFiles.getMockImplementation()
+      disk.readFiles.mockImplementationOnce(async () => {
+        player().playTrack(online(1))
+        await nextTick(5)
+        return read()
+      })
+      await player().skipNext()
+      await nextTick(30)
+
+      expect(player()).toMatchObject({ isPlaying: true, currentTrack: online(1) })
+      expect(heard()).toHaveLength(1)
+      expect(told).toEqual([])
+    })
+  })
+
+  it('that break in the middle are skipped, and not begun again and again', async ({ onTestFinished }) => {
+    const told = listenToToasts(onTestFinished)
+    await files().load()
+    await files().add([mp3('two.mp3'), mp3('one.mp3')])
+    await play(files().songs)
+    for (let times = 0; times < 2; times += 1) {
+      first.playedTo(60)
+      first.error = { code: 3 }
+      first.emit('error')
+      await nextTick(20)
+    }
+
+    expect(told).toEqual(['This device cannot play "one".'])
+    expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+  })
+
+  describe('in a queue with songs of the server', () => {
+    const saved = () => requests.filter(([url]) => url === '/queue/set').at(-1)[1]
+    let one
+
+    beforeEach(async () => {
+      await files().load()
+      await files().add([mp3('one.mp3')])
+      ;[one] = files().songs
+    })
+
+    it('stay out of the copy that the server keeps', async () => {
+      await play([one, online(1), online(2)], 2)
+      expect(saved()).toEqual({ queue: [online(1)._id, online(2)._id], currentIndex: 1 })
+    })
+
+    it('leave its place at the song before them', async () => {
+      await play([online(1), online(2), one], 1)
+      await player().skipNext()
+      await nextTick(10)
+
+      expect(player().currentTrack.title).toBe('one')
+      expect(saved()).toEqual({ queue: [online(1)._id, online(2)._id], currentIndex: 1 })
+    })
+
+    it('do not bring back the last one of the server, when it was removed', async () => {
+      await play([one, online(1)])
+      requests = []
+      await player().removeFromQueue(online(1)._id)
+      await nextTick(10)
+
+      expect(requests.map(([url]) => url)).toEqual(['/queue/clear'])
+      expect(player().queue).toHaveLength(1)
+    })
   })
 
   it('are only added when they are music and not here yet', async () => {
     await files().load()
     const answer = await files().add([mp3('one.mp3'), mp3('one.mp3'), new File(['x'], 'photo.jpg', { type: 'image/jpeg' }), new File(['x'], 'two.m4a')])
 
-    expect(answer).toEqual({ added: 2, twice: 1, refused: 1, isFull: false })
+    expect(answer).toEqual({ added: 2, twice: 1, refused: 1, failed: 0, isFull: false })
     expect(files().songs.map(({ title }) => title)).toEqual(['two', 'one'])
   })
 
@@ -146,22 +335,122 @@ describe('songs of this device', () => {
     expect(files().songs).toHaveLength(1)
   })
 
-  it('belong to one user, and all demos share theirs', async () => {
+  it('without those that could not be read, the others are added', async () => {
+    await files().load()
+    disk.storeFile.mockRejectedValueOnce(new DOMException('locked', 'NotReadableError'))
+    const deleted = mp3('gone.mp3', 0)
+
+    expect(await files().add([mp3('one.mp3'), deleted, mp3('two.mp3')])).toMatchObject({ added: 1, failed: 2, isFull: false })
+    expect(files().songs.map(({ title }) => title)).toEqual(['two'])
+    expect(stored).toHaveLength(1)
+  })
+
+  it('from another tab are there at the next visit, and the known ones play on', async () => {
     await files().load()
     await files().add([mp3('one.mp3')])
+    const [one] = files().songs
+    stored.push({ id: 9, owner: 'sam', name: 'two.mp3', size: 3, file: mp3('two.mp3') })
 
-    useAuthStore.setState({ user: { _id: 'demo-1', isDemo: true } })
+    await files().load()
+    expect(files().songs.map(({ title }) => title)).toEqual(['two', 'one'])
+    expect(files().songs[1]).toBe(one)
+    expect(await files().add([mp3('two.mp3')])).toMatchObject({ added: 0, twice: 1 })
+  })
+
+  it('stand in the list once, when the page is opened while they are stored', async () => {
+    await files().load()
+    const store = disk.storeFile.getMockImplementation()
+    disk.storeFile.mockImplementationOnce(async (entry) => {
+      const record = await store(entry)
+      await files().load()
+      return record
+    })
+
+    await files().add([mp3('one.mp3')])
+    expect(files().songs.map(({ title }) => title)).toEqual(['one'])
+  })
+
+  it('are not added any more, and nothing is told, when the user has left', async () => {
+    await files().load()
+    const store = disk.storeFile.getMockImplementation()
+    disk.storeFile.mockImplementationOnce(async (entry) => {
+      useAuthStore.setState({ user: { _id: 'kim' } })
+      return store(entry)
+    })
+
+    expect(await files().add([mp3('one.mp3'), mp3('two.mp3')])).toBeNull()
+    expect(stored.map(({ name, owner }) => [name, owner])).toEqual([['one.mp3', 'sam']])
+    expect(files()).toMatchObject({ isAdding: false, songs: undefined })
+  })
+
+  it('play from the copy of the browser, so the chosen file may go', async () => {
+    await files().load()
+    const chosen = mp3('one.mp3')
+    await files().add([chosen])
+
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(URL.createObjectURL).toHaveBeenCalledWith(stored[0].file)
+    expect(stored[0].file).not.toBe(chosen)
+  })
+
+  it('belong to one user', async () => {
+    await files().load()
+    await files().add([mp3('one.mp3')])
+    const [{ fileUrl }] = files().songs
+
+    // Gone in the same moment, not when the next user looks at the list.
+    useAuthStore.setState({ user: null })
+    expect(files()).toMatchObject({ songs: undefined, owner: '' })
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(fileUrl)
+
+    useAuthStore.setState({ user: { _id: 'kim' } })
     await files().load()
     expect(files().songs).toEqual([])
-    await files().add([mp3('demo.mp3')])
 
     useAuthStore.setState({ user: { _id: 'sam' } })
     await files().load()
     expect(files().songs.map(({ title }) => title)).toEqual(['one'])
+  })
 
-    useAuthStore.setState({ user: { _id: 'demo-2', isDemo: true } })
-    await files().load()
-    expect(files().songs.map(({ title }) => title)).toEqual(['demo'])
+  describe('of a demo', () => {
+    const names = () => stored.map(({ name }) => name)
+
+    beforeEach(async () => {
+      await files().load()
+      await files().add([mp3('sam.mp3')])
+      useAuthStore.setState({ user: { _id: 'demo-1', isDemo: true } })
+      await files().load()
+      await files().add([mp3('demo.mp3')])
+      expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
+    })
+
+    it('are deleted when it ends, and those of an account stay', async () => {
+      useAuthStore.setState({ user: null })
+      await nextTick()
+
+      expect(names()).toEqual(['sam.mp3'])
+    })
+
+    it('are deleted by the next one, when nobody has logged out', async () => {
+      const left = stored
+      useAuthStore.setState({ user: null })
+      await nextTick()
+      // As if the page had only been closed. A week later the demo is over, and somebody starts a new one.
+      stored = left
+      useAuthStore.setState({ user: { _id: 'demo-2', isDemo: true } })
+      await files().load()
+
+      expect(files().songs).toEqual([])
+      expect(names()).toEqual(['sam.mp3'])
+    })
+
+    it('stay while it runs', async () => {
+      useLocalSongsStore.setState({ owner: '', songs: undefined })
+      await files().load()
+
+      expect(files().songs.map(({ title }) => title)).toEqual(['demo'])
+      expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
+    })
   })
 
   it('leave the player too, when they are removed', async () => {
@@ -186,6 +475,13 @@ describe('songs of this device', () => {
     expect(persist).toHaveBeenCalled()
   })
 
+  it('are added while a browser still asks its user about that', async () => {
+    Object.defineProperty(navigator, 'storage', { value: { persist: () => new Promise(() => {}) }, configurable: true })
+    await files().load()
+
+    expect(await files().add([mp3('one.mp3')])).toMatchObject({ added: 1 })
+  })
+
   it('say why, when the browser has no storage, and try again at the next visit', async () => {
     disk.readFiles.mockRejectedValueOnce(new Error('private'))
     await files().load()
@@ -193,5 +489,14 @@ describe('songs of this device', () => {
 
     await files().load()
     expect(files()).toMatchObject({ songs: [], error: '' })
+  })
+
+  it('are read again before others are added, when that did not work before', async () => {
+    stored = [{ id: 7, owner: 'sam', name: 'one.mp3', size: 3, file: mp3('one.mp3') }]
+    disk.readFiles.mockRejectedValueOnce(new Error('cut'))
+    await files().load()
+
+    expect(await files().add([mp3('one.mp3'), mp3('two.mp3')])).toMatchObject({ added: 1, twice: 1 })
+    expect(files().songs.map(({ title }) => title)).toEqual(['two', 'one'])
   })
 })

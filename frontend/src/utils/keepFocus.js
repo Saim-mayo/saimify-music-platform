@@ -47,7 +47,7 @@ export default function keepFocus() {
     // 0: it was a key or a screen reader. A finger does not miss the focus, and the page must not move for it.
     const control = detail === 0 ? target.closest?.(CONTROLS) : null
     const box = control?.closest(BOXES)
-    if (!box) return
+    if (!box || control.hidden) return // "Add files" presses a hidden field, the focus belongs to the button
     uses = uses.filter((use) => use.box !== box)
     uses.push({ box, step: stepOf(box), control, place: controlsOf(box).indexOf(control), wasOff: false })
   }

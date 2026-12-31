@@ -11,7 +11,7 @@ const asPromise = (request) => new Promise((resolve, reject) => {
 const open = () => {
   const request = window.indexedDB.open(NAME, 1)
   request.onupgradeneeded = () => {
-    request.result.createObjectStore(FILES, { keyPath: 'id', autoIncrement: true }).createIndex('owner', 'owner')
+    request.result.createObjectStore(FILES, { keyPath: 'id', autoIncrement: true })
   }
   return asPromise(request)
 }
@@ -33,10 +33,17 @@ const run = async (mode, ask) => {
   }
 }
 
-/** The files of one user, the oldest first: { id, owner, name, size, file }. */
-export const readFiles = (owner) => run('readonly', (files) => files.index('owner').getAll(owner))
+/**
+ * The files of all users of this browser, the oldest first: { id, owner, isDemo, name, size, file }.
+ * Never through an index of the store: before iOS 26 the files from there are dead, or the page
+ * crashes (https://bugs.webkit.org/show_bug.cgi?id=292142).
+ */
+export const readFiles = () => run('readonly', (files) => files.getAll())
 
-/** Resolves with the id of the stored file. */
-export const storeFile = (owner, file) => run('readwrite', (files) => files.add({ owner, name: file.name, size: file.size, file }))
+/** Resolves with the stored copy. The file that was chosen can be moved or changed the next minute. */
+export const storeFile = async (entry) => {
+  const id = await run('readwrite', (files) => files.add(entry))
+  return run('readonly', (files) => files.get(id))
+}
 
 export const deleteFile = (id) => run('readwrite', (files) => files.delete(id))

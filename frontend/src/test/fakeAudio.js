@@ -14,6 +14,7 @@ export class FakeAudio extends EventTarget {
   muted = false
   isRefused = false
   loads = 0
+  #waiting
 
   constructor() {
     super()
@@ -26,6 +27,7 @@ export class FakeAudio extends EventTarget {
   removeAttribute(name) { if (name === 'src') this.src = '' }
 
   load() {
+    clearTimeout(this.#waiting) // a browser forgets what it wanted to tell about the old song
     this.loads += 1
     this.error = null
     this.currentTime = 0
@@ -45,7 +47,7 @@ export class FakeAudio extends EventTarget {
   pause() {
     if (this.paused) return
     this.paused = true
-    setTimeout(() => this.emit('pause'))
+    this.#waiting = setTimeout(() => this.emit('pause'))
   }
 
   // The song has played until here.

@@ -212,9 +212,9 @@ export const useAuthStore = create((set, get) => ({
   },
 }))
 
-/** Runs when another user is logged in, or nobody. What belongs to one user is forgotten there. */
+/** Runs when another user is logged in, or nobody. What belongs to one user is forgotten there. It gets the user from before. */
 export const onUserChange = (forget) => useAuthStore.subscribe((now, before) => {
-  if (now.user?._id !== before.user?._id) forget()
+  if (now.user?._id !== before.user?._id) forget(before.user)
 })
 
 onUserChange(() => usePlayerStore.getState().resetPlayback())

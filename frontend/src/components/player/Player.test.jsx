@@ -583,6 +583,17 @@ describe('Player', () => {
       expect(button('Download')).toBeNull()
     })
 
+    it('has no hint to "Add to queue" for a file of the device, whose menu does not have it', async () => {
+      usePlayerStore.setState({ currentTrack: ownSong, queue: [ownSong] })
+      show()
+      const note = () => screen.getByText(/^Nothing comes after this song/).textContent
+      expect(note()).toContain('Add to queue')
+
+      await act(async () => { usePlayerStore.setState({ currentTrack: { _id: 'local:1', source: 'local', title: 'one' } }) })
+
+      expect(note()).toBe('Nothing comes after this song.')
+    })
+
     it('says why a song cannot be downloaded', async () => {
       const heard = vi.fn()
       window.addEventListener('toast', heard, { once: true })

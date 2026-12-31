@@ -78,7 +78,7 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
       </div>
 
       <UpNext />
-      {isLast ? <p className="note">Nothing comes after this song. “Add to queue” puts one here.</p> : null}
+      {isLast ? <p className="note">Nothing comes after this song.{isLocal ? null : ' “Add to queue” puts one here.'}</p> : null}
 
       {otherSongs.length ? (
         <section className="song-list" aria-label={`More by ${artist}`}>

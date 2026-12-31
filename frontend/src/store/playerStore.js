@@ -54,22 +54,83 @@ const inOrder = (send) => {
   return lastRequest
 }
 
-const saveQueue = ({ queue, currentIndex }) => {
-  // The files of this device stay here. The server only gets to know its own songs.
-  const known = queue.filter((track) => track?._id && !isLocalTrack(track))
-  if (queue.length && !known.length) return
-  const ids = known.map((track) => track._id)
-  const place = Math.max(0, known.indexOf(queue[currentIndex]))
+const isOfServer = (track) => Boolean(track?._id) && !isLocalTrack(track)
+
+// The files of this device stay here. The server only gets to know its own songs.
+const saveQueue = ({ queue, currentIndex }, isLastOneGone = false) => {
+  const ids = queue.filter(isOfServer).map((track) => track._id)
+  // Only files: the queue from before stays on the server, for another day.
+  if (queue.length && !ids.length && !isLastOneGone) return
+  // While a file plays, it is the song before it.
+  const place = Math.max(0, queue.slice(0, currentIndex + 1).filter(isOfServer).length - 1)
   // No message when it fails: the next change sends the whole list again.
   inOrder(() => (ids.length ? replaceQueue({ queue: ids, currentIndex: place }) : clearQueue())).catch(() => {})
 }
 
-// Videos in a row that could not be played. Without an end, a queue of dead
+// Songs in a row that could not be played. Without an end, a queue of dead
 // videos with repeat would go round for ever.
-let videosFailed = 0
+let failedInARow = 0
 
-const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, startsNow) => {
+/** A video can be removed or closed for other sites, and not every device knows every kind of file. The next one plays. */
+const skipBroken = async (track) => {
+  const { queue, currentIndex, skipNext } = usePlayerStore.getState()
+  dispatchErrorToast(null, isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
+  failedInARow += 1
+  if (failedInARow < queue.length) await skipNext()
+  if (usePlayerStore.getState().currentIndex === currentIndex) usePlayerStore.setState({ isPlaying: false })
+}
+
+// localSongsStore.js reads the files again, with new addresses. It knows the player already, so it hands this over.
+let renewFiles = async () => []
+export const onDeadFiles = (renew) => { renewFiles = renew }
+
+// An address that is only seconds old is not dead. When it fails too, the reason is the file.
+const NEW_FOR = 10_000
+let renewedAt = 0
+
+// Browsers tell a failure twice: with the event "error" and with the answer of play(). Reset with each new try.
+let isFailureKnown = false
+
+/**
+ * A file of this device does not play. Its address lives in the memory of the browser, and an iPhone can empty that
+ * while the app is away (https://bugs.webkit.org/show_bug.cgi?id=277615). The file is still stored. So all files get
+ * a new address first, and only one that fails again is skipped. true: the song plays, or is on its way.
+ */
+const renewOrSkip = async (track) => {
+  const { getState: get, setState: set } = usePlayerStore
+  // The second message can also come when the song has got its new address already.
+  if (isFailureKnown || get().currentTrack?.streamUrl !== track.streamUrl) return true
+  isFailureKnown = true
+  if (Date.now() - renewedAt < NEW_FOR) {
+    await skipBroken(track)
+    return false
+  }
+
+  const startAt = get().progress
+  const isStillChosen = () => get().currentTrack?._id === track._id
+  let files
+  try {
+    files = await renewFiles()
+  } catch {
+    // Before iOS 26.5 the storage cannot be opened again either, until the page is loaded anew.
+    if (isStillChosen()) {
+      set({ isPlaying: false })
+      dispatchErrorToast(null, 'Your files cannot be read right now. Close Saimify and open it again.')
+    }
+    return false
+  }
+
+  renewedAt = Date.now()
+  const renew = (item) => normalizeTrack(files.find((file) => file._id === item._id)) || item
+  set({ queue: get().queue.map(renew) })
+  if (!isStillChosen()) return false
+  set({ currentTrack: renew(track) })
+  return ensureCurrentTrackLoaded(set, get, true, startAt)
+}
+
+const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, startsNow, from) => {
   if (!audio || !track?._id || !track.streamUrl) return false
+  isFailureKnown = false
 
   // Not currentSrc: that keeps the old address after src was removed.
   const isLoaded = () => isSameStreamUrl(audio.src, track.streamUrl)
@@ -109,7 +170,7 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
     // stopped with an error. Then it goes on where it stopped.
     const isSameTrack = isLoaded()
     if (!isSameTrack || audio.error) {
-      const startAt = isSameTrack ? audio.currentTime : 0
+      const startAt = isSameTrack ? audio.currentTime : from
       if (!isSameTrack) isPlayCounted = false
       audio.src = track.streamUrl
       audio.load()
@@ -122,15 +183,12 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
     }
     return true
   } catch (error) {
-    // Not every device knows every kind of file.
-    if (isLocalTrack(track) && error?.name === 'NotSupportedError' && isStillChosen()) {
-      dispatchErrorToast(null, `This device cannot play "${track.title}".`)
-    }
-    return false
+    // Some browsers say it here first, others with the event "error".
+    return isLocalTrack(track) && error?.name === 'NotSupportedError' && isStillChosen() ? renewOrSkip(track) : false
   }
 }
 
-const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false) => {
+const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false, startAt = 0) => {
   const audio = get().audioElement
   const track = get().currentTrack
   if (!audio || !track?.streamUrl) return false
@@ -138,7 +196,7 @@ const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false) => {
   // Said together with play(), not when the browser tells of it a moment later. The page follows this word: with
   // "paused" from the song before, it would stop the one that has just begun.
   const startsNow = () => set({ isPlaying: true })
-  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay, isStillChosen, startsNow)
+  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay, isStillChosen, startsNow, startAt)
   if (!authorized && isStillChosen()) {
     set({ isPlaying: false })
   }
@@ -254,7 +312,7 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const soundStarted = () => {
-      videosFailed = 0
+      failedInARow = 0
       const { currentTrack: track } = get()
       if (isPlayCounted || !track || !isSameStreamUrl(audioElement.src, track.streamUrl)) return
 
@@ -311,16 +369,12 @@ export const usePlayerStore = create((set, get) => ({
       // audioElement.paused, Chrome pauses by itself when a file fails.
       if (!track || !isPlaying) return
 
-      // A video can be removed or closed for other sites. The next one plays.
       if (isYouTubeUrl(track.streamUrl)) {
-        dispatchErrorToast(null, `YouTube cannot play "${track.title}" here.`)
-        videosFailed += 1
-        const before = get().currentIndex
-        const goOn = videosFailed < get().queue.length
-        const skipped = goOn ? get().skipNext() : Promise.resolve()
-        skipped.then(() => {
-          if (get().currentIndex === before) set({ isPlaying: false })
-        }).catch(() => {})
+        skipBroken(track).catch(() => {})
+        return
+      }
+      if (isLocalTrack(track)) {
+        renewOrSkip(track).catch(() => {})
         return
       }
 
@@ -411,11 +465,9 @@ export const usePlayerStore = create((set, get) => ({
     const audio = get().audioElement
     // It plays already, from another list. It goes on, only what comes after it is new.
     const goesOn = Boolean(audio) && !audio.paused && isSameStreamUrl(audio.src, selectedTrack.streamUrl)
-    // Nobody has to be asked, so its sound starts in this moment. "Paused" would be wrong already, and the page
-    // would pause the song that has just begun.
-    const startsNow = Boolean(audio) && (isLocalTrack(selectedTrack) || isSameStreamUrl(audio.src, selectedTrack.streamUrl))
-    // A new choice: videos that failed before do not count any more.
-    videosFailed = 0
+    // A new choice: songs that failed before do not count any more.
+    failedInARow = 0
+    renewedAt = 0
     if (!goesOn) stopSeeking(get)
     const { queue, wanted } = get()
     set({
@@ -423,7 +475,7 @@ export const usePlayerStore = create((set, get) => ({
       currentTrack: selectedTrack,
       currentIndex: safeIndex,
       wanted: tracks === queue ? without(wanted, selectedTrack._id) : [], // a tap in the queue keeps them, a new list does not
-      ...(goesOn ? { isPlaying: true } : { isPlaying: startsNow, progress: 0, duration: 0 }),
+      ...(goesOn ? { isPlaying: true } : { isPlaying: false, progress: 0, duration: 0 }),
       isStageOpen: true,
       error: '',
       playbackContext,
@@ -749,7 +801,7 @@ export const usePlayerStore = create((set, get) => ({
       currentTrack: nextTrack,
       error: '',
     })
-    saveQueue(get())
+    saveQueue(get(), isOfServer(queue[removedIndex]))
 
     if (isRemovingCurrent && nextTrack && get().isPlaying) {
       await ensureCurrentTrackLoaded(set, get, true)

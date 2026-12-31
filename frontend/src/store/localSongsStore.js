@@ -1,20 +1,22 @@
 import { create } from 'zustand'
-import { useAuthStore } from './authStore'
+import { onUserChange, useAuthStore } from './authStore'
 import { deleteFile, readFiles, storeFile } from './localFiles'
-import { usePlayerStore } from './playerStore'
+import { onDeadFiles, usePlayerStore } from './playerStore'
 
 const ENDING = /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i
 const isAudio = ({ name, type }) => type.startsWith('audio/') || ENDING.test(name)
 
-// Every demo is a new user. With an id for each, the files of the last demo would fill the phone and nobody could delete them.
-const getOwner = () => {
-  const { user } = useAuthStore.getState()
-  return user?.isDemo ? 'demo' : user?._id || ''
+const getUser = () => useAuthStore.getState().user
+
+// Nobody can open a demo again when it is over. So its files go too, and those of real accounts stay.
+const deleteOldDemos = (files) => {
+  const running = getUser()?._id
+  for (const { id, owner, isDemo } of files) if (isDemo && owner !== running) deleteFile(id).catch(() => {})
 }
 
-/** "Atif_Aslam - Aadat.mp3" is the song Aadat by Atif Aslam. */
+/** "03 - Atif_Aslam - Aadat.mp3" is the song Aadat by Atif Aslam. The number is its place on the album. */
 export const readName = (fileName) => {
-  const name = fileName.replace(ENDING, '').replaceAll('_', ' ').trim()
+  const name = fileName.replace(ENDING, '').replaceAll('_', ' ').trim().replace(/^\d{1,3}\s*[-.]\s+/, '')
   const [artist, ...title] = name.split(' - ')
   return title.length ? { title: title.join(' - ').trim(), artistName: artist.trim() } : { title: name, artistName: 'Your file' }
 }
@@ -34,45 +36,64 @@ export const useLocalSongsStore = create((set, get) => ({
   isAdding: false,
   error: '',
 
+  /** At each visit: another tab can have added a song. One that is known keeps its address, it may be playing. */
   async load() {
-    const owner = getOwner()
-    if (owner === get().owner) return
-    get().songs?.forEach(({ fileUrl }) => URL.revokeObjectURL(fileUrl))
-    set({ owner, songs: undefined, error: '' })
+    const owner = getUser()?._id || ''
+    if (owner !== get().owner) set({ owner, songs: undefined, error: '' })
     try {
-      const files = await readFiles(owner)
-      if (get().owner === owner) set({ songs: files.map(toSong).reverse() })
+      const files = await readFiles()
+      deleteOldDemos(files)
+      if (get().owner !== owner) return
+      const known = new Map(get().songs?.map((song) => [song.file.id, song]))
+      set({ songs: files.filter((file) => file.owner === owner).map((file) => known.get(file.id) || toSong(file)).reverse(), error: '' })
     } catch {
-      // owner '' lets the next visit try again.
-      if (get().owner === owner) set({ owner: '', songs: [], error: 'This browser does not let Saimify keep files. A private window can be the reason.' })
+      if (get().owner === owner) set({ songs: get().songs || [], error: 'This browser does not let Saimify keep files. A private window can be the reason.' })
     }
   },
 
-  /** Stores one file after the other, so a full phone keeps those that had room. */
+  /** Stores one file after the other, so a full phone keeps those that had room. Tells nothing when the user has left. */
   async add(files) {
-    const owner = getOwner()
-    const result = { added: 0, twice: 0, refused: 0, isFull: false }
+    const { _id: owner, isDemo } = getUser()
+    const isHere = () => getUser()?._id === owner
+    const result = { added: 0, twice: 0, refused: 0, failed: 0, isFull: false }
     set({ isAdding: true })
-    // Without this a browser that needs room may delete the files.
-    await navigator.storage?.persist?.().catch(() => {})
+    // Without this a browser that needs room may delete the files. Firefox asks its user first, nobody waits for that.
+    navigator.storage?.persist?.().catch(() => {})
+    // Nobody knows without it what is here already.
+    await get().load()
 
     for (const file of files) {
+      if (!isHere()) break
       const isThere = get().songs?.some((song) => song.file.name === file.name && song.file.size === file.size)
       if (!isAudio(file)) result.refused += 1
       else if (isThere) result.twice += 1
+      else if (!file.size) result.failed += 1 // deleted since it was chosen
       else {
         try {
-          const id = await storeFile(owner, file)
+          const stored = await storeFile({ owner, isDemo, name: file.name, size: file.size, file })
           result.added += 1
-          if (get().owner === owner) set({ songs: [toSong({ id, name: file.name, size: file.size, file }), ...(get().songs || [])] })
-        } catch {
-          result.isFull = true
-          break
+          // A visit in between may have read it already.
+          const songs = get().songs || []
+          if (isHere() && !songs.some((song) => song.file.id === stored.id)) set({ songs: [toSong(stored), ...songs] })
+        } catch (error) {
+          result.isFull = error?.name === 'QuotaExceededError'
+          if (result.isFull) break
+          result.failed += 1
         }
       }
     }
     set({ isAdding: false })
-    return result
+    return isHere() ? result : null
+  },
+
+  /** New addresses for all songs: the old ones can die while the app is away, the stored files do not. */
+  async renew() {
+    const files = new Map((await readFiles()).map((file) => [file.id, file]))
+    const before = get().songs || []
+    const songs = before.filter(({ file }) => files.has(file.id)).map(({ file }) => toSong(files.get(file.id)))
+    set({ songs })
+    before.forEach(({ fileUrl }) => URL.revokeObjectURL(fileUrl))
+    return songs
   },
 
   async remove(song) {
@@ -82,3 +103,12 @@ export const useLocalSongsStore = create((set, get) => ({
     URL.revokeObjectURL(song.fileUrl)
   },
 }))
+
+onDeadFiles(() => useLocalSongsStore.getState().renew())
+
+onUserChange((before) => {
+  const { songs = [] } = useLocalSongsStore.getState()
+  useLocalSongsStore.setState({ owner: '', songs: undefined, error: '' })
+  songs.forEach(({ fileUrl }) => URL.revokeObjectURL(fileUrl))
+  if (before?.isDemo) readFiles().then(deleteOldDemos).catch(() => {})
+})
