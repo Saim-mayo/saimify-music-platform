@@ -20,7 +20,8 @@ Payments run in the test mode of Stripe, so no real money moves.
 ## What it does
 
 - **Listeners** search and play songs, like them, keep a queue, build playlists and see
-  what they played. Four plans decide how many songs a day and which downloads they get.
+  what they played. Uploaded songs go on while the phone is locked, with keys on the lock
+  screen. Four plans decide how many songs a day and which downloads they get.
   Known songs from Pakistan and India play in the official YouTube player, free for everybody.
 - **Artists** upload songs and albums, and decide who can see, play or download them.
 - **Admins** confirm artists, ban accounts, look after songs, albums, playlists and
