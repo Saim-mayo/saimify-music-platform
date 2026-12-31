@@ -16,7 +16,10 @@ export default function Users() {
       <div className="admin-section">
         <AdminPageHeader title="Users" meta={loading ? 'Loading…' : `${pagination.totalItems || 0} accounts`} />
         <div className="admin-filters">
-          <input className="input" placeholder="Search by email or username" aria-label="Search by email or username" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="admin-search">
+            <input className="input" placeholder="Search by email or username" aria-label="Search by email or username" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button type="button" className="btn btn-ghost" onClick={list.reload}>Search</button>
+          </div>
           <select className="input" aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">All roles</option>
             <option value="user">User</option>
@@ -28,7 +31,6 @@ export default function Users() {
             <option value="false">Active</option>
             <option value="true">Banned</option>
           </select>
-          <button type="button" className="btn btn-ghost" onClick={list.reload}>Search</button>
         </div>
         {error ? <p className="error-banner" role="alert">{error}</p> : null}
         <div className="table-scroll">
@@ -46,8 +48,8 @@ export default function Users() {
           <tbody>
             {users.map((u) => (
               <tr key={u._id}>
-                <td>{u.username || '—'}</td>
-                <td>{u.email || '—'}</td>
+                <td title={u.username}>{u.username || '—'}</td>
+                <td title={u.email}>{u.email || '—'}</td>
                 <td>{u.role || 'user'}</td>
                 <td>{u.subscription?.plan || 'free'} / {u.subscription?.status || 'free'}</td>
                 <td>{u.isBanned ? 'Banned' : 'Active'}</td>

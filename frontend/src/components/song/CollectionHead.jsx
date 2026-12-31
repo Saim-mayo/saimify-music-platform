@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Artwork, Icon, PlayPause } from '@/components/ui'
+import { Artwork, Icon, PlayPause, YouTubeSign } from '@/components/ui'
 import useCoverLight from '@/hooks/useCoverLight'
 import { formatDuration } from '@/utils/formatDuration'
 import usePlayAll from './usePlayAll'
@@ -16,9 +16,9 @@ const lengthOf = (songs) => {
 
 /**
  * The top of an album or a playlist: the cover, the name, and the keys that play all of it.
- * from: { type, id, label }, the same that its rows get. children: more keys.
+ * from: { type, id, label }, the same that its rows get. source: where the cover comes from. children: more keys.
  */
-export default function CollectionHead({ from, coverUrl, genre, by, songs, count = songs.length, isLiked = false, isSaving = false, children }) {
+export default function CollectionHead({ from, coverUrl, source, genre, by, songs, count = songs.length, isLiked = false, isSaving = false, children }) {
   useCoverLight(coverUrl, genre)
   const { isPlaying, play, shuffle } = usePlayAll(songs, from)
 
@@ -33,7 +33,7 @@ export default function CollectionHead({ from, coverUrl, genre, by, songs, count
         : <Artwork key={coverUrl} item={{ title: from.label, coverUrl }} size="large" className={`collection-cover${isSaving ? ' is-saving' : ''}`} />}
       <div className="collection-text">
         <h1 className={from.label.length > LONG_NAME ? 'is-long' : ''} title={from.label} dir="auto">{from.label}</h1>
-        {note ? <p className="note">{note}</p> : null}
+        {note ? <p className="note"><YouTubeSign source={source} />{note}</p> : null}
         <div className="collection-keys">
           {songs.length ? (
             <button type="button" className="key key--play" onClick={play} aria-label={`${isPlaying ? 'Pause' : 'Play'} ${from.type}`}><PlayPause isPlaying={isPlaying} /></button>

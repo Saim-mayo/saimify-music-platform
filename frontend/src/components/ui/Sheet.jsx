@@ -141,6 +141,8 @@ export default function Sheet({ title, head, near, onClose, children }) {
           <div><Content leave={leave}>{children}</Content></div>
         </div>
       </div>
+      {/* The page is out of reach now, so messages come in here. See common/Toast.jsx. */}
+      <div className="toast-place" role="status" aria-live="polite" />
     </dialog>,
     document.body,
   )

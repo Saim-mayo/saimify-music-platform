@@ -8,7 +8,7 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 var(--free-left);
   border: 0;
   overflow: hidden;
   color: var(--text);
@@ -75,6 +75,7 @@
 
 .sheet-form { display: grid; gap: 12px; padding: 4px 20px 8px; }
 .sheet-form .field { margin: 0; }
+.sheet-text { margin: 0 0 4px; font: var(--type-text); text-wrap: pretty; }
 .sheet-note { margin: 0; padding: 4px 20px 10px; font: var(--type-note); color: var(--muted); }
 .sheet-note.is-error { color: var(--text-danger); }
 

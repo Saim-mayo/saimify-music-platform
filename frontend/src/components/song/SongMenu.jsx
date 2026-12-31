@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Artwork, Icon, Sheet } from '@/components/ui'
+import { Artwork, Icon, Sheet, YouTubeSign } from '@/components/ui'
 import { getArtistName, getTrackId } from '@/domain/media'
 import { useLikesStore, usePlayerStore } from '@/store'
 import { dispatchErrorToast, showToast } from '@/utils/toast'
@@ -26,7 +26,7 @@ export default function SongMenu({ song, children }) {
   const head = isMenu ? (
     <>
       <Artwork item={song} size="small" className="menu-cover" />
-      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note">{getArtistName(song)}</p></div>
+      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note"><YouTubeSign source={song.source} />{getArtistName(song)}</p></div>
     </>
   ) : (
     <>

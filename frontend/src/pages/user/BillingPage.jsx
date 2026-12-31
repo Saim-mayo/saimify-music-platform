@@ -38,6 +38,8 @@ const BillingPage = () => {
   const [pendingCheckout, setPendingCheckout] = useState(null)
   const [pendingCancel, setPendingCancel] = useState(false)
   const [selectedIntervals, setSelectedIntervals] = useState({})
+  // Until the server has said it, nobody knows the plan. "Free" would be wrong for somebody who pays.
+  const [isPlanKnown, setIsPlanKnown] = useState(Boolean(subscription))
 
   // Derived values
   const currentPlanKey = subscription?.planKey || subscription?.plan || 'free'
@@ -51,8 +53,15 @@ const BillingPage = () => {
     let mounted = true
     const init = async () => {
       setError('')
+      const loadPlanOfUser = async () => {
+        try {
+          await loadSubscriptionStatus?.()
+        } finally {
+          if (mounted) setIsPlanKnown(true)
+        }
+      }
       try {
-        await Promise.all([loadPlans?.(), loadSubscriptionStatus?.(), loadHistory?.()])
+        await Promise.all([loadPlans?.(), loadPlanOfUser(), loadHistory?.()])
 
         if (searchParams.get('checkout') === 'success') {
           setMessage('Payment received. Syncing your subscription…')
@@ -341,7 +350,8 @@ const BillingPage = () => {
         </section>
       ) : null}
 
-      <section className="billing-now" aria-label="Your plan">
+      {/* While it loads, the same block without its words: so nothing moves when they come. */}
+      <section className={`billing-now${isPlanKnown ? '' : ' ghost'}`} aria-label="Your plan" aria-busy={!isPlanKnown}>
         <div>
           <h2>{currentPlanName}</h2>
           <p className="note">
@@ -357,7 +367,7 @@ const BillingPage = () => {
           })()}</strong>
           <span>{subscription?.billingInterval || 'monthly'}</span>
         </p>
-        {features ? (
+        {features || !isPlanKnown ? (
           <dl className="billing-facts">
             <div><dt>Songs a day</dt><dd>{features?.dailyPlayLimit ?? 'unlimited'}</dd></div>
             <div><dt>Downloads remaining</dt><dd>{features?.downloadsRemaining ?? 'unlimited'}</dd></div>
@@ -377,7 +387,7 @@ const BillingPage = () => {
       <section>
         <h2 className="head">Plans</h2>
         {/* Ghosts until the plans are there. After that a line at the top, so nothing on the page moves. */}
-        {storeLoading ? <div className="billing-wait" role="status" aria-label="Loading"><span className="ghost" /><span className="ghost" /><span className="ghost" /><span className="ghost" /></div> : null}
+        {storeLoading || (!plans.length && !storeError) ? <div className="billing-wait" role="status" aria-label="Loading"><span className="ghost" /><span className="ghost" /><span className="ghost" /><span className="ghost" /></div> : null}
         <div className="plans">
           {plans.map((plan) => {
             const key = getPlanKey(plan)
@@ -450,7 +460,7 @@ const BillingPage = () => {
               </li>
             ))}
           </ul>
-        ) : <p className="note">No payment history yet.</p>}
+        ) : isPlanKnown ? <p className="note">No payment history yet.</p> : null}
       </section>
     </div>
   )

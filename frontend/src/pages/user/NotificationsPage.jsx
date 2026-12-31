@@ -63,7 +63,7 @@ export default function NotificationsPage() {
       ) : null}
 
       {!notices.length && !answer ? (
-        <div role="status" aria-label="Loading notifications">
+        <div className="notices-wait" role="status" aria-label="Loading notifications">
           {[1, 2, 3, 4, 5, 6].map((row) => <span className="ghost notice-ghost" key={row} />)}
         </div>
       ) : null}

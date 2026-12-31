@@ -1,6 +1,6 @@
 :root {
   /* Screens: a phone, from 600px a tablet, from 1025px a laptop. A phone on its side is
-     (min-width: 640px) and (max-height: 500px). A media query cannot read a variable, so the numbers stand there. */
+     (min-width: 560px) and (max-height: 500px). A media query cannot read a variable, so the numbers stand there. */
   color-scheme: dark;
   --bg: #000000;
   /* a card lies on the light and lets a little of it through, a field lies on a card */
@@ -38,7 +38,8 @@
   --nav-h: calc(58px + env(safe-area-inset-bottom, 0px));
   --bar-h: 0px;
   --free-top: var(--safe-top);
-  --free-right: 0px;
+  --free-left: env(safe-area-inset-left, 0px); /* the notch of a phone on its side */
+  --free-right: env(safe-area-inset-right, 0px);
   /* Letters: seven styles, each with one job, in the steps that the big music apps use too. Anek looks
      about 5 % smaller than the letters of a phone, so 16 and 14 read like 15 and 13.
      The sums say the size in px for a browser with normal letters (1rem is 14 px here, see index.css).

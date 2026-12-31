@@ -1,6 +1,7 @@
 /* The library and the notifications. The rows and covers of songs stand in song.css. */
 
 /* ---- which list, and a new one ---- */
+.library { container-type: inline-size; }
 .library > * + * { margin-top: 12px; }
 .library-top { display: flex; align-items: center; }
 .library-top > .key { background: var(--field); }
@@ -52,7 +53,7 @@
 .library-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; color: var(--text); background: none; font: var(--type-text); }
 .library-find input::-webkit-search-cancel-button { display: none; }
 .library-tools .chip { min-width: 7.6em; } /* both of its texts have the same room, so the field keeps its size */
-@media (min-width: 700px) {
+@container (min-width: 660px) {
   /* All in one line: so one more row of songs is seen. */
   .library-view { grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; }
   .library-view > * { grid-column: 1 / -1; }
@@ -123,7 +124,8 @@
 .notice small { grid-column: 1 / -1; font: var(--type-note); font-variant-numeric: tabular-nums; color: var(--muted); }
 /* Beside the text, so a new message starts at the same edge as the others. */
 .notice-dot { position: absolute; top: 16px; left: calc(var(--out) - 12px); width: 8px; height: 8px; border-radius: 50%; background: var(--glow); }
-.notice-ghost { height: 62px; margin-top: 10px; }
+.notices-wait { padding-top: 48px; } /* the line above the messages comes later */
+.notice-ghost { height: 62px; margin-bottom: 10px; }
 .notices-more { display: flex; margin-inline: auto; }
 
 @media (hover: hover) and (pointer: fine) {

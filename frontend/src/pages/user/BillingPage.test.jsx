@@ -53,6 +53,24 @@ describe('BillingPage', () => {
     useAuthStore.setState({ user: null })
   })
 
+  it('does not say "Free" before the server has said which plan it is', async () => {
+    let answer
+    await show({ subscription: null, plans: [], loadSubscriptionStatus: () => new Promise((resolve) => { answer = resolve }) })
+    const plan = screen.getByRole('region', { name: 'Your plan' })
+    expect(plan).toHaveAttribute('aria-busy', 'true')
+    expect(plan).toHaveClass('ghost')
+    expect(screen.queryByText('No payment history yet.')).toBeNull()
+
+    await act(async () => {
+      useSubscriptionStore.setState({ plans, subscription: pro })
+      answer({})
+    })
+
+    expect(plan).toHaveAttribute('aria-busy', 'false')
+    expect(plan).not.toHaveClass('ghost')
+    expect(within(plan).getByRole('heading')).toHaveTextContent('Pro')
+  })
+
   it('shows every plan with its price and what is in it, and that no real money is taken', async () => {
     await show()
 

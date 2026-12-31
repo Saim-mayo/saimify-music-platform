@@ -208,7 +208,7 @@ export default function Profile() {
             <SheetForm send={(form) => saveProfile({ username: form.get('username').trim(), bio: form.get('bio').trim() })} done="Profile saved." label="Save" leave={leave}>
               <label className="field">
                 <span>Username</span>
-                <input className="input" type="text" name="username" defaultValue={user.username} minLength={3} required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck="false" enterKeyHint="done" />
+                <input className="input" type="text" name="username" defaultValue={user.username} minLength={3} maxLength={20} required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck="false" enterKeyHint="done" />
               </label>
               <label className="field">
                 <span>Bio</span>

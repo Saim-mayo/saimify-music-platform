@@ -26,7 +26,9 @@ export function StudioForm({ sending, label, busyLabel, isReady = true, leave, c
     <form className="sheet-form studio-form" ref={form} onSubmit={submit}>
       {children}
       {sending.problem ? <p className="error-text" role="alert">{sending.problem}</p> : null}
-      <button type="submit" className="btn btn-primary" disabled={sending.isBusy || !isReady}>{sending.isBusy ? busyLabel : label}</button>
+      <div className="studio-send">
+        <button type="submit" className="btn btn-primary" disabled={sending.isBusy || !isReady}>{sending.isBusy ? busyLabel : label}</button>
+      </div>
     </form>
   )
 }

@@ -167,12 +167,13 @@
   .stage-title, .stage-more { grid-column: 2; }
   .stage-title { position: static; padding-top: 0; padding-bottom: 0; }
   .stage-title.is-over { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .keys .key:not(.key--play) { flex: 0 1 48px; min-width: 0; }
 }
 
 /* ---- laptop, and a phone on its side: the stage is a column on the right ---- */
-@media (min-width: 1025px), (min-width: 640px) and (max-height: 500px) {
+@media (min-width: 1025px), (min-width: 560px) and (max-height: 500px) {
   :root { --stage-w: 420px; }
-  :root[data-stage='video'], :root[data-stage='song'] { --free-top: 0px; --free-right: var(--stage-w); }
+  :root[data-stage='video'], :root[data-stage='song'] { --free-top: 0px; --free-right: calc(var(--stage-w) + env(safe-area-inset-right, 0px)); }
 
   .stage.is-open {
     display: block;
@@ -191,7 +192,7 @@
   .stage-back { display: none; }
   .stage-title { position: static; }
   /* The column scrolls, the video stays in sight (rule of YouTube). */
-  .stage-video { top: 0; z-index: 2; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; }
+  .stage-video { top: 0; z-index: 2; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; }
   .stage-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 18px; object-fit: cover; }
   .stage-thumb { display: none; }
   .stage-title { min-height: 0; padding: 16px 0 6px; align-items: flex-start; }
@@ -211,16 +212,27 @@
 @keyframes from-right { from { opacity: 0; translate: 80px 0; } }
 
 /* A phone on its side is only 390 px high: the waiting song stands beside the navigation. */
-@media (min-width: 640px) and (max-width: 1024px) and (max-height: 500px) {
-  :root { --stage-w: calc(380px + env(safe-area-inset-right, 0px)); }
+@media (min-width: 560px) and (max-width: 1024px) and (max-height: 500px) {
+  :root { --stage-w: clamp(250px, 45vw, 380px); }
   :root[data-stage='bar'] { --bar-h: 0px; }
-  .main-nav { left: auto; right: calc(var(--free-right) + 10px + env(safe-area-inset-right, 0px)); width: 360px; }
-  .resume-bar { inset: auto calc(380px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+  .main-nav { left: auto; right: calc(var(--free-right) + 10px); width: min(360px, 100% - var(--free-left) - var(--free-right) - 20px); }
+  .resume-bar { inset: auto calc(var(--free-right) + 380px) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--free-left) + 10px); }
   :root[data-nav-away] .resume-bar { translate: none; }
   .app-frame.has-nav { display: grid; grid-template: auto minmax(0, 1fr) / 0 minmax(0, 1fr) auto; }
   .topbar, .main-layout { grid-column: 2; }
-  .stage.is-open { padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px 12px; }
+  .stage.is-open { padding: 12px; }
   .stage-art { width: 200px; margin: 0 auto; }
+  /* One line for the title and the five keys of a phone: so they stand on the screen without scrolling. */
+  .stage-title { padding: 8px 0 0; }
+  .stage-title .stage-name strong { font: var(--type-song); letter-spacing: 0; -webkit-line-clamp: 1; }
+  .stage-title .stage-name span { font: var(--type-note); }
+  .keys .key--wide { display: none; }
+  .keys .key:not(.key--play) { flex: 0 1 44px; min-width: 0; }
+}
+
+/* A window that is hardly higher than the video (a laptop at 400 %): it moves away with the page. */
+@media (max-width: 559px) and (max-height: 280px) {
+  .stage-back, .stage-video, .stage-title { position: relative; top: 0; }
 }
 
 @media (min-width: 1025px) {
@@ -237,8 +249,8 @@
 .player-facts div { display: flex; justify-content: space-between; gap: 16px; }
 .player-facts dt { color: var(--muted); }
 .player-facts dd { margin: 0; }
-.player-start { display: grid; justify-items: center; gap: 16px; padding: 24px 0; text-align: center; }
-.player-start h2 { font: var(--type-title); }
+.player-start { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; padding: 24px 0; text-align: center; }
+.player-start h2 { font: var(--type-title); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: no-preference) {
   .light.is-playing { animation: breathe 4.5s ease-in-out infinite alternate; transform-origin: 50% 0; }

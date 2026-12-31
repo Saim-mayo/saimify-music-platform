@@ -13,11 +13,11 @@ together. The server has its own page: [docs/ARCHITECTURE.md](../docs/ARCHITECTU
 | `features/<domain>/` | Hooks that load and change the data of a page |
 | `store/` | State that more than one page needs: login, player, likes, the lists of Home, notifications, plan, theme |
 | `api/` | The requests, one file for each part of the server. Only `client.js` knows Axios |
-| `domain/` | Pure functions about a song: its id, its artist, its cover |
+| `domain/` | Pure functions about a song (its id, its artist, its cover), and how long the name of a playlist may be |
 | `components/layout/` | `Navbar`, the first line of a page, and `MainNav`, the navigation |
 | `components/player/` | The player |
 | `components/song/` | A song in a list: row, card, heart, menu, choice of a playlist. Also the head of an album or a playlist |
-| `components/ui/` | Small parts without requests: `Sheet`, `Icon`, `Artwork` (a cover), `BigCover` (a sharp one for big places), `Avatar`, `Light` |
+| `components/ui/` | Small parts without requests: `Sheet`, `Icon`, `Artwork` (a cover), `BigCover` (a sharp one for big places), `YouTubeSign` (it stands at every picture from YouTube), `Avatar`, `Light` |
 | `components/common/` | Guards for routes, messages, fields, the waiting sign, `PageBoundary` |
 | `hooks/`, `utils/` | Behaviour of a page, the light, movements, small functions |
 | `styles/` | The CSS, together with `index.css` |
@@ -126,7 +126,8 @@ The app is a black room. The light in it comes from the cover of the song.
 - `--free-top`, `--free-right`, `--nav-h` and `--bar-h` say how much room the video, the player
   and the navigation take. Everything with a fixed place has to use them.
 - Write for the phone first. The step to the laptop is 1025 px, some parts have one for a tablet
-  at 600 px.
+  at 600 px. The player can stand beside the page and take half of it. So a part that puts things
+  into columns asks for its own width with `@container`, like the library and the billing page.
 - Hover only inside of `@media (hover: hover) and (pointer: fine)`. On a phone it would stay
   after a tap.
 - `styles/styles.test.js` checks the rules that a machine can check.
@@ -138,8 +139,18 @@ The app is a black room. The light in it comes from the cover of the song.
   `<dialog>` of the browser, so the focus, Escape and the Back button of Android work. Do not
   build another overlay, it could lie over the video.
 - `showToast({ message, tone })` and `dispatchErrorToast(error, fallback)` from `utils/toast.js`
-  show a short message above the navigation, for something that just happened. When a page has a
-  problem, the words stay in the page: `.error-banner` with a button to try again, or `.empty`.
+  show a short message above the navigation, for something that just happened. While a sheet is
+  open the message stands in the sheet, because nothing behind it can be pressed. When a page has
+  a problem, the words stay in the page: `.error-banner` with a button to try again, or `.empty`.
+
+## Keyboard and screen reader
+
+- The Tab key follows the document: first line, navigation, page, player. The first stop are two
+  keys that nobody else sees, to the page and to the player (`layout/SkipKeys.jsx`).
+- A button often goes away because it was pressed: a song leaves the queue, a menu shows its next
+  step. `utils/keepFocus.js` watches the whole app and gives the focus to what stands there now.
+  So no list and no menu needs code for it.
+- `<div role="status">` has to be in the page before its text comes, else nobody hears it.
 
 ## Movements
 

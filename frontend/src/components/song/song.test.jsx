@@ -29,7 +29,7 @@ describe('a song on a page', () => {
   beforeEach(() => {
     requests = []
     messages = []
-    answers = { '/likes/user': { songs: [] }, '/playlists/user': { playlists: [{ _id: 'list-1', title: 'Road trip', songs: [] }] }, '/queue/add': { queue: [own, video] } }
+    answers = { '/likes/user': { songs: [] }, '/playlists/user': { playlists: [{ _id: 'list-1', title: 'Road trip', songs: [] }] }, '/playlists/add-song': { playlist: { _id: 'list-1', title: 'Road trip', songs: [own] } }, '/queue/add': { queue: [own, video] } }
     apiClient.defaults.adapter = async (config) => {
       requests.push([config.url, config.data && JSON.parse(config.data)])
       const data = answers[config.url] || {}

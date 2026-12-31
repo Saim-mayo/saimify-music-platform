@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PlayerExtras from '@/components/player/PlayerExtras'
 import { PlaylistChoice } from '@/components/song'
-import { Artwork, PlayPause, Sheet } from '@/components/ui'
+import { Artwork, PlayPause, Sheet, YouTubeSign } from '@/components/ui'
 import { getArtistName } from '@/domain/media'
 import { usePlayerStore } from '@/store'
 
@@ -30,7 +30,7 @@ export default function MusicPlayer() {
           <Artwork key={track._id} item={track} size="large" className="song-cover" />
           <div>
             <h2 dir="auto">{track.title}</h2>
-            <p className="note">{getArtistName(track)}</p>
+            <p className="note"><YouTubeSign source={track.source} />{getArtistName(track)}</p>
           </div>
           <button type="button" className="btn btn-primary" onClick={togglePlay}><PlayPause /> Play</button>
         </section>

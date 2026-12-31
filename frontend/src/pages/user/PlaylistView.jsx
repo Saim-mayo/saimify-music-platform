@@ -3,13 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CollectionHead, CollectionSongs, CollectionWait, SongRow } from '@/components/song'
 import { Icon, Sheet } from '@/components/ui'
 import { getCoverUrl, getTrackId } from '@/domain/media'
+import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import { usePlaylistData } from '@/features/user/usePlaylistData'
 import { useAuthStore, useLikesStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
 import { showToast } from '@/utils/toast'
 
-const SHORTEST_NAME = 2 // the server wants it
-const LONGEST_NAME = 100
 const SHEET_MS = 280 // so long a sheet needs to go away
 
 export default function PlaylistView() {
@@ -47,7 +46,7 @@ export default function PlaylistView() {
 
   return (
     <div className="content-shell">
-      <CollectionHead from={from} coverUrl={playlist.coverUrl || getCoverUrl(songs[0])} by={isLiked || isMine ? '' : playlist.user?.username} songs={songs} count={count} isLiked={isLiked} isSaving={isSaving}>
+      <CollectionHead from={from} coverUrl={playlist.coverUrl || getCoverUrl(songs[0])} source={playlist.coverUrl || isLiked ? null : songs[0]?.source} by={isLiked || isMine ? '' : playlist.user?.username} songs={songs} count={count} isLiked={isLiked} isSaving={isSaving}>
         {isMine ? <PlaylistMenu title={playlist.title} rename={rename} saveCover={saveCover} removePlaylist={removePlaylist} /> : null}
       </CollectionHead>
 

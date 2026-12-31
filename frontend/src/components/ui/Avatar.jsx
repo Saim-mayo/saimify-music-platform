@@ -1,6 +1,5 @@
 import { useState } from 'react'
-
-const initialsOf = (name) => name.split('@')[0].split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('') || '?'
+import { getInitials } from '@/utils/initials'
 
 /** The picture of a user, or the first letters of the name. */
 export default function Avatar({ user, className = '' }) {
@@ -10,7 +9,7 @@ export default function Avatar({ user, className = '' }) {
 
   return (
     <span className={`avatar ${className}`.trim()} aria-hidden="true">
-      {url && url !== failedUrl ? <img src={url} alt="" onError={() => setFailedUrl(url)} /> : initialsOf(name)}
+      {url && url !== failedUrl ? <img src={url} alt="" onError={() => setFailedUrl(url)} /> : getInitials(name.split('@')[0]) || '?'}
     </span>
   )
 }

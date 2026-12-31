@@ -63,10 +63,10 @@ describe('Home', () => {
       expect(play).toHaveBeenLastCalledWith(popular[2], popular, 2)
     })
 
-    it('say that the song comes from YouTube', () => {
+    it('say under every one of them that the song comes from YouTube', () => {
       show({ popular })
 
-      expect(within(deck()).getByRole('img', { name: 'YouTube' })).toBeInTheDocument()
+      expect(within(deck()).getAllByRole('img', { name: 'YouTube' })).toHaveLength(popular.length)
     })
 
     it('change the name, the heart, the play button and the light when somebody swipes', async () => {

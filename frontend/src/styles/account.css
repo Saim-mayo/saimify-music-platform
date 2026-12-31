@@ -36,6 +36,9 @@
 @container (max-width: 460px) {
   .profile-songs .song-row > .key.like { display: none; }
 }
+@container (max-width: 340px) {
+  .profile-songs time { display: none; } /* the name of the singer needs the room */
+}
 
 .profile-form > p { margin: 0; }
 .profile-form > p:not([class]) { font: var(--type-text); }
@@ -44,6 +47,7 @@
 .profile-preview { justify-self: center; width: 168px; height: 168px; border-radius: 50%; object-fit: cover; background: var(--field); }
 
 /* ---- billing ---- */
+.billing { container-type: inline-size; } /* the player can stand beside the page, so its own width counts */
 .billing section > .head { margin-bottom: 8px; }
 .billing .demo-notice { text-align: start; text-wrap: pretty; }
 .billing-message { padding: 12px 16px; border-radius: 14px; font: var(--type-text); color: var(--text); background: var(--card); }
@@ -57,6 +61,7 @@
 /* the plan of today */
 .billing-now { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 14px 16px; border-radius: 18px; background: var(--card); }
 .billing-now h2 { font: var(--type-title); letter-spacing: -0.015em; }
+.billing-now.ghost > * { visibility: hidden; }
 .billing-now .note { display: flex; flex-wrap: wrap; gap: 0 12px; }
 /* Not in the accent colour: a red song would make "active" look like a problem. */
 .billing-status.is-active { color: var(--text); }
@@ -108,7 +113,7 @@
 .payments .billing-history-status--failed { color: var(--text-danger); }
 .payments .billing-history-status--pending { color: var(--text); }
 
-@media (min-width: 600px) {
+@container (min-width: 560px) {
   .billing-ask .btn { flex: none; padding-inline: 18px; }
   .billing-now { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 40px; }
   .billing-facts { grid-area: 1 / 2; gap: 32px; }

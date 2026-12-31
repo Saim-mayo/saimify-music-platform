@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { SongName, SongRow, usePlayAll } from '@/components/song'
-import { Artwork, Icon, PlayPause, Sheet } from '@/components/ui'
+import { Artwork, Icon, PlayPause, Sheet, YouTubeSign } from '@/components/ui'
 import { runtime } from '@/config/runtime'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
+import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import useLibraryData from '@/features/library/useLibraryData'
 import useLocalStorageState from '@/hooks/useLocalStorageState'
 import { useAuthStore } from '@/store'
@@ -12,8 +13,6 @@ import { showToast } from '@/utils/toast'
 
 const LIKED = 'liked' // the liked songs are a playlist too, at /playlists/liked
 const MANY = 8 // a longer list gets a search field
-const SHORTEST_NAME = 2 // the server wants it
-const LONGEST_NAME = 100
 
 const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -233,7 +232,9 @@ function SongKeys({ songs, from, count, children }) {
   )
 }
 
-/** A playlist without a cover of its own shows the one of its first song. */
+// A playlist without a cover of its own shows the one of its first song. That picture can come from YouTube.
+const getCoverSource = ({ _id, coverUrl, songs }) => (_id === LIKED || coverUrl ? null : songs[0]?.source)
+
 function PlaylistCover({ playlist, className }) {
   if (playlist._id === LIKED) return <span className={`artwork liked-cover ${className}`}><Icon name="heart" size={24} /></span>
   return <Artwork item={{ title: playlist.title, coverUrl: playlist.coverUrl || getCoverUrl(playlist.songs[0]) }} size="small" className={className} />
@@ -241,15 +242,13 @@ function PlaylistCover({ playlist, className }) {
 
 /** One playlist in the list. A tap opens it, everything else is behind the three dots. */
 function PlaylistRow({ playlist, onMore }) {
-  const { _id, title, coverUrl, songs } = playlist
-  // The picture of a YouTube song carries the sign of YouTube here too.
-  const source = _id === LIKED || coverUrl ? null : songs[0]?.source
+  const { _id, title, songs } = playlist
 
   return (
     <li className="song-row">
       <Link className="song-hit" to={`/playlists/${_id}`} aria-label={`${title}, ${countSongs(songs.length)}`}>
         <PlaylistCover playlist={playlist} className="song-cover library-cover" />
-        <SongName title={title} note={countSongs(songs.length)} source={source} />
+        <SongName title={title} note={countSongs(songs.length)} source={getCoverSource(playlist)} />
       </Link>
       <button type="button" className="key" onClick={onMore} aria-label={`More for ${title}`} aria-haspopup="dialog"><Icon name="more" size={22} /></button>
     </li>
@@ -281,7 +280,7 @@ function PlaylistMenu({ playlist, near, onDelete, onClose }) {
   const head = isAsking ? <h2 className="collection-question">{question}</h2> : (
     <>
       <PlaylistCover playlist={playlist} className="menu-cover" />
-      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note">{countSongs(songs.length)}</p></div>
+      <div className="menu-song"><h2 dir="auto">{title}</h2><p className="note"><YouTubeSign source={getCoverSource(playlist)} />{countSongs(songs.length)}</p></div>
     </>
   )
 

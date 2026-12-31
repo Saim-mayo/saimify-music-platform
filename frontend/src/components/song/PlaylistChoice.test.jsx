@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError } from 'axios'
 import { apiClient } from '@/api'
+import { useAuthStore } from '@/store'
 import PlaylistChoice from './PlaylistChoice'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
@@ -40,7 +41,14 @@ describe('PlaylistChoice', () => {
     }
   })
 
-  afterEach(() => { apiClient.defaults.adapter = adapter })
+  afterEach(() => {
+    apiClient.defaults.adapter = adapter
+    // Another user: the lists from the last time are forgotten.
+    act(() => {
+      useAuthStore.setState({ user: { _id: 'somebody' } })
+      useAuthStore.setState({ user: null })
+    })
+  })
 
   it('shows which playlists have the song, and how many songs they have', async () => {
     await show()
@@ -116,5 +124,62 @@ describe('PlaylistChoice', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The server is tired')
     expect(playlist('New playlist')).toBeInTheDocument()
+  })
+
+  describe('while the lists are on their way', () => {
+    it('keeps a place for them', async () => {
+      render(<PlaylistChoice songId="my-song" />)
+      expect(screen.getByRole('status', { name: 'Loading your playlists' })).toBeInTheDocument()
+
+      await screen.findByRole('button', { name: /Road trip/ })
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+
+    it('shows the ones from the last time at once, and then the new ones', async () => {
+      const first = render(<PlaylistChoice songId="my-song" />)
+      await screen.findByRole('button', { name: /Road trip/ })
+      first.unmount()
+      answers['/playlists/user'] = { playlists: [gym] }
+
+      render(<PlaylistChoice songId="my-song" />)
+      expect(playlist(/Road trip/)).toBeInTheDocument()
+      expect(screen.queryByRole('status')).toBeNull()
+
+      await act(async () => {})
+      expect(screen.queryByRole('button', { name: /Road trip/ })).toBeNull()
+      expect(playlist(/Gym/)).toBeInTheDocument()
+    })
+
+    it('keeps what was tapped meanwhile, the answer is older', async () => {
+      const first = render(<PlaylistChoice songId="my-song" />)
+      await screen.findByRole('button', { name: /Road trip/ })
+      first.unmount()
+      const { adapter: answerAtOnce } = apiClient.defaults
+      let arrive
+      apiClient.defaults.adapter = async (config) => {
+        const answer = await answerAtOnce(config)
+        if (config.url === '/playlists/user') await new Promise((resolve) => { arrive = resolve })
+        return answer
+      }
+
+      render(<PlaylistChoice songId="my-song" />)
+      await press(/Road trip/)
+      await act(async () => arrive())
+
+      expect(playlist(/Road trip/)).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getAllByRole('button', { name: /Road trip|Gym/ })).toHaveLength(2)
+    })
+
+    it('never shows the lists of somebody else', async () => {
+      const first = render(<PlaylistChoice songId="my-song" />)
+      await screen.findByRole('button', { name: /Road trip/ })
+      first.unmount()
+
+      act(() => useAuthStore.setState({ user: { _id: 'sana' } }))
+      render(<PlaylistChoice songId="my-song" />)
+
+      expect(screen.queryByRole('button', { name: /Road trip/ })).toBeNull()
+      await act(async () => {})
+    })
   })
 })

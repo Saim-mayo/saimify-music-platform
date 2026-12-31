@@ -24,7 +24,6 @@ img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: v
 .song-name { display: grid; gap: 2px; min-width: 0; }
 .song-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--type-song); overflow-wrap: anywhere; }
 .song-name small { overflow: hidden; font: var(--type-note); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
-.song-name .youtube-sign { margin-right: 6px; vertical-align: -2px; }
 .is-now .song-name strong { color: var(--glow); }
 
 /* three bars beside the song that plays */
@@ -37,7 +36,7 @@ img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: v
 @keyframes dance { from { transform: scaleY(0.22); } to { transform: scaleY(1); } }
 
 /* ---- a list ---- */
-.song-list > h2 { padding: 8px 0 6px; font: var(--type-head); letter-spacing: -0.01em; }
+.song-list > h2 { padding: 8px 0 6px; font: var(--type-head); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .song-list ul, ul.song-list { margin: 0; padding: 0; list-style: none; }
 .song-row { display: flex; align-items: center; gap: 4px; margin-right: -10px; }
 .song-row .song-hit { display: flex; align-items: center; gap: 12px; padding: 5px 0; }
@@ -78,6 +77,7 @@ img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: v
 .menu-song { flex: 1; min-width: 0; }
 .menu-song h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--type-song); }
 .menu-item > .menu-plus { flex: none; display: grid; place-items: center; width: 71px; height: 40px; border-radius: 7px; background: var(--field); }
+.menu .ghost-row { height: 40px; margin: 6px 12px; border-radius: 7px; }
 .sheet-step { animation: come 240ms var(--motion-ease) backwards; }
 .sheet-form--line { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 20px 12px; }
 .queue-sheet { padding: 0 20px; --side: 20px; }
