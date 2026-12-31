@@ -22,13 +22,13 @@ export const groupByGenre = (songs = []) => {
 }
 
 /**
- * The songs that artists have uploaded come after the first four kinds, with their albums. They can
- * do what a video of YouTube must not: play on in the background.
+ * The songs that artists have uploaded come second, with their albums. They can do what a video of
+ * YouTube must not: play on in the background. Further back they were outside the screen of a phone.
  */
 export const withOwnSongs = (kinds, songs = [], albums = []) => {
   if (!songs.length) return kinds
   const own = { name: 'Background play', note: 'These songs play on when the screen is off or another app is open.', songs, albums }
-  return [...kinds.slice(0, 4), own, ...kinds.slice(4)]
+  return [...kinds.slice(0, 1), own, ...kinds.slice(1)]
 }
 
 /**
