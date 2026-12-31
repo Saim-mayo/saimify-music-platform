@@ -148,7 +148,7 @@ describe('Artist Studio', () => {
 
   it('keeps everything of a demo private, and says so instead of a choice', async () => {
     useAuthStore.setState({ user: { _id: 'demo-1', username: 'demo_1', isDemo: true } })
-    const note = /only you can see it, and it is deleted after a day/
+    const note = /only you can see it, and it is deleted with the demo account/
     await show({ 'GET /music/my-songs': { songs: [{ ...songs[0], visibility: 'private' }] }, 'POST /music/upload': {}, 'POST /music/album': {} })
 
     await press('Upload song')

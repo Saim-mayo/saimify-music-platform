@@ -79,7 +79,7 @@ export function Visibility({ kind, value, onChange }) {
   const note = useId()
 
   // Anybody can start the demo and upload anything, so the server shows it to nobody else.
-  if (isDemo) return <p className="note">Demo: only you can see it, and it is deleted after a day.</p>
+  if (isDemo) return <p className="note">Demo: only you can see it, and it is deleted with the demo account.</p>
   return (
     <>
       <label className="field">

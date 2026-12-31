@@ -311,7 +311,7 @@ const BillingPage = () => {
     <div className="content-shell billing">
       <p className="demo-notice">
         {isDemo
-          ? `Your demo account has the ${currentPlanName} plan for a day, without a payment. To try the checkout, create a free account.`
+          ? `Your demo account has the ${currentPlanName} plan for 7 days, without a payment. To try the checkout, create a free account.`
           : 'Payments run in test mode, no real money is taken. Pay with the card number 4242 4242 4242 4242, any future date and any CVC.'}
       </p>
       {message ? <p className="billing-message" role="status">{message}</p> : null}

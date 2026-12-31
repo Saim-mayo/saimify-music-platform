@@ -184,7 +184,7 @@ describe('BillingPage', () => {
   it('has nothing to pay in the demo', async () => {
     await show({ user: { isDemo: true }, subscription: { plan: 'max', status: 'active', billingInterval: 'monthly', stripeSubscriptionId: null, expiresAt: '2027-01-01T12:00:00.000Z' } })
 
-    expect(screen.getByText(/Your demo account has the Max plan for a day, without a payment/)).toBeInTheDocument()
+    expect(screen.getByText(/Your demo account has the Max plan for 7 days, without a payment/)).toBeInTheDocument()
     expect(planOf('Max')).toHaveTextContent('Current')
     expect(screen.getAllByText(/Ends/)[0]).toBeInTheDocument()
     for (const name of ['Choose plan', 'Upgrade', 'Open billing portal', 'Cancel subscription']) {

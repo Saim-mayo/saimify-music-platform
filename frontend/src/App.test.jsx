@@ -6,6 +6,7 @@ import App from './App'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {}, subscribeToWake: () => () => {}, isServerWaking: () => false }))
 
+const HOUR_MS = 60 * 60 * 1000
 const sam = { _id: 'sam', username: 'sam', role: 'user' }
 
 describe('App', () => {
@@ -49,5 +50,12 @@ describe('App', () => {
   it('names the page in the tab of the browser', async () => {
     await open('/library')
     expect(document.title).toBe('Your library - Saimify')
+  })
+
+  it('reminds a visitor of the demo on the next day', async () => {
+    const since = Date.now() - 26 * HOUR_MS
+    await open('/library', { ...sam, isDemo: true, createdAt: new Date(since).toISOString(), demoEndsAt: new Date(since + 7 * 24 * HOUR_MS).toISOString() })
+
+    expect(screen.getByRole('dialog', { name: /^Your demo ends in \d days$/ })).toBeInTheDocument()
   })
 })
