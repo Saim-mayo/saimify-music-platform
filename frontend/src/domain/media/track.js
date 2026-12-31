@@ -17,6 +17,14 @@ export const getArtistName = (track) => {
 
 export const getCoverUrl = (track) => track?.coverUrl || track?.thumbnail || ''
 
+// A file that somebody has chosen from the own device. Our server knows nothing about it: no like, no playlist, no count.
+export const isLocalTrack = (track) => track?.source === 'local'
+
+const getStreamUrl = (song, id) => {
+  if (isLocalTrack(song)) return song.fileUrl
+  return song.source === 'youtube' && song.youtubeId ? `youtube:${song.youtubeId}` : buildStreamUrl(id)
+}
+
 export const normalizeTrack = (track) => {
   if (!track) return null
   const song = track.song || track
@@ -26,6 +34,6 @@ export const normalizeTrack = (track) => {
     _id: id,
     title: song.title || 'Untitled track',
     artistName: getArtistName(song),
-    streamUrl: song.source === 'youtube' && song.youtubeId ? `youtube:${song.youtubeId}` : buildStreamUrl(id),
+    streamUrl: getStreamUrl(song, id),
   }
 }

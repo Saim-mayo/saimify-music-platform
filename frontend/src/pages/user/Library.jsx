@@ -5,13 +5,15 @@ import { Artwork, Icon, PlayPause, Sheet, YouTubeSign } from '@/components/ui'
 import { runtime } from '@/config/runtime'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
 import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
+import MyFiles, { AddFiles, FileMenu } from './MyFiles'
 import useLibraryData from '@/features/library/useLibraryData'
 import useLocalStorageState from '@/hooks/useLocalStorageState'
-import { useAuthStore } from '@/store'
+import { useAuthStore, useLocalSongsStore } from '@/store'
 import { isArtistApproved } from '@/utils/authValidation'
 import { hasWords } from '@/utils/findWords'
 import { showToast } from '@/utils/toast'
 
+const FILES = 'files' // songs that lie on this device only
 const LIKED = 'liked' // the liked songs are a playlist too, at /playlists/liked
 const MANY = 8 // a longer list gets a search field
 
@@ -30,6 +32,7 @@ export default function Library() {
   const user = useAuthStore((state) => state.user)
   const isArtist = isArtistApproved(user)
   const { playlists, liked, songs, error, reload, createPlaylist, deletePlaylist } = useLibraryData({ isArtist })
+  const files = useLocalSongsStore((state) => state.songs)
   const [params, setParams] = useSearchParams()
   const navigationType = useNavigationType()
   const [text, setText] = useState('')
@@ -43,10 +46,12 @@ export default function Library() {
     // Both come together, so no row moves down. When the likes fail, the playlists are still there.
     { id: 'playlists', name: 'Playlists', list: playlists && (liked || error) ? [...likedRow, ...playlists] : undefined },
     { id: LIKED, name: 'Liked songs', list: liked, type: 'playlist' },
+    { id: FILES, name: 'My files', list: files, type: 'files' },
     ...(isArtist ? [{ id: 'songs', name: 'Your songs', list: songs, type: 'artist' }] : []),
   ]
   const view = views.find(({ id }) => id === params.get('show')) || views[0]
   const isPlaylists = view.id === 'playlists'
+  const isFiles = view.id === FILES
   const from = { type: view.type, id: view.id, label: view.name } // the liked songs: the same as on their own page
   const all = view.list
 
@@ -89,7 +94,9 @@ export default function Library() {
         </div>
       ) : null}
 
-      {!all && !error ? <LibraryGhost isPlaylists={isPlaylists} /> : null}
+      {isFiles ? <MyFiles /> : null}
+
+      {!all && (!error || isFiles) ? <LibraryGhost isPlaylists={isPlaylists} /> : null}
 
       {all ? (
         // A tap on a chip lets the new list come in. On the way back it is simply there.
@@ -97,6 +104,7 @@ export default function Library() {
           {!isPlaylists && all.length ? (
             <SongKeys songs={shown} from={from} count={words ? `${shown.length} of ${countSongs(all.length)}` : countSongs(all.length)}>
               {view.id === 'songs' ? <Link className="chip library-studio" to="/artist">Artist Studio</Link> : null}
+              {isFiles ? <AddFiles className="chip library-studio" /> : null}
             </SongKeys>
           ) : null}
 
@@ -108,7 +116,7 @@ export default function Library() {
             </ul>
           ) : (
             <ul className="song-list library-songs" aria-label={view.name}>
-              {shown.map((song) => <SongRow key={getTrackId(song)} song={song} songs={shown} from={from} />)}
+              {shown.map((song) => <SongRow key={getTrackId(song)} song={song} songs={shown} from={from}>{isFiles ? (leave) => <FileMenu song={song} leave={leave} /> : null}</SongRow>)}
             </ul>
           )}
 
@@ -151,6 +159,16 @@ function NothingHere({ view, words, onNew }) {
         <h2>No playlists yet</h2>
         <p>Put the songs for a trip or a wedding into one list.</p>
         <button type="button" className="btn btn-primary" onClick={onNew}>New playlist</button>
+      </div>
+    )
+  }
+
+  if (view === FILES) {
+    return (
+      <div className="empty">
+        <h2>Play the songs on your phone</h2>
+        <p>Choose MP3 or M4A files that you own. They go on when the screen is off.</p>
+        <AddFiles className="btn btn-primary" />
       </div>
     )
   }

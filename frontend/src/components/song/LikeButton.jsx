@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from '@/components/ui'
-import { getTrackId } from '@/domain/media'
+import { getTrackId, isLocalTrack } from '@/domain/media'
 import { useLikesStore } from '@/store'
 import { DRAWER, isCalm } from '@/utils/motion'
 
@@ -12,6 +12,8 @@ export default function LikeButton({ song }) {
   const heart = useRef(null)
 
   useEffect(() => { load() }, [load])
+
+  if (isLocalTrack(song)) return null
 
   const press = () => {
     if (!isLiked && !isCalm()) {

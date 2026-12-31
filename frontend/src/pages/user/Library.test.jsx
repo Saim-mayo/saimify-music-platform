@@ -3,7 +3,7 @@ import { AxiosError } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
-import { useAuthStore, useLikesStore, usePlayerStore } from '@/store'
+import { useAuthStore, useLikesStore, useLocalSongsStore, usePlayerStore } from '@/store'
 import Library from './Library'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
@@ -704,6 +704,44 @@ describe('Library', () => {
 
       expect(screen.getByRole('heading', { name: 'No songs of yours yet' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Open Artist Studio' })).toHaveAttribute('href', '/artist')
+    })
+  })
+
+  describe('My files', () => {
+    const { load, add, remove } = useLocalSongsStore.getState()
+    const file = { _id: 'local:1', source: 'local', title: 'Aadat', artistName: 'Atif Aslam', file: { id: 1 }, fileUrl: 'blob:x' }
+    const list = (songsHere) => act(() => useLocalSongsStore.setState({ load: async () => {}, songs: songsHere }))
+    afterEach(() => { act(() => useLocalSongsStore.setState({ load, add, remove, songs: undefined, owner: '' })) })
+
+    it('shows how to begin, and tells what became of the chosen files', async () => {
+      list([])
+      const adding = vi.fn().mockResolvedValue({ added: 2, twice: 1, refused: 0, isFull: false })
+      useLocalSongsStore.setState({ add: adding })
+      await show()
+      await press('My files')
+      expect(address()).toBe('/library?show=files')
+      expect(screen.getByRole('heading', { name: 'Play the songs on your phone' })).toBeInTheDocument()
+
+      const chosen = new File(['x'], 'one.mp3', { type: 'audio/mpeg' })
+      fireEvent.change(screen.getByLabelText('Songs from this device'), { target: { files: [chosen] } })
+      await settle()
+
+      expect(adding).toHaveBeenCalledWith([chosen])
+      expect(messages).toEqual(['2 songs added. 1 song was here already.'])
+    })
+
+    it('offers only what works without the server', async () => {
+      list([file])
+      const removing = vi.fn().mockResolvedValue()
+      useLocalSongsStore.setState({ remove: removing })
+      await show('/library?show=files')
+
+      expect(titles('My files')).toEqual(['Aadat'])
+      expect(button('Add to library')).toBeNull()
+      await press('More for Aadat')
+      expect(within(sheet()).queryByText('Add to playlist')).toBeNull()
+      await pressInSheet('Remove from My files')
+      expect(removing).toHaveBeenCalledWith(file)
     })
   })
 })

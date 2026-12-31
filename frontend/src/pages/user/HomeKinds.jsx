@@ -28,7 +28,7 @@ export default function HomeKinds({ kinds }) {
         ))}
       </div>
       <div className="kinds-songs" key={kind.name}>
-        {note ? <p className="note">{note}</p> : null}
+        {note ? <p className="note">{note} <Link to="/library?show=files">Add your own files</Link></p> : null}
         <ul className="song-strip" aria-label={kind.name}>
           {(isLong ? songs.slice(0, FIRST_SONGS) : songs).map((song) => <SongRow key={getTrackId(song)} song={song} songs={songs} />)}
           {isLong ? <li className="kinds-all"><Link className="btn btn-ghost" to={address}>All {songs.length} {kind.name} songs</Link></li> : null}
