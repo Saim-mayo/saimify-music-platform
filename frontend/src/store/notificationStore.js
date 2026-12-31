@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { getNotifications, getUnreadCount, markAllNotificationsAsRead, markNotificationAsRead } from '@/api'
 import { pagination } from '@/config/pagination'
-import { useAuthStore } from './authStore'
+import { onUserChange } from './authStore'
 
 const EMPTY = { items: [], unreadCount: 0, loading: false, error: '', page: 1, totalPages: 1, limit: pagination.notificationPageSize }
 
@@ -95,6 +95,4 @@ export const useNotificationStore = create((set, get) => ({
 }))
 
 // The messages belong to one user.
-useAuthStore.subscribe((now, before) => {
-  if (now.user?._id !== before.user?._id) useNotificationStore.setState(EMPTY)
-})
+onUserChange(() => useNotificationStore.setState(EMPTY))

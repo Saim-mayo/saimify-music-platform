@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
+import { FakeAudio, nextTick } from '@/test/fakeAudio'
 import { createMediaElement } from './mediaElement'
 import { usePlayerStore } from './playerStore'
 import { YouTubeMedia } from './youtubeMedia'
@@ -9,71 +10,6 @@ vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
 const song = (n) => ({ _id: `688219d7e7af17ff2a2ee95${n}`, title: `Song ${n}` })
 const video = (n) => ({ ...song(n), source: 'youtube', youtubeId: `video-id-0${n}` })
 const urlOf = (track) => `/api/music/stream/${track._id}`
-
-const nextTick = () => new Promise((resolve) => setTimeout(resolve))
-
-// An <audio> element that does what browsers do, without a sound. Time only moves when a test says so.
-class FakeAudio extends EventTarget {
-  static all = []
-
-  src = ''
-  currentTime = 0
-  duration = NaN
-  paused = true
-  readyState = 0
-  error = null
-  volume = 1
-  muted = false
-  isRefused = false
-  loads = 0
-
-  constructor() {
-    super()
-    FakeAudio.all.push(this)
-  }
-
-  cloneNode() { return new FakeAudio() }
-  emit(type) { this.dispatchEvent(new Event(type)) }
-
-  removeAttribute(name) { if (name === 'src') this.src = '' }
-
-  load() {
-    this.loads += 1
-    this.error = null
-    this.currentTime = 0
-    this.paused = true
-    this.readyState = this.src ? 4 : 0
-    this.duration = this.src ? 100 : NaN
-  }
-
-  async play() {
-    if (this.isRefused) throw Object.assign(new Error('no tap'), { name: 'NotAllowedError' })
-    this.paused = false
-    await nextTick()
-    this.emit('play')
-    if (this.readyState >= 3) this.emit('playing')
-  }
-
-  pause() {
-    if (this.paused) return
-    this.paused = true
-    setTimeout(() => this.emit('pause'))
-  }
-
-  // The song has played until here.
-  playedTo(seconds) {
-    this.currentTime = seconds
-    this.emit('timeupdate')
-  }
-
-  // What a browser does at the end of a song.
-  end() {
-    this.currentTime = this.duration
-    this.paused = true
-    this.emit('pause')
-    this.emit('ended')
-  }
-}
 
 describe('music while nobody looks', () => {
   const { adapter } = apiClient.defaults

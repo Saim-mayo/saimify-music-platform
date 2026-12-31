@@ -10,6 +10,7 @@ import {
   resumeSubscription,
 } from '@/api'
 import { getMyFeatures } from '@/api'
+import { onUserChange } from './authStore'
 
 export const useSubscriptionStore = create((set) => ({
   plans: [],
@@ -134,3 +135,6 @@ export const useSubscriptionStore = create((set) => ({
     set({ subscription })
   },
 }))
+
+// The plan and the payments belong to one user.
+onUserChange(() => useSubscriptionStore.setState(useSubscriptionStore.getInitialState(), true))

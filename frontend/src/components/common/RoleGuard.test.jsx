@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/store'
@@ -30,5 +30,24 @@ describe('RoleGuard', () => {
     expect(screen.queryByText('The secret page')).toBeNull()
     expect(screen.getByRole('heading')).toBeInTheDocument()
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
+  })
+
+  it('keeps what was typed when the login is renewed meanwhile, every few minutes', () => {
+    const artist = { role: 'artist', artistVerification: { status: 'approved' } }
+    useAuthStore.setState({ user: artist, loading: false })
+    render(<MemoryRouter><RoleGuard requireArtistApproval><input aria-label="Title" /></RoleGuard></MemoryRouter>)
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My song' } })
+
+    act(() => useAuthStore.setState({ loading: true }))
+    act(() => useAuthStore.setState({ user: { ...artist }, loading: false }))
+
+    expect(screen.getByLabelText('Title')).toHaveValue('My song')
+  })
+
+  it('waits while nobody knows yet who it is', () => {
+    useAuthStore.setState({ user: null, loading: true })
+    render(<MemoryRouter><RoleGuard allow={['admin']}><p>The secret page</p></RoleGuard></MemoryRouter>)
+
+    expect(screen.getByText('Loading your access…')).toBeInTheDocument()
   })
 })

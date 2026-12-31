@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { getAllAlbums, getApiErrorMessage, getHistory, getTrending, getVideoSongs, unwrapCollection } from '@/api'
-import { useAuthStore } from './authStore'
+import { onUserChange, useAuthStore } from './authStore'
 
 const readHistory = (data) => unwrapCollection(data, ['history']).map((entry) => entry?.song || entry)
 
@@ -51,6 +51,4 @@ export const useHomeStore = create((set, get) => ({
 }))
 
 // Another user has another Home.
-useAuthStore.subscribe((now, before) => {
-  if (now.user?._id !== before.user?._id) useHomeStore.setState(useHomeStore.getInitialState(), true)
-})
+onUserChange(() => useHomeStore.setState(useHomeStore.getInitialState(), true))

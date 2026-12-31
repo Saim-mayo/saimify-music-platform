@@ -305,8 +305,8 @@ describe('Player', () => {
 
       fireEvent.click(within(bar()).getByRole('button', { name: 'Close player' }))
 
-      await vi.waitFor(() => expect(bar()).toBeNull())
-      expect(requests).toContain('delete /queue/clear')
+      expect(bar()).toBeNull()
+      await vi.waitFor(() => expect(requests).toContain('delete /queue/clear'))
     })
 
     it('has no small bar on the page of the player, which has its own play button', async () => {

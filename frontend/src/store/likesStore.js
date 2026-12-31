@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { getMyLikedSongs, likeSong, unlikeSong, unwrapCollection } from '@/api'
 import { getTrackId } from '@/domain/media'
 import { showToast } from '@/utils/toast'
-import { useAuthStore } from './authStore'
+import { onUserChange, useAuthStore } from './authStore'
 
 let loading = null
 // What was tapped while the list was on its way is newer than the list.
 const tapped = new Map()
+// The last request of a song. The next one waits for it: two quick taps could arrive in the wrong order.
+const requests = new Map()
 
 const getUserId = () => useAuthStore.getState().user?._id
 
@@ -50,11 +52,14 @@ export const useLikesStore = create((set, get) => ({
     }
 
     show(!isLiked)
+    const send = () => (isLiked ? unlikeSong : likeSong)({ songId })
+    const request = (requests.get(songId) ?? Promise.resolve()).then(send, send)
+    requests.set(songId, request)
     try {
-      await (isLiked ? unlikeSong : likeSong)({ songId })
+      await request
     } catch (error) {
-      // 409: another window was faster, so it already is what the user wants.
-      if (error?.response?.status === 409) return
+      // 409: another window was faster, so it already is what the user wants. And a later tap has its own answer.
+      if (error?.response?.status === 409 || requests.get(songId) !== request) return
       show(isLiked)
       showToast({ message: 'Unable to update your like right now.', tone: 'error' })
     }
@@ -62,9 +67,9 @@ export const useLikesStore = create((set, get) => ({
 }))
 
 // Another user has other likes.
-useAuthStore.subscribe((now, before) => {
-  if (now.user?._id === before.user?._id) return
+onUserChange(() => {
   loading = null
   tapped.clear()
+  requests.clear()
   useLikesStore.setState({ ids: new Set() })
 })

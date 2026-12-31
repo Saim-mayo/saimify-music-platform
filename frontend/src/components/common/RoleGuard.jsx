@@ -34,8 +34,8 @@ export default function RoleGuard({
   const user = useAuthStore((state) => state.user)
   const loading = useAuthStore((state) => state.loading)
 
-  if (loading) return <LoadingSpinner label="Loading your access…" />
-  if (!user) return <Navigate to="/login" replace />
+  // Only while nobody is known. The login is renewed every few minutes, and a form in here would lose what was typed.
+  if (!user) return loading ? <LoadingSpinner label="Loading your access…" /> : <Navigate to="/login" replace />
 
   if (user.isBanned) {
     return <Closed title="Your account has been suspended" text="You cannot open this page." />
