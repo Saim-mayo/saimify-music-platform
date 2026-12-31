@@ -10,6 +10,8 @@ const { uploadFile } = require('./storage.service');
 
 const { getPlanFeatures } = require('../utils/accessControl');
 
+const { toDemoName } = require('../utils/demoName');
+
 const Download = require('../models/download.model');
 
 
@@ -76,8 +78,11 @@ const updateMyProfileService = async (
 
    if (data.username) {
 
-      const username =
-         data.username.trim();
+      const username = user.isDemo
+
+         ? toDemoName(data.username.trim())
+
+         : data.username.trim();
 
       const existingUser =
          await userModel.findOne({

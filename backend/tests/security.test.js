@@ -267,6 +267,29 @@ describe('Private songs and albums stay private', () => {
       }
    });
 
+   it('shows a song that has become private in the history only to its artist', async () => {
+      const artist = await createAuthedUser({ role: 'artist' });
+      const listener = await createAuthedUser();
+      const songs = [
+         await createSong(artist.user._id, { title: 'First Track' }),
+         await createSong(artist.user._id, { title: 'Second Track' })
+      ];
+      for (const { cookie } of [artist, listener]) {
+         for (const { _id } of songs) await request(app).post(`/api/music/play/${_id}`).set('Cookie', [cookie]).expect(200);
+      }
+      const titles = async ({ cookie }) => {
+         const res = await request(app).get('/api/music/history').set('Cookie', [cookie]).expect(200);
+         return res.body.history.map(({ song }) => song.title);
+      };
+
+      await Music.updateOne({ _id: songs[1]._id }, { title: 'Secret Track', visibility: 'private' });
+      expect(await titles(listener)).toEqual(['First Track']);
+      expect(await titles(artist)).toEqual(['Secret Track', 'First Track']);
+
+      await Music.updateOne({ _id: songs[1]._id }, { visibility: 'public' });
+      expect(await titles(listener)).toEqual(['Secret Track', 'First Track']);
+   });
+
    it('names a private album in the history only for its artist', async () => {
       const artist = await createAuthedUser({ role: 'artist' });
       const listener = await createAuthedUser();

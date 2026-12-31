@@ -82,6 +82,18 @@ describe('Users API', () => {
       expect(await User.findById(user._id)).toMatchObject({ username: 'zoe' });
    });
 
+   it('begins every name of a demo account with "demo_", so it takes none from real people', async () => {
+      const { cookie } = await createAuthedUser({ username: 'demo_1a2b3c4d', isDemo: true });
+      const save = async (body) => (
+         (await request(app).patch('/api/users/me').set('Cookie', [cookie]).send(body).expect(200)).body.updated
+      );
+
+      expect(await save({ username: ' bob ' })).toMatchObject({ username: 'demo_bob' });
+      // The form sends the name with every new bio.
+      expect(await save({ username: 'demo_bob', bio: 'New bio' })).toMatchObject({ username: 'demo_bob', bio: 'New bio' });
+      expect(await save({ username: 'a'.repeat(20) })).toMatchObject({ username: `demo_${'a'.repeat(15)}` });
+   });
+
    it('rejects a duplicate username when updating profile', async () => {
       await createAuthedUser({ username: 'existing', email: 'existing@example.com' });
       const { cookie } = await createAuthedUser({ username: 'owner', email: 'owner@example.com' });

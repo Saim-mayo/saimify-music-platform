@@ -60,14 +60,20 @@ const createSongService = async ({ title, file, userId, cover, status = 'active'
 
    const normalizedGenre = normalizeGenre(genre);
 
+   const hasCover = Boolean(cover && cover.buffer);
+
    // Pass the raw Buffer.
-   const result = await uploadFile(file.buffer, file.originalname, 'songs', { ownerId: userId, isPrivate: true });
+   const result = await uploadFile(file.buffer, file.originalname, 'songs', {
+      ownerId: userId,
+      isPrivate: true,
+      ...(hasCover && { places: 2 })
+   });
 
    if (!result || !result.filePath) {
       throw new AppError('File upload failed', 500);
    }
 
-   const coverPayload = cover && cover.buffer ? await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId }) : null
+   const coverPayload = hasCover ? await uploadFile(cover.buffer, cover.originalname, 'covers', { ownerId: userId, places: 0 }) : null
 
    return await musicModel.create({
       fileId: result.fileId,
@@ -597,6 +603,7 @@ const getUserHistoryService = async (userId) => {
       .limit(50)
       .populate({
          path: 'song',
+         match: visibleTo(userId),
          select: `${musicModel.CARD_FIELDS} duration`,
          populate: { path: 'artist', select: 'username avatar' }
       });

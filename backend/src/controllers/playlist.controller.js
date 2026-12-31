@@ -101,7 +101,8 @@ const updatePlaylist = asyncHandler(async (req, res) => {
       playlistId: req.params.playlistId,
       userId: req.user.userId,
       title: req.body.title,
-      cover: coverFile
+      cover: coverFile,
+      makePrivate: req.user.isDemo
    });
 
    return res.status(200).json({

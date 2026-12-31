@@ -13,7 +13,6 @@ const { keepDemoPrivate } = require('../middlewares/demo.middleware');
 const {
    streamLimiter,
    uploadLimiter,
-   demoUploadLimiter,
    searchLimiter
 } = require("../middlewares/rateLimit.middleware");
 
@@ -345,7 +344,6 @@ router.post(
    validateAudioFile,
    createSongValidation,
    validate,
-   demoUploadLimiter,
    musicController.createSong
 );
 
@@ -384,7 +382,6 @@ router.post(
    keepDemoPrivate,
    createAlbumValidation,
    validate,
-   demoUploadLimiter,
    musicController.createAlbum
 );
 
@@ -398,7 +395,6 @@ router.patch(
    keepDemoPrivate,
    updateSongValidation,
    validate,
-   demoUploadLimiter,
    musicController.updateSong
 );
 
@@ -420,7 +416,6 @@ router.patch(
    keepDemoPrivate,
    updateAlbumValidation,
    validate,
-   demoUploadLimiter,
    musicController.updateAlbum
 );
 

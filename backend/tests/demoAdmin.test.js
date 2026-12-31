@@ -205,8 +205,7 @@ describe('the invented people', () => {
       expect(pagination).toEqual({ totalItems: 12, currentPage: 1, totalPages: 1 });
       users.forEach((user) => {
          expect(shapeOf(user)).toEqual(shapeOf(realUsers[0]));
-         expect(user.username).toMatch(/^[a-z0-9._-]{3,20}$/);
-         expect(user.email).toBe(`${user.username}@example.com`);
+         expect(user.email).toBe(`${user.username.toLowerCase().replaceAll(' ', '.')}@example.com`);
       });
 
       const joined = users.map(({ createdAt }) => Math.round((Date.now() - new Date(createdAt)) / DAY_MS));
@@ -219,17 +218,33 @@ describe('the invented people', () => {
       expect(users.filter(({ isBanned }) => isBanned)).toHaveLength(1);
    });
 
+   it('have names that no real person can get', async () => {
+      const { users } = await getUsers();
+      const { cookie } = await createAuthedUser();
+
+      for (const { username } of users) {
+         const signUp = await request(app).post('/api/auth/register')
+            .send({ username, email: 'new@private.test', password: 'Password123!' });
+         const rename = await request(app).patch('/api/users/me').set('Cookie', [cookie]).send({ username });
+
+         expect({ username, signUp: signUp.status, rename: rename.status }).toEqual({ username, signUp: 400, rename: 400 });
+         // The names from Google can hold other letters, but passport.js takes out every space.
+         expect(username).toContain(' ');
+      }
+   });
+
    it('can be searched and filtered', async () => {
       const names = async (query) => (await getUsers(query)).users.map(({ username }) => username);
 
-      expect(await names('?search=%20AYESHA%20')).toEqual(['ayesha_khan']);
-      expect(await names('?search=carlos_vega@example')).toEqual(['carlos_vega']);
+      expect(await names('?search=%20AYESHA%20')).toEqual(['Ayesha Khan']);
+      expect(await names('?search=ayesha%20kh')).toEqual(['Ayesha Khan']);
+      expect(await names('?search=carlos.vega@example')).toEqual(['Carlos Vega']);
       expect(await names('?search=realfriend')).toEqual([]);
       expect(await names('?search=.*')).toEqual([]);
-      expect(await names('?role=admin')).toEqual(['sana_admin']);
-      expect(await names('?isBanned=true')).toEqual(['music_deals_99']);
+      expect(await names('?role=admin')).toEqual(['Sana Admin']);
+      expect(await names('?isBanned=true')).toEqual(['Music Deals 99']);
       expect(await names('?isBanned=false')).toHaveLength(11);
-      expect(await names('?role=artist&isBanned=false&search=khan')).toEqual(['ayesha_khan']);
+      expect(await names('?role=artist&isBanned=false&search=khan')).toEqual(['Ayesha Khan']);
       // The page sends all fields, also the empty ones.
       expect(await names('?page=1&limit=20&search=&role=&isBanned=')).toHaveLength(12);
    });
@@ -298,7 +313,7 @@ describe('the invented people', () => {
 
          expect(Object.keys(shapeOf(log))).toEqual(Object.keys(shapeOf(realLogs[0])));
          expect(AdminActionLog.schema.path('action').enumValues).toContain(log.action);
-         expect(log).toMatchObject({ adminUsername: 'sana_admin', targetUsername: target.username });
+         expect(log).toMatchObject({ adminUsername: 'Sana Admin', targetUsername: target.username });
          expect(log.createdAt > target.createdAt).toBe(true);
          if (index) expect(log.createdAt < logs[index - 1].createdAt).toBe(true);
       });
@@ -390,7 +405,7 @@ describe('the catalogue for a demo account', () => {
 
       const search = async (query) => titlesOf((await call('get', `/playlists?${query}`, demo)).body.playlists);
       expect(await search('search=RAIN')).toEqual(['Songs for the rain']);
-      expect(await search('search=emmawilson')).toEqual(['Late night drive']);
+      expect(await search('search=emma%20wilson')).toEqual(['Late night drive']);
       expect(await search('search=mixtape')).toEqual([]);
       expect(await search('limit=2&page=2')).toEqual(['Family wedding']);
    });

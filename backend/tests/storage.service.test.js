@@ -1,3 +1,5 @@
+const http = require('http');
+
 const mockUpload = jest.fn();
 const mockDeleteFolder = jest.fn();
 const mockListFolders = jest.fn();
@@ -19,7 +21,11 @@ jest.mock('../src/config/env', () => ({
    IMAGE_KIT_URL_ENDPOINT: 'https://ik.example.com/my-id'
 }));
 
-const { NotFoundError, APIConnectionTimeoutError } = jest.requireActual('@imagekit/nodejs');
+// It counts in the database, and there is none here. See demo.test.js.
+jest.mock('../src/services/demoRoom.service', () => ({ takeDemoRoom: jest.fn(), giveDemoRoomBack: jest.fn() }));
+
+const ImageKit = jest.requireActual('@imagekit/nodejs');
+const { NotFoundError, APIConnectionTimeoutError } = ImageKit;
 const { fileTypeFromBuffer } = require('file-type');
 const User = require('../src/models/user.model');
 
@@ -129,7 +135,7 @@ describe('storage.service', () => {
          await expect(listDemoFolders()).resolves.toBe(folders);
          expect(mockListFolders).toHaveBeenCalledWith(
             { type: 'folder', path: '/demo', sort: 'ASC_CREATED', limit: 100 },
-            { timeout: 5000, maxRetries: 0 }
+            { maxRetries: 0, signal: expect.any(AbortSignal) }
          );
       });
 
@@ -139,8 +145,29 @@ describe('storage.service', () => {
          expect(mockDeleteFolder).toHaveBeenCalledTimes(1);
          expect(mockDeleteFolder).toHaveBeenCalledWith(
             { folderPath: '/demo/demo-user' },
-            { timeout: 5000, maxRetries: 0 }
+            { maxRetries: 0, signal: expect.any(AbortSignal) }
          );
+      });
+
+      it('hold a visitor up for 5 seconds at most, also when ImageKit never ends its answer', async () => {
+         const server = http.createServer((req, res) => {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.write('[');
+         });
+         await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+         const client = new ImageKit({ privateKey: 'private', baseURL: `http://127.0.0.1:${server.address().port}` });
+         mockListFolders.mockImplementationOnce((...args) => client.assets.list(...args));
+         mockDeleteFolder.mockImplementationOnce((...args) => client.folders.delete(...args));
+         const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+         const timeout = jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => realTimeout(ms / 50));
+
+         await expect(listDemoFolders()).rejects.toThrow();
+         await expect(deleteDemoFolder('demo-user')).rejects.toThrow();
+
+         expect(timeout.mock.calls).toEqual([[5000], [5000]]);
+         timeout.mockRestore();
+         server.closeAllConnections();
+         await new Promise((resolve) => { server.close(resolve); });
       });
 
       it('count as deleted when there is no folder, but not when ImageKit does not answer', async () => {

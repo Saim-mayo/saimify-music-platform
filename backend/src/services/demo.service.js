@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const limits = require('../config/limits');
 const logger = require('../config/logger');
 const { getPlans } = require('../config/plans');
+const { toDemoName } = require('../utils/demoName');
 const { generateAccessToken } = require('../utils/token');
 const { createTokenFamily } = require('../utils/tokenStore');
 const { listDemoFolders, deleteDemoFolder } = require('./storage.service');
@@ -42,6 +43,7 @@ const OWN_DATA = [
 const MAX_REMOVED_AT_ONCE = 50;
 // The new visitor waits while ImageKit deletes the files.
 const MAX_WITH_FILES_AT_ONCE = 5;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ImageKit is only asked for accounts that uploaded something. A song that was
 // deleted in the app counts too, its file is still there.
@@ -85,10 +87,11 @@ const removeAccounts = async (ids) => {
 // Folders without an account, for example of an upload that ended after its
 // account was deleted.
 const findLeftovers = async () => {
-  const endOfLife = Date.now() - limits.demoLifetimeMs;
+  // A second copy of the app can use the same ImageKit with a database of its
+  // own. Its visitors are not in ours, so the age has to protect them: at least
+  // the 7 days of the live site, also where the demo ends earlier.
+  const endOfLife = Date.now() - Math.max(limits.demoLifetimeMs, WEEK_MS);
   const ids = (await listDemoFolders())
-    // A second copy of the app can use the same ImageKit with a database of
-    // its own. Its visitors are not in ours, so the age has to protect them.
     // Without a date the folder stays.
     .filter(({ createdAt }) => Date.parse(createdAt) < endOfLife)
     .map(({ name }) => name)
@@ -135,7 +138,7 @@ const removeOldDemoAccounts = async () => {
 };
 
 const createDemoUser = () => {
-  const username = `demo_${crypto.randomBytes(4).toString('hex')}`;
+  const username = toDemoName(crypto.randomBytes(4).toString('hex'));
   const bestPlan = Object.values(getPlans()).reduce(
     (best, plan) => ((plan.level ?? 0) > best.level ? plan : best)
   );

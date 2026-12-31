@@ -60,8 +60,10 @@ const Notification = require('../src/models/notification.model');
 const RefreshToken = require('../src/models/refreshToken.model');
 const RequestCount = require('../src/models/requestCount.model');
 const { loadPlanCache } = require('../src/services/planCache.service');
+const limits = require('../src/config/limits');
 const logger = require('../src/config/logger');
 const { fileTypeFromBuffer } = require('file-type');
+const { BadRequestError, InternalServerError, APIConnectionTimeoutError } = jest.requireActual('@imagekit/nodejs');
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -70,6 +72,7 @@ const TOO_OLD = 7 * 24 + 1; // hours
 // The content of a test file is one word. This says what the word stands for.
 const FILE_TYPES = {
    png: { mime: 'image/png', ext: 'png' },
+   jpg: { mime: 'image/jpeg', ext: 'jpg' },
    mp3: { mime: 'audio/mpeg', ext: 'mp3' }
 };
 fileTypeFromBuffer.mockImplementation(async (buffer) => FILE_TYPES[buffer.toString()] ?? null);
@@ -410,6 +413,17 @@ describe('the Artist Studio of a demo account', () => {
       await call('get', `/playlists/${playlist._id}`, visitor).expect(200);
    });
 
+   it('takes a playlist from the time when they were public out of the public with the first change', async () => {
+      const [visitor, real] = [await startDemo(), await createRealUser()];
+      const isPublicAfterPicture = async ({ id, cookie }) => {
+         const { _id } = await Playlist.create({ user: id, title: 'From before', isPublic: true });
+         return (await addCover(call('put', `/playlists/${_id}`, { cookie })).expect(200)).body.playlist.isPublic;
+      };
+
+      expect(await isPublicAfterPicture(visitor)).toBe(false);
+      expect(await isPublicAfterPicture(real)).toBe(true);
+   });
+
    it('tells only the visitor about an upload', async () => {
       await createRealUser({ role: 'admin' });
       const visitor = await startDemo();
@@ -517,6 +531,18 @@ describe('the files of a demo account', () => {
       }
       expect(mockUpload).not.toHaveBeenCalled();
    });
+
+   it('get the ending of their content, so a web page that begins like an image is no page', async () => {
+      const visitor = await startDemo();
+
+      for (const filename of ['page.html', 'page.jpg.svg', '.html', 'page', 'photo.jpeg']) {
+         const { playlist } = (await makePlaylist(visitor, filename)
+            .attach('cover', Buffer.from('jpg'), { filename, contentType: 'image/jpeg' })
+            .expect(201)).body;
+
+         expect(playlist.coverUrl).toMatch(/\.jpg$/);
+      }
+   });
 });
 
 describe('the room of a demo account', () => {
@@ -597,6 +623,54 @@ describe('the room of a demo account', () => {
 
       expect(await RequestCount.find({}).lean()).toEqual(before);
       expect(mockUpload).not.toHaveBeenCalled();
+   });
+
+   it('is not used up by requests that are refused before a file is sent', async () => {
+      const visitor = await startDemo();
+      const artist = await createRealArtist();
+      const { music } = (await uploadSong(artist)).body;
+      const { album } = (await makeAlbum(artist, music._id)).body;
+      const { playlist } = (await makePlaylist(artist, 'Theirs')).body;
+      await makePlaylist(visitor, 'Party').expect(201);
+      const unknown = String(new User()._id);
+      mockUpload.mockClear();
+
+      const refused = [
+         [409, () => makePlaylist(visitor, 'Party')],
+         [403, () => call('put', `/playlists/${playlist._id}`, visitor)],
+         [404, () => call('put', `/playlists/${unknown}`, visitor)],
+         [403, () => call('patch', `/music/${music._id}`, visitor)],
+         [403, () => call('patch', `/music/albums/${album._id}`, visitor)],
+         [403, () => makeAlbum(visitor, music._id)],
+         [404, () => makeAlbum(visitor, unknown)],
+         [400, () => uploadSong(visitor).field('status', 'nonsense')]
+      ];
+      for (const [status, send] of refused) await addCover(send()).expect(status);
+
+      expect(mockUpload).not.toHaveBeenCalled();
+      expect(await RequestCount.find({ _id: /^demo-upload/ }).lean()).toEqual([]);
+   });
+
+   it('comes back for a file that ImageKit refuses, but not after a timeout', async () => {
+      const visitor = await startDemo();
+      const used = async () => (await RequestCount.find({ _id: /^demo-upload/ }).sort('_id').lean()).map(({ count }) => count);
+      const refusal = new InternalServerError(503, {}, 'Service unavailable');
+
+      mockUpload.mockRejectedValueOnce(new BadRequestError(400, {}, 'Not a valid file'));
+      await uploadAvatar(visitor).expect(500);
+      mockUpload.mockRejectedValueOnce(refusal);
+      await addCover(uploadSong(visitor)).expect(500);
+      expect(await used()).toEqual([0, 0]);
+
+      // The song is stored, only its cover is refused.
+      mockUpload.mockImplementationOnce(mockUpload.getMockImplementation()).mockRejectedValueOnce(refusal);
+      await addCover(uploadSong(visitor)).expect(500);
+      expect(await used()).toEqual([1, 1]);
+
+      // Nobody knows whether this one is stored.
+      mockUpload.mockRejectedValueOnce(new APIConnectionTimeoutError());
+      await uploadAvatar(visitor).expect(500);
+      expect(await used()).toEqual([2, 2]);
    });
 
    it('is one for each visitor, and real people have no such limit', async () => {
@@ -938,6 +1012,14 @@ describe('folders at ImageKit without an account', () => {
          { name: newId(), createdAt: '' },
          { name: newId(), createdAt: 'long ago' }
       ]);
+
+      expect(mockDeleteFolder).not.toHaveBeenCalled();
+   });
+
+   it('stay for 7 days, also when this copy of the app has a shorter demo', async () => {
+      const shortDemo = jest.replaceProperty(limits, 'demoLifetimeMs', 60 * 1000);
+      await cleanUp([makeFolder(newId(), 1), makeFolder(newId(), TOO_OLD - 2)]);
+      shortDemo.restore();
 
       expect(mockDeleteFolder).not.toHaveBeenCalled();
    });

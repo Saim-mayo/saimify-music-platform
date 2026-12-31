@@ -223,6 +223,21 @@ describe('Music API - Phase 5', () => {
       expect(log.userAgent).toBe('jest-test');
    });
 
+   it('saves only the beginning of a very long browser name', async () => {
+      await seedPlan();
+      const { cookie, user } = await createAuthedUser({
+         subscription: { plan: 'pro', billingInterval: 'monthly', status: 'active' }
+      });
+      const song = await createSong(user._id);
+      const browser = `Browser/1.0 ${'x'.repeat(12000)}`;
+
+      await request(app).get(`/api/music/download/${song._id}`)
+         .set('Cookie', [cookie]).set('User-Agent', browser).expect(200);
+
+      const saved = [await Download.findOne({ user: user._id }), await DownloadLog.findOne({ user: user._id })];
+      expect(saved.map(({ userAgent }) => userAgent)).toEqual(Array(2).fill(browser.slice(0, 300)));
+   });
+
    it('returns the user play history', async () => {
       const { cookie, user } = await createAuthedUser();
       const song = await createSong(user._id);

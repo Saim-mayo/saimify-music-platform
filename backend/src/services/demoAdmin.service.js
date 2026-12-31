@@ -17,20 +17,22 @@ const daysAgo = (days) => new Date(Date.now() - days * DAY_MS);
 // Has the form of a database ID, but no document has it.
 const inventId = (number) => String(number).padStart(24, 'd');
 
-// Newest first. "joined" is in days ago.
+// Newest first. "joined" is in days ago. The space in every name is on purpose:
+// neither the sign-up nor Google gives anybody such a name, so nobody reads here
+// that he was banned.
 const PEOPLE = [
-   { joined: 1, username: 'zoya.malik' },
-   { joined: 6, username: 'arjun_nair', plan: 'basic', interval: 'monthly', artist: 'pending' },
-   { joined: 13, username: 'emmawilson', plan: 'pro', interval: 'monthly', status: 'trialing' },
-   { joined: 27, username: 'hamza.sheikh', status: 'canceled', artist: 'pending' },
-   { joined: 41, username: 'music_deals_99', isBanned: true },
-   { joined: 58, username: 'priyasharma', role: 'artist', plan: 'max', interval: 'yearly', artist: 'approved' },
-   { joined: 90, username: 'carlos_vega', status: 'canceled' },
-   { joined: 133, username: 'ayesha_khan', role: 'artist', plan: 'pro', interval: 'monthly', artist: 'approved' },
-   { joined: 171, username: 'rohan.mehta', plan: 'basic', interval: 'monthly', status: 'past_due' },
-   { joined: 214, username: 'lenafischer', plan: 'pro', interval: 'yearly' },
-   { joined: 290, username: 'bilal_ahmed', role: 'artist', artist: 'approved' },
-   { joined: 365, username: 'sana_admin', role: 'admin' }
+   { joined: 1, username: 'Zoya Malik' },
+   { joined: 6, username: 'Arjun Nair', plan: 'basic', interval: 'monthly', artist: 'pending' },
+   { joined: 13, username: 'Emma Wilson', plan: 'pro', interval: 'monthly', status: 'trialing' },
+   { joined: 27, username: 'Hamza Sheikh', status: 'canceled', artist: 'pending' },
+   { joined: 41, username: 'Music Deals 99', isBanned: true },
+   { joined: 58, username: 'Priya Sharma', role: 'artist', plan: 'max', interval: 'yearly', artist: 'approved' },
+   { joined: 90, username: 'Carlos Vega', status: 'canceled' },
+   { joined: 133, username: 'Ayesha Khan', role: 'artist', plan: 'pro', interval: 'monthly', artist: 'approved' },
+   { joined: 171, username: 'Rohan Mehta', plan: 'basic', interval: 'monthly', status: 'past_due' },
+   { joined: 214, username: 'Lena Fischer', plan: 'pro', interval: 'yearly' },
+   { joined: 290, username: 'Bilal Ahmed', role: 'artist', artist: 'approved' },
+   { joined: 365, username: 'Sana Admin', role: 'admin' }
 ];
 
 const getPeople = () => PEOPLE.map((person, index) => {
@@ -41,7 +43,7 @@ const getPeople = () => PEOPLE.map((person, index) => {
       _id: inventId(index + 1),
       username,
       // example.com is reserved, so nobody has this address.
-      email: `${username}@example.com`,
+      email: `${username.toLowerCase().replaceAll(' ', '.')}@example.com`,
       role,
       isBanned,
       artistVerification: { status: artist },
@@ -57,34 +59,34 @@ const getPeople = () => PEOPLE.map((person, index) => {
 
 // Newest first. The names are those from the list above.
 const ACTIONS = [
-   { days: 0.2, action: 'cancel_subscription', username: 'carlos_vega', metadata: { stripeStatus: 'canceled' } },
-   { days: 2, action: 'ban_user', username: 'music_deals_99', metadata: { reason: 'Advertising in playlist titles' } },
-   { days: 5, action: 'unban_user', username: 'rohan.mehta' },
-   { days: 6, action: 'ban_user', username: 'rohan.mehta', metadata: { reason: 'One account for many people' } },
-   { days: 18, action: 'cancel_subscription', username: 'hamza.sheikh', metadata: { stripeStatus: 'canceled' } },
-   { days: 35, action: 'unban_user', username: 'bilal_ahmed' },
-   { days: 37, action: 'ban_user', username: 'bilal_ahmed', metadata: { reason: 'Songs of another artist' } },
-   { days: 80, action: 'unban_user', username: 'lenafischer' },
-   { days: 81, action: 'ban_user', username: 'lenafischer', metadata: { reason: 'Unusual logins' } }
+   { days: 0.2, action: 'cancel_subscription', username: 'Carlos Vega', metadata: { stripeStatus: 'canceled' } },
+   { days: 2, action: 'ban_user', username: 'Music Deals 99', metadata: { reason: 'Advertising in playlist titles' } },
+   { days: 5, action: 'unban_user', username: 'Rohan Mehta' },
+   { days: 6, action: 'ban_user', username: 'Rohan Mehta', metadata: { reason: 'One account for many people' } },
+   { days: 18, action: 'cancel_subscription', username: 'Hamza Sheikh', metadata: { stripeStatus: 'canceled' } },
+   { days: 35, action: 'unban_user', username: 'Bilal Ahmed' },
+   { days: 37, action: 'ban_user', username: 'Bilal Ahmed', metadata: { reason: 'Songs of another artist' } },
+   { days: 80, action: 'unban_user', username: 'Lena Fischer' },
+   { days: 81, action: 'ban_user', username: 'Lena Fischer', metadata: { reason: 'Unusual logins' } }
 ];
 
 // Newest first. The plan stands in the list above.
 const PAYMENTS = [
-   { days: 1, username: 'rohan.mehta', status: 'failed' },
-   { days: 5.9, username: 'arjun_nair' },
-   { days: 13, username: 'ayesha_khan' },
-   { days: 28, username: 'priyasharma' },
-   { days: 31, username: 'rohan.mehta' },
-   { days: 34, username: 'lenafischer' },
-   { days: 43, username: 'ayesha_khan' },
-   { days: 61, username: 'rohan.mehta' },
-   { days: 73, username: 'ayesha_khan' }
+   { days: 1, username: 'Rohan Mehta', status: 'failed' },
+   { days: 5.9, username: 'Arjun Nair' },
+   { days: 13, username: 'Ayesha Khan' },
+   { days: 28, username: 'Priya Sharma' },
+   { days: 31, username: 'Rohan Mehta' },
+   { days: 34, username: 'Lena Fischer' },
+   { days: 43, username: 'Ayesha Khan' },
+   { days: 61, username: 'Rohan Mehta' },
+   { days: 73, username: 'Ayesha Khan' }
 ];
 
 const PLAYLISTS = [
-   { days: 3, title: 'Late night drive', username: 'emmawilson' },
-   { days: 22, title: 'Songs for the rain', username: 'ayesha_khan' },
-   { days: 64, title: 'Family wedding', username: 'rohan.mehta' }
+   { days: 3, title: 'Late night drive', username: 'Emma Wilson' },
+   { days: 22, title: 'Songs for the rain', username: 'Ayesha Khan' },
+   { days: 64, title: 'Family wedding', username: 'Rohan Mehta' }
 ];
 
 const readSearch = (query) => String(query.search ?? '').trim().toLowerCase();
@@ -112,7 +114,7 @@ const cutPage = (list, query) => {
 const listUsers = (query) => {
    const search = readSearch(query);
    const people = getPeople().filter((person) => (
-      person.email.includes(search) // the username is a part of it
+      `${person.username} ${person.email}`.toLowerCase().includes(search)
       && (!query.role || person.role === query.role)
       && (!['true', 'false'].includes(query.isBanned) || String(person.isBanned) === query.isBanned)
    ));

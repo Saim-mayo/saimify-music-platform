@@ -175,7 +175,7 @@ const getMyPlaylistsService = async (userId, page = 1, limit = 20) => {
  * 🔧 UPDATE PLAYLIST
  * =========================
  */
-const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
+const updatePlaylistService = async ({ playlistId, userId, title, cover, makePrivate = false }) => {
 
     if (!mongoose.Types.ObjectId.isValid(playlistId)) {
         throw new AppError('Invalid playlistId', 400);
@@ -194,6 +194,9 @@ const updatePlaylistService = async ({ playlistId, userId, title, cover }) => {
     if (title && String(title).trim() !== '') {
         playlist.title = String(title).trim();
     }
+
+    // The lists that a demo account has from before 31 December 2026 are public.
+    if (makePrivate) playlist.isPublic = false;
 
     if (cover && cover.buffer) {
         const coverPayload = await uploadFile(cover.buffer, cover.originalname, 'playlist-covers', { ownerId: userId });

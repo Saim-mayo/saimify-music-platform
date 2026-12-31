@@ -4,6 +4,7 @@ const env = require('../config/env');
 const User = require('../models/user.model');
 const AppError = require('../utils/appError');
 const { fileTypeFromBuffer } = require('../utils/fileType');
+const { takeDemoRoom, giveDemoRoomBack } = require('./demoRoom.service');
 
 if (
     !env.IMAGE_KIT_PUBLIC_KEY ||
@@ -25,19 +26,22 @@ const DEMO_ROOT = '/demo';
 const demoFolder = (userId) => `${DEMO_ROOT}/${userId}`;
 
 // A visitor waits for the clean-up, so a request of it is one short try and
-// not the three long ones of the library.
-const SHORT_TRY = { timeout: 5000, maxRetries: 0 };
+// not the three long ones of the library. The "timeout" of the library is not
+// enough: it ends with the first letter of an answer, the signal with the last.
+const shortTry = () => ({ maxRetries: 0, signal: AbortSignal.timeout(5000) });
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Some routes believe the browser when it says that a cover is an image. An
 // artist was approved by an admin, but a demo visitor can be anybody, and an
-// image gets a public address. So here the content of the file counts.
+// image gets a public address. So here the content of the file counts. The
+// answer is the ending that belongs to it.
 const checkImage = async (fileBuffer) => {
     const type = await fileTypeFromBuffer(fileBuffer);
     if (!IMAGE_TYPES.includes(type?.mime)) {
         throw new AppError('Only JPEG, PNG and WebP images are allowed', 400);
     }
+    return type.ext;
 };
 
 const findOwner = async (ownerId) => {
@@ -46,28 +50,50 @@ const findOwner = async (ownerId) => {
     return owner;
 };
 
+const sendDemoFile = async (file, ownerId, places) => {
+    await takeDemoRoom(ownerId, places);
+
+    try {
+        return await imagekitClient.files.upload(file);
+    } catch (error) {
+        // ImageKit refused the file, so its place is free again. An error
+        // without a status, for example a timeout, does not tell whether the
+        // file is stored.
+        if (error.status) await giveDemoRoomBack(ownerId, places || 1);
+        throw error;
+    }
+};
+
 // ownerId: the user the file belongs to. This is the only place that decides
-// about the folder.
+// about the folder and counts the files of the demo.
 // A private file only opens with a signed link, see getSignedFileUrl.
+// places: a song asks for the place of its cover too (2), so it is not stored
+// when the cover has no room. The cover then asks for none (0).
 async function uploadFile(
     fileBuffer,
     fileName,
     folder,
-    { ownerId, isPrivate = false } = {}
+    { ownerId, isPrivate = false, places = 1 } = {}
 ) {
 
     if (!fileBuffer)
         throw new Error("Missing file");
 
     const isDemo = ownerId && (await findOwner(ownerId)).isDemo;
-    // A private file is a song. Its content was checked before it came here.
-    if (isDemo && !isPrivate) await checkImage(fileBuffer);
 
-    const safeName = path
+    let safeName = path
         .basename(fileName)
         .replace(/[^a-zA-Z0-9._-]/g, "_");
 
-    const result = await imagekitClient.files.upload({
+    // A private file is a song. Its content was checked before it came here.
+    if (isDemo && !isPrivate) {
+        // With "page.html" a web page that begins like an image would get a
+        // public address as a page.
+        const ending = await checkImage(fileBuffer);
+        safeName = `${path.parse(safeName).name}.${ending}`;
+    }
+
+    const newFile = {
 
         file: fileBuffer.toString("base64"),
 
@@ -76,7 +102,11 @@ async function uploadFile(
         folder: isDemo ? `${demoFolder(ownerId)}/${folder}` : folder,
 
         isPrivateFile: isPrivate
-    });
+    };
+
+    const result = isDemo
+        ? await sendDemoFile(newFile, ownerId, places)
+        : await imagekitClient.files.upload(newFile);
 
     // A demo account can be deleted while its file is on the way. Then nothing
     // may be saved for it any more.
@@ -101,7 +131,7 @@ function listDemoFolders() {
 
     return imagekitClient.assets.list(
         { type: 'folder', path: DEMO_ROOT, sort: 'ASC_CREATED', limit: 100 },
-        SHORT_TRY
+        shortTry()
     );
 
 }
@@ -110,7 +140,7 @@ function listDemoFolders() {
 async function deleteDemoFolder(userId) {
 
     try {
-        await imagekitClient.folders.delete({ folderPath: demoFolder(userId) }, SHORT_TRY);
+        await imagekitClient.folders.delete({ folderPath: demoFolder(userId) }, shortTry());
     } catch (error) {
         // 404: there is no such folder, so there is nothing left to do.
         if (error.status !== 404) throw error;
@@ -143,8 +173,6 @@ function getSignedFileUrl(filePath) {
 }
 
 module.exports = {
-
-    checkImage,
 
     uploadFile,
 

@@ -102,6 +102,17 @@ describe('POST /api/auth/register', () => {
       expect(res.status).toBe(409);
    });
 
+   it('gives a real person the name that a demo visitor has chosen, also from inside of the demo', async () => {
+      const demo = await request(app).post('/api/auth/demo').expect(201);
+      const cookie = demo.headers['set-cookie'].map((text) => text.split(';')[0]);
+      await request(app).patch('/api/users/me').set('Cookie', cookie).send({ username: 'testuser' }).expect(200);
+
+      const res = await register().set('Cookie', cookie);
+
+      expect(res.status).toBe(201);
+      expect(res.body.user.username).toBe('testuser');
+   });
+
    it('rejects a password shorter than 8 characters', async () => {
       const res = await register({ password: 'short' });
       expect(res.status).toBe(400);
