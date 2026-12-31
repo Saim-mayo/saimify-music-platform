@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Sheet } from '@/components/ui'
 import keepFocus from './keepFocus'
 
@@ -36,6 +36,53 @@ describe('keepFocus', () => {
       </main>
     )
   }
+
+  describe('a button that the Tab key reaches', () => {
+    let shown
+    beforeEach(() => { shown = vi.spyOn(Element.prototype, 'scrollIntoView') })
+    afterEach(() => shown.mockRestore())
+
+    const reach = (name) => act(async () => button(name).focus())
+
+    it('is shown as a whole', async () => {
+      render(<main className="content-area"><button type="button">Pasoori</button></main>)
+
+      await reach('Pasoori')
+
+      expect(shown).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest' })
+      expect(shown.mock.contexts[0]).toBe(button('Pasoori'))
+    })
+
+    it('goes to its own place in a row that snaps, else the row moves back and cuts it again', async () => {
+      render(
+        <main className="content-area">
+          <div className="deck-track"><button type="button">Cover</button></div>
+          <div className="shelf-track"><article data-testid="card"><button type="button">Song</button></article></div>
+        </main>,
+      )
+
+      await reach('Cover')
+      await reach('Song')
+
+      expect(shown.mock.calls).toEqual([[{ block: 'nearest', inline: 'start' }], [{ block: 'nearest', inline: 'start' }]])
+      expect(shown.mock.contexts).toEqual([button('Cover'), screen.getByTestId('card')])
+    })
+
+    // They stand still over the page. The page would move under them at every press of the key.
+    it('does not move the page when it belongs to the player or the search field', async () => {
+      render(
+        <>
+          <div className="stage"><button type="button">Pause</button></div>
+          <main className="content-area"><form className="search-field"><button type="button">Clear</button></form></main>
+        </>,
+      )
+
+      await reach('Pause')
+      await reach('Clear')
+
+      expect(shown).not.toHaveBeenCalled()
+    })
+  })
 
   it('goes to the same button of the next song when one is taken out', async () => {
     render(<Songs names={['Tum Hi Ho', 'Pasoori', 'Kesariya']} />)

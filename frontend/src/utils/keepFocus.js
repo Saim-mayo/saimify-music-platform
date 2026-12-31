@@ -36,6 +36,9 @@ const focusStart = (box) => {
  * leaves the queue, a menu shows its next step, a playlist is deleted. Then the browser drops the focus to
  * the start of the document, and the way back is long. Here it goes to what stands in the same place now.
  * One watcher for the whole app, so no list and no menu has to think of it. Returns a function that stops it.
+ *
+ * It also shows the whole button that the Tab key has reached. The browser is content when a small part can be
+ * seen, and does not know that the player and the bar lie over the page (see scroll-margin in frame.css).
  */
 export default function keepFocus() {
   let uses = [] // the last press in the page and in every open sheet, the newest at the end
@@ -66,11 +69,20 @@ export default function keepFocus() {
     if (stepOf(last.box) !== last.step || !focusAt(last.box, last.place)) focusStart(last.box)
   }
 
+  const show = ({ target }) => {
+    if (!target.matches(':is(.content-area, .admin-route) :is(a, button):focus-visible') || target.closest('.search-field')) return
+    // These rows snap: the browser moves a cover back that stands somewhere between two places. So it goes to its own.
+    const cover = target.closest('.deck-track > *, .shelf-track > *')
+    ;(cover || target).scrollIntoView({ block: 'nearest', inline: cover ? 'start' : 'nearest' })
+  }
+
   const watcher = new MutationObserver(repair)
   watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
   document.addEventListener('click', remember, true)
+  document.addEventListener('focusin', show)
   return () => {
     watcher.disconnect()
+    document.removeEventListener('focusin', show)
     document.removeEventListener('click', remember, true)
   }
 }

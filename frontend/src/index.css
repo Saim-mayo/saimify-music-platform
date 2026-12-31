@@ -287,10 +287,12 @@ html:has(.app-frame.is-public) { scrollbar-gutter: auto; }
 
 /* ---- admin pages: a frame of their own, without the player ---- */
 .app-frame.admin-route { background: var(--light), var(--bg); }
+.admin-route :is(a, button) { scroll-margin: 8px; } /* room for the ring around a button that the Tab key reaches */
 .admin-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: calc(56px + var(--safe-top)); padding: var(--safe-top) var(--side) 0; }
 .admin-bar a { padding: 12px 0; color: var(--muted); font: var(--type-note); font-weight: 600; text-decoration: none; }
+.admin-bar a:focus-visible { outline-offset: 0; } /* the bar ends at the edge of the screen */
 .admin-bar strong { color: var(--text); font: var(--type-head); letter-spacing: -0.01em; }
-.admin-nav { position: relative; display: flex; gap: 8px; padding: 4px var(--side) 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.admin-nav { position: relative; display: flex; gap: 8px; margin-top: -1px; padding: 5px var(--side) 12px; scroll-padding-inline: var(--side); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .admin-nav::-webkit-scrollbar { display: none; }
 .admin-link { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--field); font: var(--type-note); font-weight: 500; text-decoration: none; transition: background-color 160ms ease, color 160ms ease; }
 .admin-link.is-active { color: var(--on-brand); background: var(--brand); }

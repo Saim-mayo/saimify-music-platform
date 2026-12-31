@@ -69,6 +69,7 @@
   -webkit-touch-callout: none;
   transition: color 200ms ease;
 }
+.main-nav > a:focus-visible { outline-offset: -4px; border-radius: 18px; } /* the bar cuts what is outside of it */
 .main-nav .icon, .main-nav .avatar { transition: scale 160ms var(--motion-ease); }
 .main-nav > :active > .icon, .main-nav > :active > .avatar { scale: 0.88; }
 .main-nav .avatar { width: 24px; height: 24px; font: var(--type-mini); }
@@ -158,6 +159,9 @@
 main:focus { outline: 0; } /* utils/keepFocus.js puts the focus there, it is no button */
 .skip-key { position: fixed; z-index: 95; top: calc(var(--free-top) + 8px); left: calc(var(--free-left) + 12px); } /* under the video, never on it */
 .skip-key:not(:focus-visible) { opacity: 0; pointer-events: none; }
+/* A button that the Tab key reaches comes out from under the player, the search field and the bar. The margin
+   is on the buttons: as "scroll-padding" it would move the page at every letter in the search field. */
+.content-area :is(a, button) { scroll-margin-block: calc(max(var(--over-page), var(--over-search, 0px)) + 10px) calc(var(--nav-h) + var(--bar-h) + 12px); }
 
 .server-wake-notice { top: calc(var(--free-top) + 12px); }
 

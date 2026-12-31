@@ -24,8 +24,8 @@
   display: grid;
   grid: repeat(var(--rows, 3), auto) / auto-flow calc(100% - 20px);
   gap: 0 16px;
-  margin: 0 calc(var(--side) * -1);
-  padding: 0 var(--side);
+  margin: -5px calc(var(--side) * -1);
+  padding: 5px var(--side); /* the ring of the first and the last song */
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -73,7 +73,7 @@
 .deck-name .key--play { width: 60px; height: 60px; margin-left: 4px; }
 .deck-name .key--play .play-pause { width: 24px; height: 24px; }
 
-.kinds-head { display: flex; align-items: center; gap: 8px; margin: 0 calc(var(--side) * -1) 4px; padding: 4px var(--side); overflow-x: auto; scrollbar-width: none; }
+.kinds-head { display: flex; align-items: center; gap: 8px; margin: -1px calc(var(--side) * -1) 3px; padding: 5px var(--side); scroll-padding-inline: var(--side); overflow-x: auto; scrollbar-width: none; }
 .kinds-head::-webkit-scrollbar { display: none; }
 .kinds-songs { animation: come 260ms var(--motion-ease) backwards; }
 .kinds-songs > .note { padding: 4px 0 6px; }
@@ -121,6 +121,7 @@
 @media (min-width: 1025px) {
   .home > * + * { margin-top: 26px; }
   .kinds-head { flex-wrap: wrap; } /* a mouse cannot push the row aside */
+  .kinds-head .chip { padding-inline: 14px; } /* fifteen kinds fit into one row of a small laptop */
   .deck-name .stage-name[data-size='medium'] strong { font: var(--type-hero); letter-spacing: -0.025em; }
   .deck-name .stage-name[data-size='small'] strong { font: var(--type-title); letter-spacing: -0.015em; }
   .deck-name .stage-name span { font: var(--type-text); }
@@ -135,6 +136,7 @@
 }
 
 /* ---- Search ---- */
+.search { --over-search: calc(var(--safe-top) + 56px); }
 .search-field {
   position: sticky;
   z-index: 30;
@@ -159,7 +161,7 @@
 /* Under a video there is little room, so the field scrolls away with the page. */
 :root[data-stage='video'] .search-field, :root[data-stage='song'] .search-field { position: static; }
 
-.recent, .artists { display: flex; gap: 8px; margin: 0 calc(var(--side) * -1) 14px; padding: 0 var(--side); overflow-x: auto; scrollbar-width: none; }
+.recent, .artists { display: flex; gap: 8px; margin: -5px calc(var(--side) * -1) 9px; padding: 5px var(--side); scroll-padding-inline: var(--side); overflow-x: auto; scrollbar-width: none; }
 .recent::-webkit-scrollbar, .artists::-webkit-scrollbar { display: none; }
 .recent .chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .chip--quiet { color: var(--muted); background: none; }
@@ -190,6 +192,7 @@
 .artists button:active .avatar { scale: 0.95; }
 
 @media (min-width: 1025px) {
+  .search { --over-search: 60px; }
   .search-field { top: 12px; max-width: 560px; }
   :root[data-stage] .search-field { position: sticky; }
   .genres { grid-template-columns: repeat(auto-fill, minmax(calc(160rem / 14), 1fr)); gap: 12px; }

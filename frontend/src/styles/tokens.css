@@ -38,6 +38,7 @@
   --nav-h: calc(58px + env(safe-area-inset-bottom, 0px));
   --bar-h: 0px;
   --free-top: var(--safe-top);
+  --over-page: var(--safe-top); /* so much of the page is hidden at the top while it scrolls */
   --free-left: env(safe-area-inset-left, 0px); /* the notch of a phone on its side */
   --free-right: env(safe-area-inset-right, 0px);
   /* Letters: seven styles, each with one job, in the steps that the big music apps use too. Anek looks

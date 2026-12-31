@@ -53,7 +53,8 @@ img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: v
 .shelf-track {
   display: flex;
   gap: 12px;
-  padding: 2px var(--side) 4px;
+  margin: -3px 0 -1px;
+  padding: 5px var(--side);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
