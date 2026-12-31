@@ -60,7 +60,7 @@ Some problems on the way, and what the app does about them.
 
 ## Quality
 
-- More than 380 server tests with Jest and Supertest. They run against a real MongoDB in
+- More than 500 server tests with Jest and Supertest. They run against a real MongoDB in
   memory, so transactions and unique indexes behave like on the live site.
 - [`security.test.js`](backend/tests/security.test.js) attacks the app: it opens private
   albums, reads the address of a paid song, sends requests from another website, and
