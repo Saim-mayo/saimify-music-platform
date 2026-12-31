@@ -21,7 +21,7 @@ Payments run in the test mode of Stripe, so no real money moves.
 
 - **Listeners** search and play songs, like them, keep a queue, build playlists and see
   what they played. Four plans decide how many songs a day and which downloads they get.
-  Popular Pakistani and Indian songs play in the official YouTube player, free for everybody.
+  Known songs from Pakistan and India play in the official YouTube player, free for everybody.
 - **Artists** upload songs and albums, and decide who can see, play or download them.
 - **Admins** confirm artists, ban accounts, look after songs, albums, playlists and
   subscriptions, and send messages to everybody. A log keeps what they did.
@@ -99,9 +99,10 @@ npm run lint                               # both
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): settings, Vercel and Docker
 - [docs/DEMO_CONTENT.md](docs/DEMO_CONTENT.md): where the music comes from
 
-The songs in the demo are public domain music (CC0) by HoliznaCC0 and Komiku from the
-[Free Music Archive](https://freemusicarchive.org/). The artists have nothing to do with
-Saimify.
+The known songs belong to their owners and play in the YouTube player only. The uploaded
+songs of the demo are public domain music (CC0) by HoliznaCC0 and Komiku from the
+[Free Music Archive](https://freemusicarchive.org/). None of the artists has anything to do
+with Saimify.
 
 ## License
 

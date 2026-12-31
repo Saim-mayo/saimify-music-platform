@@ -1,7 +1,26 @@
-# Demo music
+# The songs of the demo
 
-The songs on the live site are public domain music from the
-[Free Music Archive](https://freemusicarchive.org/), released by their artists
+There are two kinds:
+
+- **Known songs** play in the YouTube player. They come first everywhere.
+- **Free songs** are uploaded files. They show what YouTube does not allow: playing while the
+  screen is off, downloads, albums and songs for a paid plan.
+
+## Known songs, through YouTube
+
+[`backend/demo/youtube.json`](../backend/demo/youtube.json) lists videos of official channels,
+with their singer and genre. No audio or video is copied. Title and picture come from YouTube.
+From the `backend` folder:
+
+```bash
+node src/scripts/addYoutubeSongs.js          # only shows what it would add
+node src/scripts/addYoutubeSongs.js --write  # adds them to the database of MONGO_URI
+```
+
+## Free songs
+
+This is public domain music from the
+[Free Music Archive](https://freemusicarchive.org/), released by its artists
 under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The artist pages were made for
 this demo, the artists themselves have nothing to do with Saimify. The covers
 were drawn for this project.
@@ -23,14 +42,3 @@ node src/scripts/seedDemoData.js <folder with the mp3 files>
 ```
 
 Set `DEMO_ARTIST_PASSWORD` first if you want to log in as one of the artists.
-
-## Popular songs through YouTube
-
-[`backend/demo/youtube.json`](../backend/demo/youtube.json) lists videos with their singer and
-genre. No audio or video is copied: the songs play in the YouTube player. Title and picture
-come from YouTube. From the `backend` folder:
-
-```bash
-node src/scripts/addYoutubeSongs.js          # only shows what it would add
-node src/scripts/addYoutubeSongs.js --write  # adds them to the database of MONGO_URI
-```
