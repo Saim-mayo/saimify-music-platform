@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, Input, Skeleton } from '@/components/common'
+import { AuthHead, Button, Input, Skeleton } from '@/components/common'
 import { validateEmail } from '@/utils/authValidation'
 import useAuthActions from '@/features/auth/useAuthActions'
 
@@ -79,13 +79,7 @@ export default function VerifyEmail() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <div className="auth-card-top">
-          <Link className="icon-button" to="/login" aria-label="Back">←</Link>
-          <div style={{ textAlign: 'right' }}>
-            <h1 style={{ marginBottom: 0 }}>Verify email</h1>
-            <p className="subtitle" style={{ marginBottom: 0 }}>One more step</p>
-          </div>
-        </div>
+        <AuthHead title="Verify email" />
 
         {status === 'loading' ? <Skeleton className="auth-banner" lines={3} /> : null}
 

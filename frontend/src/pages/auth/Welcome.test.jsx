@@ -18,13 +18,15 @@ const openWelcome = () => render(
 afterEach(() => useAuthStore.setState({ startDemo }))
 
 describe('Welcome screen', () => {
-  it('shows the polished product headline and key journey actions', () => {
+  it('says what the app is and shows the three ways in', () => {
     openWelcome()
 
-    expect(screen.getByText(/start listening/i)).toBeInTheDocument()
-    expect(screen.getByText(/curated for every mood/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Start listening' })).toBeInTheDocument()
+    expect(screen.getByText(/pakistani, punjabi, bollywood and sufi songs/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Muhammad Saim Akhtar' })).toHaveAttribute('href')
   })
 
   it('opens the demo with one click', async () => {

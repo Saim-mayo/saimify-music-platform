@@ -25,22 +25,29 @@ export default function BottomNav() {
   const showMoreButton = drawerItems.length > 0
 
   const activePath = getActiveRoute(location.pathname)
+  const inDrawer = drawerOpen || drawerItems.some((item) => item.to === activePath)
+  const spot = inDrawer ? visibleItems.length : visibleItems.findIndex((item) => item.to === activePath)
 
   return (
     <>
-      <nav className="bottom-nav" aria-label="Primary navigation">
+      {/* One spot of light walks to the page you are on. On a page without a button it goes out. */}
+      <nav
+        className={`bottom-nav${spot < 0 ? ' is-dark' : ''}`}
+        style={{ '--tabs': visibleItems.length + (showMoreButton ? 1 : 0), '--tab': Math.max(spot, 0) }}
+        aria-label="Primary navigation"
+      >
         {visibleItems.map((item) => {
           const isActive = activePath === item.to
           return (
             <NavLink key={item.to} to={item.to} className={() => `bottom-nav-item${isActive ? ' is-active' : ''}`}>
-              <Icon name={item.icon} className="bottom-nav-icon" size={18} />
+              <Icon name={item.icon} className="bottom-nav-icon" size={24} />
               <span>{item.label}</span>
             </NavLink>
           )
         })}
         {showMoreButton ? (
           <button type="button" ref={triggerRef} className="bottom-nav-item bottom-nav-item--button" onClick={() => setDrawerOpen(true)} aria-label="Open more navigation options">
-            <span className="bottom-nav-icon" aria-hidden="true">☰</span>
+            <Icon name="menu" className="bottom-nav-icon" size={24} />
             <span>More</span>
           </button>
         ) : null}

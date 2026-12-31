@@ -7,10 +7,13 @@ const getInitialTheme = () => {
   return window.localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark'
 }
 
-const applyTheme = (theme) => {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme)
-  }
+// The browser paints its own bars in the colour of the page.
+const BAR_COLOURS = { dark: '#000000', light: '#f6f6f6' }
+
+export const applyTheme = (theme = getInitialTheme()) => {
+  if (typeof document === 'undefined') return
+  document.documentElement.setAttribute('data-theme', theme)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOURS[theme])
 }
 
 export const useThemeStore = create((set, get) => ({

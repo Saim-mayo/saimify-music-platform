@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Input, Skeleton } from '@/components/common'
+import { AuthHead, Button, Input, Skeleton } from '@/components/common'
 import { Icon } from '@/components/ui'
 import { useAuthStore } from '@/store'
 import { extractFieldErrors, getRegisterFieldErrors } from '@/utils/authValidation'
@@ -46,13 +46,7 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <form className="auth-card" onSubmit={onSubmit}>
-        <div className="auth-card-top">
-          <Link className="icon-button" to="/welcome" aria-label="Back">←</Link>
-          <div style={{ textAlign: 'right' }}>
-            <h1 style={{ marginBottom: 0 }}>Create account</h1>
-            <p className="subtitle" style={{ marginBottom: 0 }}>Join Saimify</p>
-          </div>
-        </div>
+        <AuthHead title="Create account" back="/welcome" />
         {loading ? <Skeleton className="auth-banner" lines={4} /> : null}
         {!loading ? (
           <>

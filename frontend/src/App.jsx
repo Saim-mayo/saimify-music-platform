@@ -22,6 +22,7 @@ import MusicPlayer from '@/pages/user/MusicPlayer'
 import Welcome from '@/pages/auth/Welcome'
 import { BottomNav } from '@/components/ui'
 import { useAuthStore } from '@/store'
+import usePageEnter from '@/hooks/usePageEnter'
 import useSessionRefresh from '@/hooks/useSessionRefresh'
 import { publicPaths } from '@/utils/navigation'
 import { runtime } from '@/config/runtime'
@@ -32,6 +33,7 @@ import YouTubeStage from '@/components/player/YouTubeStage'
 function AppFrame() {
   const location = useLocation()
   const navigate = useNavigate()
+  const pageRef = usePageEnter()
   const [toast, setToast] = useState({ message: '', tone: 'info', actionLabel: null, action: null })
   const isPublic = publicPaths.some((path) => location.pathname.startsWith(path))
   const isAdminRoute = location.pathname.startsWith('/admin')
@@ -92,7 +94,7 @@ function AppFrame() {
       {!isPublic ? <Navbar /> : null}
       <div className="main-layout">
         {!isPublic ? <Sidebar /> : null}
-        <main className="content-area">
+        <main className="content-area" ref={pageRef}>
           <Routes>
             <Route path="/welcome" element={<Welcome />} />
             <Route path="/login" element={<Login />} />
