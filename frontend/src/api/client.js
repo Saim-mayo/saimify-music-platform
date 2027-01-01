@@ -14,6 +14,8 @@ const apiClient = axios.create({
 })
 
 const UPLOAD_TIMEOUT_MS = 120000
+// The last seconds of a login: a question could arrive too late.
+const SPARE_MS = 30000
 
 // The hosting refuses requests above 4.5 MB with an answer of its own that says
 // nothing useful to the user, so stop them here.
@@ -31,25 +33,48 @@ const prepareUpload = (config) => {
 apiClient.interceptors.request.use(async (config) => {
   if (config.data instanceof FormData) prepareUpload(config)
   await waitForServer()
+  if (sessionActive && !isAuthRoute(config.url) && isLoginOld()) {
+    await refreshSession().catch((error) => {
+      if (isInvalidSessionError(error)) throw error
+      // Only a bad connection: the question itself shows whether it is back.
+    })
+  }
   return config
 })
 
 let refreshPromise = null
 let refreshChannel = null
 let sessionActive = false
+let onSessionEnd = () => {}
 const refreshLockName = 'saimify-refresh-token'
 const refreshSignalKey = 'saimify-refresh-token-signal'
 
 const isAuthRoute = (url = '') => /\/auth\/(login|register|demo|refresh-token|logout|forgot-password|reset-password|verify-email|resend-verification)/.test(url)
+
+/** The server says no. A bad connection is no answer, it ends nothing. */
+export const isInvalidSessionError = (error) => [401, 403].includes(error?.response?.status)
+
+/** What the app does when the login cannot be renewed any more. It runs once, also when many questions wait for the answer. */
+export const setSessionEndHandler = (handler) => {
+  onSessionEnd = handler
+}
 
 export const refreshSession = () => {
   if (!sessionActive) {
     return Promise.reject(Object.assign(new Error('Session inactive'), { response: { status: 401 } }))
   }
   if (!refreshPromise) {
-    refreshPromise = coordinateRefresh().finally(() => {
-      refreshPromise = null
-    })
+    refreshPromise = coordinateRefresh()
+      .catch((error) => {
+        if (sessionActive && isInvalidSessionError(error)) {
+          setSessionActive(false)
+          onSessionEnd()
+        }
+        throw error
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
   }
   return refreshPromise
 }
@@ -68,8 +93,23 @@ const getRefreshChannel = () => {
   return refreshChannel
 }
 
-const publishRefreshSignal = (ok) => {
-  const signal = { ok, at: Date.now() }
+const readRefreshSignal = () => {
+  try {
+    return JSON.parse(window.localStorage.getItem(refreshSignalKey) || 'null')
+  } catch {
+    // Storage may be unavailable in private browsing.
+    return null
+  }
+}
+
+// A login lives 15 minutes. A phone that slept longer wakes up with an old one, and its first question would fail.
+const isLoginOld = () => {
+  const last = readRefreshSignal()
+  return Boolean(last?.ok) && Date.now() - last.at > runtime.accessTokenExpiresMs - SPARE_MS
+}
+
+const publishRefreshSignal = (ok, status) => {
+  const signal = { ok, status, at: Date.now() }
   try {
     window.localStorage.setItem(refreshSignalKey, JSON.stringify(signal))
   } catch {
@@ -77,6 +117,8 @@ const publishRefreshSignal = (ok) => {
   }
   getRefreshChannel()?.postMessage(signal)
 }
+
+const SIGNAL_WAIT_MS = 15000
 
 const waitForRefreshSignal = (startedAt = Date.now()) => {
   const channel = getRefreshChannel()
@@ -98,7 +140,8 @@ const waitForRefreshSignal = (startedAt = Date.now()) => {
       if (signal?.ok) {
         resolve({ data: { sharedRefresh: true } })
       } else {
-        reject(Object.assign(new Error('Shared refresh failed'), { response: { status: 401 } }))
+        // Without a status the other tab had a bad connection, or it did not say anything.
+        reject(Object.assign(new Error('Shared refresh failed'), signal?.status ? { response: { status: signal.status } } : {}))
       }
     }
 
@@ -121,13 +164,9 @@ const waitForRefreshSignal = (startedAt = Date.now()) => {
 
     const poll = () => {
       if (settled) return
-      try {
-        const signal = JSON.parse(window.localStorage.getItem(refreshSignalKey) || 'null')
-        if (signal?.at > startedAt) return finish(signal)
-      } catch {
-        // Ignore unavailable storage and rely on BroadcastChannel.
-      }
-      if (Date.now() - startedAt >= 15000) {
+      const signal = readRefreshSignal()
+      if (signal?.at > startedAt) return finish(signal)
+      if (Date.now() - startedAt >= SIGNAL_WAIT_MS) {
         finish({ ok: false })
         return
       }
@@ -148,7 +187,7 @@ const coordinateRefresh = async () => {
         ownerResult = await refreshRequest()
         publishRefreshSignal(true)
       } catch (error) {
-        publishRefreshSignal(false)
+        publishRefreshSignal(false, error.response?.status)
         throw error
       }
     })
@@ -159,7 +198,9 @@ const coordinateRefresh = async () => {
   let ownsFallbackLock = false
   try {
     const currentLock = window.localStorage.getItem(refreshLockName)
-    if (!currentLock) {
+    // It begins with its time. A tab that was closed in the middle leaves it behind, and nobody else would take it away.
+    const isLeftBehind = Date.now() - Number.parseInt(currentLock, 10) > SIGNAL_WAIT_MS
+    if (!currentLock || isLeftBehind) {
       window.localStorage.setItem(refreshLockName, ownerId)
       ownsFallbackLock = window.localStorage.getItem(refreshLockName) === ownerId
     }
@@ -174,7 +215,7 @@ const coordinateRefresh = async () => {
     publishRefreshSignal(true)
     return response
   } catch (error) {
-    publishRefreshSignal(false)
+    publishRefreshSignal(false, error.response?.status)
     throw error
   } finally {
     try {
@@ -188,7 +229,11 @@ const coordinateRefresh = async () => {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // These two start a new login, so its time begins now.
+    if (/\/auth\/(login|demo)$/.test(response.config?.url)) publishRefreshSignal(true)
+    return response
+  },
   async (error) => {
     const originalRequest = error.config
     const status = error.response?.status
