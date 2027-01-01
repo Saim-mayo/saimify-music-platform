@@ -190,7 +190,9 @@ describe('Home', () => {
       show({ popular, own: songs, albums: [album] })
 
       expect(within(background()).getByText(/Goes on when the screen is off/)).toBeInTheDocument()
-      expect(within(background()).getByRole('link', { name: 'Artists and licences' })).toHaveAttribute('href', '/credits.html')
+      const licences = within(background()).getByRole('link', { name: 'Artists and licences' })
+      expect(licences).toHaveAttribute('href', '/credits.html')
+      expect(licences).toHaveAttribute('target', '_blank') // in the same tab the music would stop
       expect(within(background()).getByRole('link', { name: 'Add your files' })).toHaveAttribute('href', '/library?show=files')
     })
 

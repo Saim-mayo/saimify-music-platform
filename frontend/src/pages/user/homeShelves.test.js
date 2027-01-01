@@ -105,6 +105,14 @@ test('an app with a few songs shows them big, also when all of them were heard',
   assert.equal(deck.length, 4)
   assert.equal(new Set(ids(deck)).size, 4)
   assert.deepEqual(arrange([songs[0]], [songs[0]], 0).deck, [songs[0]])
+
+  // Two are new and three were heard: the new ones come first, and none of them twice.
+  const unplayed = songs.map((item) => ({ ...item, playCount: 0 }))
+  for (let day = 0; day < 5; day += 1) {
+    const half = ids(arrange(unplayed, unplayed.slice(0, 3), day * 86_400_000).deck)
+    assert.deepEqual(half.slice(0, 2).sort(), ['p4', 'p5'])
+    assert.equal(new Set(half).size, 4)
+  }
 })
 
 test('the big covers are of songs that everybody knows: every kind begins with them', () => {
