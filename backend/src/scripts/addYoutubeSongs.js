@@ -34,6 +34,8 @@ const askYouTube = async (youtubeId) => {
   const response = await fetch(`https://www.youtube.com/oembed?format=json&url=${video}`, {
     signal: AbortSignal.timeout(10000)
   });
+  // Too many questions, or a fault over there. That says nothing about the video.
+  if (response.status === 429 || response.status >= 500) throw new Error(`status ${response.status}`);
   if (!response.ok) return null;
   const { title } = await response.json();
   return { title };
@@ -52,8 +54,11 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
   const known = new Map(write ? (await Music.find({ youtubeId: { $in: ids } })).map((song) => [song.youtubeId, song]) : []);
   const result = { added: 0, updated: 0, skipped: [] };
   const now = Date.now();
+  // The newest song stands first, and Mongoose does not let anybody change this field.
+  const giveItsPlace = (song, place) => Music.collection.updateOne({ _id: song._id }, { $set: { createdAt: new Date(now - place) } });
 
   await tenAtATime(songs, async ({ youtubeId, was, artistName, genre }, place) => {
+    const old = known.get(youtubeId) || known.get(was);
     // No answer is not a "no": the message says which of the two it was.
     let reason = 'YouTube does not give it to other sites';
     const video = await lookUp(youtubeId).catch((error) => {
@@ -63,12 +68,13 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
     if (!video) {
       result.skipped.push(youtubeId);
       log(`SKIPPED ${youtubeId}: ${reason}`);
+      if (old) await giveItsPlace(old, place); // it is in the app, so it does not fall to the end
       return;
     }
     log(`${youtubeId} ${video.title}`);
     if (!write) return;
 
-    const song = known.get(youtubeId) || known.get(was) || new Music({
+    const song = old || new Music({
       source: 'youtube',
       artist: artist._id,
       status: 'active'
@@ -84,8 +90,7 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
       coverUrl: `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
     });
     await song.save();
-    // The newest song stands first, and Mongoose does not let anybody change this field.
-    await Music.collection.updateOne({ _id: song._id }, { $set: { createdAt: new Date(now - place) } });
+    await giveItsPlace(song, place);
     result[isNew ? 'added' : 'updated'] += 1;
   });
 

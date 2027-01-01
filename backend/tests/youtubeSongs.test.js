@@ -239,6 +239,32 @@ describe('adding the songs', () => {
       expect(await Music.countDocuments()).toBe(0);
    });
 
+   test.each([
+      [429, 'no answer from YouTube (status 429), run the script again'],
+      [503, 'no answer from YouTube (status 503), run the script again'],
+      [401, 'YouTube does not give it to other sites']
+   ])('knows a busy YouTube from a video that is closed: %s', async (status, reason) => {
+      const ask = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status });
+      const lines = [];
+
+      await addSongs({ songs: [two[0]], lookUp: undefined, log: (line) => lines.push(line) });
+      ask.mockRestore();
+
+      expect(lines).toEqual([`SKIPPED ${two[0].youtubeId}: ${reason}`]);
+   });
+
+   test('a known song keeps its place in the list when YouTube does not answer for it', async () => {
+      const songs = Array.from({ length: 4 }, (_, i) => ({ youtubeId: `video_0000${i}`, artistName: 'Singer', genre: 'Pop' }));
+      await addSongs({ songs });
+      const newer = [{ ...songs[0], youtubeId: 'newer_video', was: songs[0].youtubeId }, ...songs.slice(1)];
+
+      const isBusy = (id) => id === 'newer_video' || id === songs[2].youtubeId;
+      await addSongs({ songs: newer, lookUp: async (id) => { if (isBusy(id)) throw new Error('busy'); return lookUp(id); } });
+
+      const res = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
+      expect(res.body.songs.songs.map(({ youtubeId }) => youtubeId)).toEqual(songs.map(({ youtubeId }) => youtubeId));
+   });
+
    test('does not bring back a song an admin removed', async () => {
       await addSongs();
       await Music.updateOne({ youtubeId: two[0].youtubeId }, { isDeleted: true, deletedAt: new Date(), status: 'disabled' });
