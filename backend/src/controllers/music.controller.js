@@ -288,6 +288,8 @@ const deleteAlbum = asyncHandler(async (req, res) => {
 // =====================================
 // 📀 SONGS BY ARTIST
 // =====================================
+const oneLine = (name) => (name || '').replace(/\s+/g, ' ').trim() || 'Unknown artist';
+
 const getSongsByArtist = asyncHandler(async (req, res) => {
 
    const { artistId } = req.params;
@@ -310,12 +312,10 @@ const getSongsByArtist = asyncHandler(async (req, res) => {
    const normalizedSongs = songs
       .map((song) => {
          const artistDoc = song.artist && typeof song.artist === 'object' ? song.artist : null;
-         const fallbackArtistName = song.artistName || song.artist?.username || song.artist?.name || 'Unknown artist';
-         const artistName = artistDoc?.username || artistDoc?.name || fallbackArtistName || 'Unknown artist';
+         const accountName = oneLine(artistDoc?.username || artistDoc?.name);
          const title = typeof song.title === 'string' ? song.title.trim() : '';
          const normalizedTitle = title.replace(/\s+/g, ' ').trim();
          const placeholderTitle = normalizedTitle.toLowerCase() === 'song';
-         const normalizedArtistName = artistName.replace(/\s+/g, ' ').trim() || 'Unknown artist';
 
          return {
             ...song,
@@ -323,11 +323,12 @@ const getSongsByArtist = asyncHandler(async (req, res) => {
             artist: artistDoc
                ? {
                     ...artistDoc,
-                    username: normalizedArtistName,
-                    name: normalizedArtistName,
+                    username: accountName,
+                    name: accountName,
                  }
                : null,
-            artistName: normalizedArtistName,
+            // Who sings. That can be somebody else than the account, and every other list says it too.
+            artistName: oneLine(song.artistName || accountName),
             artistId: artistDoc?._id || song.artist || null,
             isPlaceholderTitle: placeholderTitle,
          };
