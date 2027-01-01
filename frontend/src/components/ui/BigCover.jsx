@@ -24,6 +24,7 @@ const isBig = async (url) => {
 export default function BigCover({ item, alt = '', className = '' }) {
   const image = useRef(null)
   const [arrivedUrl, setArrivedUrl] = useState('')
+  const [brokenUrl, setBrokenUrl] = useState('')
   const url = getCoverUrl(item)
   const bigUrl = url && getBigUrl(item)
 
@@ -42,9 +43,9 @@ export default function BigCover({ item, alt = '', className = '' }) {
     }
   }, [bigUrl])
 
-  if (!url) return <Artwork item={item} size="large" className={className} />
+  if (!url || brokenUrl === url) return <Artwork item={item} size="large" className={className} />
 
   const isSharp = Boolean(bigUrl) && arrivedUrl === bigUrl
   // sync: the browser draws the new picture in one step, else there is an empty moment between the two.
-  return <img ref={image} className={className} src={url} srcSet={isSharp ? bigUrl : undefined} alt={alt} decoding={isSharp ? 'sync' : 'async'} />
+  return <img ref={image} className={className} src={url} srcSet={isSharp ? bigUrl : undefined} alt={alt} decoding={isSharp ? 'sync' : 'async'} onError={() => setBrokenUrl(url)} />
 }

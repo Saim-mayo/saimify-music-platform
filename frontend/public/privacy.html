@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy policy | Saimify</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Dark or light, like the app.
+      document.documentElement.style.colorScheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+    </script>
     <style>
       :root { color-scheme: light dark; }
       body {
@@ -13,6 +17,7 @@
         padding: 2.5rem 1.25rem 4rem;
         font: 1rem/1.6 system-ui, sans-serif;
       }
+      a { color: inherit; }
       h1 { line-height: 1.2; }
       h2 { margin-top: 2rem; font-size: 1.2rem; }
       li { margin-bottom: 0.4rem; }

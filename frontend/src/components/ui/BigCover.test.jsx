@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BigCover from './BigCover'
 
@@ -116,6 +116,17 @@ describe('BigCover', () => {
 
     expect(container.firstChild).toHaveAttribute('class', 'song-cover')
     expect(container.firstChild).toHaveAttribute('alt', '')
+  })
+
+  it('shows the letters of the singer when the cover does not load, and the cover of the next song again', () => {
+    const { container, rerender } = render(<BigCover item={{ ...song('a'), artistName: 'Ali Sethi', artist: { username: 'saimify_charts' } }} alt="cover" />)
+
+    fireEvent.error(cover())
+    fireEvent.error(container.querySelector('img')) // the small one is the same picture
+
+    expect(container).toHaveTextContent('AS')
+    rerender(<BigCover item={song('b')} alt="cover" />)
+    expect(cover()).toHaveAttribute('src', normalUrl('b'))
   })
 
   it('shows letters when the song has no cover', () => {

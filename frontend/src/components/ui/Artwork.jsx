@@ -14,7 +14,7 @@ const getSeed = (value = '') => String(value || '').toLowerCase().trim().split('
 const getFallbackSymbol = (item = {}) => {
   const title = String(item?.title || item?.name || '').toLowerCase()
   if (title === 'liked songs' || title === 'liked song') return '♥'
-  return getInitials(item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || title) || '♪'
+  return getInitials(item?.artistName || item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || title) || '♪'
 }
 
 const getAvatarSource = (item = {}) => {
@@ -39,7 +39,7 @@ export default function Artwork({ item, size = 'medium', className = '' }) {
   const coverSource = item?.coverUrl || item?.cover || item?.imageUrl || item?.thumbnail || item?.artwork || ''
   const avatarSource = getAvatarSource(item)
   const title = item?.title || item?.name || item?.username || 'Untitled'
-  const labelSource = item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || item?.artist?.email || title
+  const labelSource = item?.artistName || item?.artist?.username || item?.artist?.name || item?.user?.username || item?.user?.name || item?.uploadedBy?.username || item?.owner?.username || item?.artist?.email || title
   const palette = palettes[getSeed(labelSource) % palettes.length]
   const fallback = getFallbackSymbol(item)
   const source = (coverSource || avatarSource) && !failed ? (coverSource || avatarSource) : ''
