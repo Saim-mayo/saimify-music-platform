@@ -10,16 +10,18 @@ const tell = ({ added, twice, refused, failed, isFull }) => {
     added && `${count(added)} added.`,
     twice && `${count(twice)} ${twice === 1 ? 'was' : 'were'} here already.`,
     refused && `${refused} ${refused === 1 ? 'file is' : 'files are'} not music.`,
-    // An iPhone keeps no files in a private window, and says so only here.
-    failed && `${count(failed)} could not be added. A private window can be the reason, or the file is not there any more.`,
+    // The file is gone since it was chosen, an iPhone was away and has to open its storage anew, or it is a private window.
+    failed && `${count(failed)} could not be added. Close Saimify and try again. A private window keeps no files.`,
     isFull && 'There is no room for more on this device.',
   ]
   showToast({ message: parts.filter(Boolean).join(' '), tone: added && !failed && !isFull ? 'success' : 'error' })
 }
 
-// "standalone" is a word of WebKit, so of Safari and of every browser on an iPhone. They delete what a page stores after seven
-// days without a visit. The app on the Home Screen is the exception, with a storage of its own: https://webkit.org/tracking-prevention/
-const forgetsInAWeek = () => navigator.standalone === false
+// Safari, and every browser on an iPhone, deletes what a page stores after seven days without a visit. The app on the Home
+// Screen is the exception, with a storage of its own: https://webkit.org/tracking-prevention/
+const isApp = () => navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches
+const forgetsInAWeek = () => navigator.vendor.startsWith('Apple') && !isApp()
+const isIPhone = () => 'standalone' in navigator // a word that Safari on a Mac does not know
 
 /** Reads the songs of this device and says where they are. */
 export default function MyFiles() {
@@ -32,7 +34,8 @@ export default function MyFiles() {
   return (
     <p className="note">
       Only on this device, never uploaded. They are gone when {isDemo ? 'the demo ends, or when ' : ''}you clear the data of your browser.
-      {!isDemo && forgetsInAWeek() && ' This browser also deletes them after 7 days without a visit. Saimify on your Home Screen keeps the files that you add there.'}
+      {!isDemo && forgetsInAWeek() && ' This browser also deletes them after 7 days without a visit.'}
+      {!isDemo && forgetsInAWeek() && isIPhone() && ' Saimify on your Home Screen keeps the files that you add there.'}
     </p>
   )
 }

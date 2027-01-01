@@ -84,7 +84,7 @@ describe('songs of this device', () => {
     FakeAudio.all = []
     player().registerAudioElement(createMediaElement(new FakeAudio(), new YouTubeMedia({ load: () => new Promise(() => {}) })))
     ;[first] = FakeAudio.all
-    useAuthStore.setState({ user: { _id: 'sam' } })
+    useAuthStore.setState({ user: { _id: 'sam' }, initialized: true, serverError: false })
     useLocalSongsStore.setState({ owner: '', songs: undefined, error: '' })
   })
 
@@ -105,6 +105,8 @@ describe('songs of this device', () => {
     ['03. Atif Aslam - Aadat.mp3', 'Aadat', 'Atif Aslam'],
     ['3 Peg.MP3', '3 Peg', 'Your file'],
     ['295.mp3', '295', 'Your file'],
+    ['295 - Sidhu Moose Wala.mp3', 'Sidhu Moose Wala', '295'],
+    ['012 - Atif Aslam - Aadat.mp3', 'Aadat', 'Atif Aslam'],
   ])('reads the name %s', (name, title, artistName) => {
     expect(readName(name)).toEqual({ title, artistName })
   })
@@ -314,6 +316,20 @@ describe('songs of this device', () => {
       expect(requests.map(([url]) => url)).toEqual(['/queue/clear'])
       expect(player().queue).toHaveLength(1)
     })
+
+    it.each([
+      ['the only file is removed', () => files().remove(one), () => [one], []],
+      ['the player is stopped while only files play', () => player().clearPlaybackQueue(), () => [one], []],
+      ['the player is stopped with a song of the server in it', () => player().clearPlaybackQueue(), () => [one, online(1)], ['/queue/clear']],
+    ])('end with the saved queue as it should be, when %s', async (name, end, queue, asked) => {
+      await play(queue())
+      requests = []
+      await end()
+      await nextTick(10)
+
+      expect(player()).toMatchObject({ queue: [], currentTrack: null })
+      expect(requests.map(([url]) => url)).toEqual(asked)
+    })
   })
 
   it('are only added when they are music and not here yet', async () => {
@@ -322,6 +338,20 @@ describe('songs of this device', () => {
 
     expect(answer).toEqual({ added: 2, twice: 1, refused: 1, failed: 0, isFull: false })
     expect(files().songs.map(({ title }) => title)).toEqual(['two', 'one'])
+  })
+
+  it('come into the list in groups, because a long list takes time to draw', async ({ onTestFinished }) => {
+    await files().load()
+    let drawn = 0
+    onTestFinished(useLocalSongsStore.subscribe((now, before) => { if (now.songs !== before.songs) drawn += 1 }))
+
+    const many = Array.from({ length: 60 }, (_, number) => mp3(`song ${number}.mp3`))
+
+    // Also one that is only waiting for the list is known already.
+    expect(await files().add([...many, many.at(-1)])).toMatchObject({ added: 60, twice: 1 })
+    expect(files().songs).toHaveLength(60)
+    expect(files().songs.slice(0, 2).map(({ title }) => title)).toEqual(['song 59', 'song 58'])
+    expect(drawn).toBeLessThan(15)
   })
 
   it('that had room stay, when the phone is full', async () => {
@@ -413,42 +443,69 @@ describe('songs of this device', () => {
   })
 
   describe('of a demo', () => {
+    const demo = { _id: 'demo-1', isDemo: true }
     const names = () => stored.map(({ name }) => name)
+    const theServerSays = async (answer) => {
+      useAuthStore.setState({ initialized: true, serverError: false, ...answer })
+      await nextTick(5)
+    }
 
     beforeEach(async () => {
       await files().load()
       await files().add([mp3('sam.mp3')])
-      useAuthStore.setState({ user: { _id: 'demo-1', isDemo: true } })
+      useAuthStore.setState({ user: demo })
       await files().load()
       await files().add([mp3('demo.mp3')])
       expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
     })
 
     it('are deleted when it ends, and those of an account stay', async () => {
-      useAuthStore.setState({ user: null })
-      await nextTick()
-
+      await theServerSays({ user: null })
       expect(names()).toEqual(['sam.mp3'])
     })
 
-    it('are deleted by the next one, when nobody has logged out', async () => {
-      const left = stored
-      useAuthStore.setState({ user: null })
-      await nextTick()
-      // As if the page had only been closed. A week later the demo is over, and somebody starts a new one.
-      stored = left
-      useAuthStore.setState({ user: { _id: 'demo-2', isDemo: true } })
-      await files().load()
+    // The page was closed while the demo ran. A new page knows nobody, until the server has answered.
+    describe('at the next visit', () => {
+      beforeEach(async () => {
+        const both = stored
+        useAuthStore.setState({ user: null, initialized: false })
+        await nextTick(5)
+        stored = both
+      })
 
-      expect(files().songs).toEqual([])
-      expect(names()).toEqual(['sam.mp3'])
+      it.each([
+        ['nobody is logged in any more', null],
+        ['somebody starts a new one', { _id: 'demo-2', isDemo: true }],
+        ['somebody logs in with an account', { _id: 'kim' }],
+      ])('are deleted when it is over and %s', async (name, user) => {
+        await theServerSays({ user })
+        expect(names()).toEqual(['sam.mp3'])
+      })
+
+      it('stay when it still runs', async () => {
+        await theServerSays({ user: demo })
+        await files().load()
+
+        expect(files().songs.map(({ title }) => title)).toEqual(['demo'])
+        expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
+      })
+
+      it('stay until the server has answered', async () => {
+        await theServerSays({ serverError: true })
+        expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
+
+        await theServerSays({})
+        expect(names()).toEqual(['sam.mp3'])
+      })
     })
 
-    it('stay while it runs', async () => {
-      useLocalSongsStore.setState({ owner: '', songs: undefined })
+    it('stay when an old tab looks at its own files, which still shows the user from before', async () => {
+      const both = stored
+      await theServerSays({ user: { _id: 'sam' } })
+      stored = both // started in another tab since then
       await files().load()
 
-      expect(files().songs.map(({ title }) => title)).toEqual(['demo'])
+      expect(files().songs.map(({ title }) => title)).toEqual(['sam'])
       expect(names()).toEqual(['sam.mp3', 'demo.mp3'])
     })
   })
@@ -482,10 +539,10 @@ describe('songs of this device', () => {
     expect(await files().add([mp3('one.mp3')])).toMatchObject({ added: 1 })
   })
 
-  it('say why, when the browser has no storage, and try again at the next visit', async () => {
+  it('say what helps, when the storage does not open, and try again at the next visit', async () => {
     disk.readFiles.mockRejectedValueOnce(new Error('private'))
     await files().load()
-    expect(files()).toMatchObject({ songs: [], error: expect.stringContaining('private window') })
+    expect(files()).toMatchObject({ songs: [], error: 'Your files cannot be read right now. Close Saimify and open it again. A private window keeps no files.' })
 
     await files().load()
     expect(files()).toMatchObject({ songs: [], error: '' })

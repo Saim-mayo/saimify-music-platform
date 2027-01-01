@@ -20,10 +20,14 @@
   mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
 }
 .library-chips::-webkit-scrollbar { display: none; }
-/* All four of an artist have room on a small phone too. */
-@media (max-width: 400px) {
+/* All four of an artist have room from 344 px on. */
+@media (max-width: 430px) {
   .library-chips { gap: 6px; }
   .library-chips .chip { padding: 0 12px; }
+}
+@media (max-width: 370px) {
+  .library-chips { gap: 4px; }
+  .library-chips .chip { padding: 0 8px; }
 }
 
 .library-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

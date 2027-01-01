@@ -719,7 +719,7 @@ describe('Library', () => {
       fireEvent.change(screen.getByLabelText('Songs from this device'), { target: { files: chosen } })
       await settle()
     }
-    afterEach(() => { act(() => useLocalSongsStore.setState({ load, add, remove, songs: undefined, owner: '' })) })
+    afterEach(() => { act(() => useLocalSongsStore.setState({ load, add, remove, songs: undefined, owner: '', error: '' })) })
 
     it('shows how to begin, and tells what became of the chosen files', async () => {
       const adding = vi.fn().mockResolvedValue({ added: 2, twice: 1, refused: 0, failed: 0, isFull: false })
@@ -746,7 +746,21 @@ describe('Library', () => {
       await choose([new File(['x'], 'one.mp3')])
       await choose([new File(['x'], 'two.mp3')])
 
-      expect(messages).toEqual(['1 song added. 2 songs could not be added. A private window can be the reason, or the file is not there any more.', 'There is no room for more on this device.'])
+      expect(messages).toEqual(['1 song added. 2 songs could not be added. Close Saimify and try again. A private window keeps no files.', 'There is no room for more on this device.'])
+    })
+
+    it('does not sound as if the files were lost, when they cannot be read right now', async () => {
+      answers['get /likes/user'] = { songs: [] }
+      await showFiles([])
+      expect(screen.getByRole('heading', { name: 'Play your own songs' })).toBeInTheDocument()
+
+      act(() => useLocalSongsStore.setState({ error: 'Your files cannot be read right now.' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Your files cannot be read right now.')
+      expect(screen.queryByRole('heading', { name: 'Play your own songs' })).toBeNull()
+
+      await press('Liked')
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'No liked songs yet' })).toBeInTheDocument()
     })
 
     it('offers only what works without the server', async () => {
@@ -789,15 +803,19 @@ describe('Library', () => {
       expect(screen.getByText(/never uploaded/)).toHaveTextContent('They are gone when the demo ends, or when you clear the data of your browser.')
     })
 
+    // Each browser of an iPhone is a Safari inside, and only there "standalone" is known.
     it.each([
-      ['in the browser of an iPhone', false, 1],
-      ['in the app on its Home Screen', true, 0],
-    ])('%s says what happens after a week', async (name, standalone, times) => {
-      navigator.standalone = standalone
-      onTestFinished(() => { delete navigator.standalone })
+      ['in the browser of an iPhone', 'Apple Computer, Inc.', false, /after 7 days without a visit. Saimify on your Home Screen keeps/],
+      ['in the app on its Home Screen', 'Apple Computer, Inc.', true, /your browser.$/],
+      ['in Safari on a Mac', 'Apple Computer, Inc.', undefined, /after 7 days without a visit.$/],
+      ['in Chrome', 'Google Inc.', undefined, /your browser.$/],
+    ])('%s says what happens after a week', async (name, vendor, standalone, sentence) => {
+      const whoMadeIt = vi.spyOn(navigator, 'vendor', 'get').mockReturnValue(vendor)
+      if (standalone !== undefined) navigator.standalone = standalone
+      onTestFinished(() => { delete navigator.standalone; whoMadeIt.mockRestore() })
       await showFiles([file])
 
-      expect(screen.queryAllByText(/after 7 days without a visit/)).toHaveLength(times)
+      expect(screen.getByText(/never uploaded/).textContent).toMatch(sentence)
     })
 
     it('tells nothing to the next user about files of the one before', async () => {

@@ -33,6 +33,7 @@ export default function Library() {
   const isArtist = isArtistApproved(user)
   const { playlists, liked, songs, error, reload, createPlaylist, deletePlaylist } = useLibraryData({ isArtist })
   const files = useLocalSongsStore((state) => state.songs)
+  const filesError = useLocalSongsStore((state) => state.error)
   const [params, setParams] = useSearchParams()
   const navigationType = useNavigationType()
   const [text, setText] = useState('')
@@ -61,7 +62,8 @@ export default function Library() {
   const words = text.trim()
   const shown = all && (isByName ? sortByName(all) : all).filter((item) => hasWords(isPlaylists ? item.title : `${item.title} ${getArtistName(item)}`, words))
   const isNotFound = Boolean(words) && !shown?.length
-  const isEmpty = !(isPlaylists ? playlists : all)?.length
+  // Files that cannot be read right now are still there: "Play your own songs" would sound as if they were lost.
+  const isEmpty = !(isPlaylists ? playlists : all)?.length && !(isFiles && filesError)
 
   // The address keeps the list, so the Back button finds it again.
   const show = (id) => {
@@ -78,7 +80,7 @@ export default function Library() {
     <div className="content-shell library">
       <div className="library-top">
         <div className="library-chips" role="group" aria-label="What to show">
-          {/* Short words: a phone has room for all four. */}
+          {/* Short words: a phone has room for all four. On a very small one the row moves with the finger. */}
           {views.map(({ id, name, chip = name }) => (
             <button type="button" className="chip" key={id} aria-pressed={id === view.id} onClick={() => show(id)}>{chip}</button>
           ))}
