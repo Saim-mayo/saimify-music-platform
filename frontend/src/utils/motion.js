@@ -9,6 +9,7 @@ const TAP_IS_OLD_MS = 1000
 
 let tap = null
 let flight = null
+let hold = null
 
 // The picture inside its box: a wide cover stands with free space in a square one.
 const measurePicture = (image) => {
@@ -19,11 +20,22 @@ const measurePicture = (image) => {
   return new DOMRect(box.x, box.y + (box.height - height) / 2, box.width, height)
 }
 
+// What has to stay under the finger when the player opens or closes: the tapped thing. A key of the player goes away
+// itself, so there it is the first song in the lower half of the screen.
+const findHold = (target) => target.closest?.('main button, main a')
+  || [...document.querySelectorAll('main :is(.song-row, .song-tile, .album-tile)')]
+    .find((item) => item.getBoundingClientRect().top > window.innerHeight / 2 && !item.closest('.home-next'))
+
 /**
  * Listens to every click before the page does: it remembers which cover was tapped and where.
  * So no page has to know that covers fly.
  */
 export const rememberTap = ({ target }) => {
+  const element = findHold(target)
+  hold = element ? { element, top: element.getBoundingClientRect().top } : null
+  // The page answers a tap at once. What changes it later is something else.
+  setTimeout(() => { hold = null })
+
   const image = target.closest?.('button, a')?.querySelector('img') || target.closest?.('article, li')?.querySelector('img')
   tap = image ? { url: image.src, picture: image.currentSrc || image.src, box: measurePicture(image), time: performance.now() } : null
 }
@@ -55,6 +67,9 @@ export const flyCover = (coverUrl, place, hidden) => {
   flight = copy.animate([{ transform: start }, { transform: 'none' }], timing)
   flight.finished.finally(() => copy.remove())
 }
+
+/** How far the page has carried the tapped thing away. null: nobody has tapped, or it is gone. */
+export const readShift = () => (hold?.element.isConnected ? hold.element.getBoundingClientRect().top - hold.top : null)
 
 /** Ends the flight at once: the video is there, and nothing may lie over it. */
 export const landCover = () => {

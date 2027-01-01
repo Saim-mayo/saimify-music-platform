@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { addToQueue, apiClient, clearQueue, getCurrentQueue, getFullQueue, recordPlay, replaceQueue, toggleRepeat as updateRepeat, toggleShuffle as updateShuffle } from '@/api'
+import { expectSecondTap } from '@/utils/secondTap'
 import { dispatchErrorToast } from '@/utils/toast'
 import { isSameStreamUrl } from './audioUrlUtils'
 import { isYouTubeUrl } from './youtubeMedia'
@@ -71,10 +72,12 @@ const saveQueue = ({ queue, currentIndex }, isLastOneGone = false) => {
 // videos with repeat would go round for ever.
 let failedInARow = 0
 
+const whyBroken = (track) => (isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
+
 /** A video can be removed or closed for other sites, and not every device knows every kind of file. The next one plays. */
-const skipBroken = async (track) => {
+const skipBroken = async (track, message = whyBroken(track)) => {
   const { queue, skipNext } = usePlayerStore.getState()
-  dispatchErrorToast(null, isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
+  dispatchErrorToast(null, message)
   failedInARow += 1
   if (failedInARow < queue.length) await skipNext()
   // Not its place in the list: somebody can have chosen the first song of another list meanwhile.
@@ -164,7 +167,10 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
     try {
       await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
     } catch (error) {
-      if (isStillChosen()) dispatchErrorToast(error)
+      if (!isStillChosen()) return false
+      // Taken out of the app while it stood in a queue. The songs after it are still there.
+      if (error?.response?.status === 404) await skipBroken(track, `"${track.title}" is not in Saimify any more.`)
+      else dispatchErrorToast(error)
       return false
     }
   }
@@ -476,6 +482,7 @@ export const usePlayerStore = create((set, get) => ({
     const audio = get().audioElement
     // It plays already, from another list. It goes on, only what comes after it is new.
     const goesOn = Boolean(audio) && !audio.paused && isSameStreamUrl(audio.src, selectedTrack.streamUrl)
+    expectSecondTap()
     // A new choice: songs that failed before do not count any more.
     failedInARow = 0
     renewedAt = 0

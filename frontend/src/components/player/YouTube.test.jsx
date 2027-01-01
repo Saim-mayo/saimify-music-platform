@@ -290,6 +290,31 @@ describe('a YouTube song in the player', () => {
     expect(scrollBy).toHaveBeenLastCalledWith(0, -220)
   })
 
+  // Home puts its big covers away when the player opens, so the page gets longer and shorter in the same moment.
+  it('keeps a tapped song where it is, also when more than the player changes above it', async () => {
+    const isOpen = () => document.documentElement.dataset.stage === 'video'
+    let scrolled = 0
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      return new DOMRect(0, this.closest('.song-row') ? (isOpen() ? 500 : 300) - scrolled : 0, 320, 80)
+    })
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    vi.stubGlobal('scrollY', 900)
+    render(<MemoryRouter><main><SongRow song={video(1)} songs={[video(1)]} /></main><Player /></MemoryRouter>)
+
+    await act(async () => { screen.getByRole('button', { name: 'Play Video 1 by Singer' }).click() })
+    expect(scrollBy.mock.calls).toEqual([[0, 200]])
+
+    // A key of the player goes away itself. Then the songs below it stay.
+    await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
+    expect(scrollBy.mock.calls).toEqual([[0, 200], [0, -200]])
+
+    // Nobody has tapped when the player closes by itself. The song of an old tap is far away by then.
+    await act(async () => { screen.getByRole('button', { name: 'Play Video 1 by Singer' }).click() })
+    scrolled = 150
+    await act(async () => usePlayerStore.getState().closeVideo())
+    expect(scrollBy).toHaveBeenCalledTimes(3)
+  })
+
   describe('rules of YouTube', () => {
     it('nothing of ours lies on the video: the cover waits behind the frame', async () => {
       renderPlayer()

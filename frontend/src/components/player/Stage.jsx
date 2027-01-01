@@ -5,7 +5,7 @@ import { Artwork, BigCover, Icon, PlayPause } from '@/components/ui'
 import { getArtistName, getCoverUrl } from '@/domain/media'
 import { usePlayerStore } from '@/store'
 import { youtubeMedia } from '@/store/youtubeMedia'
-import { flyCover, slidePage } from '@/utils/motion'
+import { flyCover, readShift, slidePage } from '@/utils/motion'
 import PlayerKeys from './PlayerKeys'
 import QueueSheet from './QueueSheet'
 import TimeLine from './TimeLine'
@@ -50,14 +50,16 @@ export default function Stage({ track, isOpen }) {
 
   const setHost = useCallback((element) => youtubeMedia.setHost(element), [])
 
-  // The page makes room. When it is scrolled it keeps its place, so nothing jumps under the finger.
+  // The page makes room. When it is scrolled, the tapped song keeps its place, so nothing jumps under the finger. The
+  // height of the player is not enough for that: Home puts away its big covers in the same moment.
   useLayoutEffect(() => {
     const now = isOpen ? measureHeight(stage.current) : 0
     const more = now - height.current
     height.current = now
-    if (!more) return
-    if (window.scrollY > 0) window.scrollBy(0, more)
-    else slidePage(-more)
+    const moved = readShift() ?? more
+    if (!moved) return
+    if (window.scrollY > 0) window.scrollBy(0, moved)
+    else if (more) slidePage(-moved)
   }, [isOpen, isVideo])
 
   useLayoutEffect(() => {

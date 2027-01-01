@@ -263,6 +263,29 @@ describe('Player', () => {
       expect(audio.src).toContain(nextSong._id)
       expect(counted).toEqual([song._id, nextSong._id])
     })
+
+    it('goes on with the one after it, when a song of the queue was taken out of the app', async ({ onTestFinished }) => {
+      const messages = []
+      const onToast = ({ detail }) => messages.push(detail.message)
+      window.addEventListener('toast', onToast)
+      onTestFinished(() => window.removeEventListener('toast', onToast))
+      const answer = apiClient.defaults.adapter
+      apiClient.defaults.adapter = async (config) => {
+        if (config.url.endsWith(`/can-stream/${otherSong._id}`)) throw new AxiosError('failed', 'ERR', config, null, { status: 404, data: { message: 'Song not found' } })
+        return answer(config)
+      }
+
+      const audio = await renderPlaying([song, otherSong, nextSong, otherSong])
+      await reachEnd(audio)
+      await vi.waitFor(() => expect(audio.src).toContain(nextSong._id))
+      expect(player().isPlaying).toBe(true)
+      expect(messages).toEqual(['"Second song" is not in Saimify any more.'])
+
+      // Nothing comes after it: then the music is over.
+      await reachEnd(audio)
+      await vi.waitFor(() => expect(messages).toHaveLength(2))
+      expect(player().isPlaying).toBe(false)
+    })
   })
 
   it('shows nothing before a song is chosen', () => {
@@ -581,6 +604,19 @@ describe('Player', () => {
 
       expect(screen.queryByRole('region', { name: /^More by/ })).toBeNull()
       expect(button('Download')).toBeNull()
+    })
+
+    it('names the account of the other songs, and leaves out those that come next anyway', async () => {
+      const piece = (n) => ({ _id: `piece-${n}`, title: `Piece ${n}`, artistName: `Pianist ${n}`, artist: { _id: 'musopen', username: 'Musopen' }, createdAt: '2027-01-01T12:00:00Z' })
+      const pieces = [1, 2, 3].map(piece)
+      apiClient.defaults.adapter = async (config) => ({ data: config.url === '/music/artist/musopen/songs' ? { songs: pieces } : {}, status: 200, headers: {}, config })
+      usePlayerStore.setState({ currentTrack: pieces[0], queue: pieces.slice(0, 2) })
+      show()
+
+      const more = await screen.findByRole('region', { name: 'More by Musopen' })
+      expect(within(more).getAllByRole('listitem').map((row) => row.querySelector('strong').textContent)).toEqual(['Piece 3'])
+      // It is the day of the upload. Nobody here knows when the song was released.
+      expect(screen.getByText('January 1, 2027').previousSibling).toHaveTextContent('Added')
     })
 
     it('has no hint to "Add to queue" for a file of the device, whose menu does not have it', async () => {
