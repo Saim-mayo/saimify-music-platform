@@ -846,7 +846,9 @@ export const usePlayerStore = create((set, get) => ({
 
   /** Stops the sound, forgets the queue and puts the player away. */
   clearPlaybackQueue() {
+    // The server does not know about files: the queue that it keeps is the one from before, for another day.
+    const isKnown = get().queue.some(isOfServer)
     get().resetPlayback()
-    saveQueue(get())
+    if (isKnown) saveQueue(get())
   },
 }))
