@@ -115,6 +115,24 @@ describe('a YouTube song', () => {
       expect(res.body.songs.songs.map(({ title }) => title).sort()).toEqual(titles);
       expect(res.body.songs.pagination.totalItems).toBe(titles.length);
    });
+
+   test('stands in a list with all that Home sorts by and the player shows, and nothing about files', async () => {
+      const coverUrl = 'https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg';
+      const { artist } = await videoSong({ artistName: 'A singer', genre: 'Pop', playCount: 3, coverUrl });
+      await upload(artist, { title: 'Upload', genre: 'Pop' });
+
+      const all = await request(app).get('/api/music/all-songs').expect(200);
+      const found = await request(app).get('/api/music/search/songs').query({ q: 'Pop', genre: 'Pop' }).expect(200);
+
+      for (const songs of [all.body.songs.songs, found.body.results]) {
+         expect(songs).toHaveLength(2);
+         expect(songs.find(({ source }) => source === 'youtube')).toMatchObject({
+            title: 'A video', youtubeId: 'abcdefghijk', artistName: 'A singer', genre: 'Pop', playCount: 3, coverUrl,
+            premiumOnly: false, allowDownload: false, createdAt: expect.any(String), artist: { username: expect.any(String) }
+         });
+         for (const song of songs) for (const field of ['fileId', 'filePath', 'fileUrl']) expect(song).not.toHaveProperty(field);
+      }
+   });
 });
 
 describe('the search', () => {
