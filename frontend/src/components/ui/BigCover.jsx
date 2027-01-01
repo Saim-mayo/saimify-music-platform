@@ -26,7 +26,8 @@ export default function BigCover({ item, alt = '', className = '' }) {
   const [arrivedUrl, setArrivedUrl] = useState('')
   const [brokenUrl, setBrokenUrl] = useState('')
   const url = getCoverUrl(item)
-  const bigUrl = url && getBigUrl(item)
+  const isShown = Boolean(url) && brokenUrl !== url
+  const bigUrl = isShown ? getBigUrl(item) : '' // without the normal picture there is nothing to watch
 
   useEffect(() => {
     if (!bigUrl || !window.IntersectionObserver || navigator.connection?.saveData) return undefined
@@ -43,7 +44,7 @@ export default function BigCover({ item, alt = '', className = '' }) {
     }
   }, [bigUrl])
 
-  if (!url || brokenUrl === url) return <Artwork item={item} size="large" className={className} />
+  if (!isShown) return <Artwork item={item} size="large" className={className} />
 
   const isSharp = Boolean(bigUrl) && arrivedUrl === bigUrl
   // sync: the browser draws the new picture in one step, else there is an empty moment between the two.

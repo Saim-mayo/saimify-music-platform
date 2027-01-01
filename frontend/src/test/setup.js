@@ -15,6 +15,15 @@ HTMLDialogElement.prototype.showModal ??= function showModal() {
   this.querySelector(FOCUSABLE)?.focus()
 }
 
+// jsdom does not have it. Like a browser it wants an element: null as the target ends the whole app.
+globalThis.IntersectionObserver ??= class {
+  observe(target) {
+    if (!(target instanceof Element)) throw new TypeError("parameter 1 is not of type 'Element'.")
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
 // Nothing has a place in jsdom, so nothing can scroll.
 Element.prototype.scrollIntoView ??= () => {}
 

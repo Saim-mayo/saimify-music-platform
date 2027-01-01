@@ -149,5 +149,6 @@ export default function App() {
     return <><ServerWakeNotice /><LoadingSpinner label="Preparing your listening space…" /></>
   }
 
-  return <><ServerWakeNotice /><BrowserRouter><AppFrame /></BrowserRouter></>
+  // The pages have their own net. This one is for the bars and the player: without it an error there leaves an empty page.
+  return <><ServerWakeNotice /><PageBoundary><BrowserRouter><AppFrame /></BrowserRouter></PageBoundary></>
 }

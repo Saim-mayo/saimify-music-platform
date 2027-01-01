@@ -16,10 +16,11 @@ describe('BigCover', () => {
   beforeEach(() => {
     asked = {}
     see = () => {}
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(tell) { see = (isIntersecting = true) => act(async () => { tell([{ isIntersecting }]) }) }
-      observe() {}
-      disconnect() {}
+    vi.stubGlobal('IntersectionObserver', class extends IntersectionObserver {
+      constructor(tell) {
+        super()
+        see = (isIntersecting = true) => act(async () => { tell([{ isIntersecting }]) })
+      }
     })
     vi.stubGlobal('Image', class {
       decode() {
@@ -127,6 +128,17 @@ describe('BigCover', () => {
     expect(container).toHaveTextContent('AS')
     rerender(<BigCover item={song('b')} alt="cover" />)
     expect(cover()).toHaveAttribute('src', normalUrl('b'))
+  })
+
+  // "Next" and "previous" in the player. There was no picture to watch then, and the whole app went away.
+  it('tries the cover that did not load again when its song comes back', () => {
+    const { container, rerender } = render(<BigCover item={song('a')} alt="cover" />)
+    fireEvent.error(cover())
+    rerender(<BigCover item={song('b')} alt="cover" />)
+
+    rerender(<BigCover item={song('a')} alt="cover" />)
+
+    expect(container.querySelector('img')).toHaveAttribute('src', normalUrl('a'))
   })
 
   it('shows letters when the song has no cover', () => {
