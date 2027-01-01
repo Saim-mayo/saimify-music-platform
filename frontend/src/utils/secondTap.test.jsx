@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { apiClient } from '@/api'
 import Player from '@/components/player/Player'
 import { SongRow } from '@/components/song'
@@ -17,10 +17,13 @@ describe('the second tap of a double one', () => {
   const button = (name) => screen.getByRole('button', { name })
   const row = (name) => within(screen.getByRole('main')).getByRole('button', { name: `Play Song ${name} by Unknown artist` })
 
-  // A browser writes down when the finger touched the screen, jsdom does not.
+  // A browser writes down when and where the finger touched the screen, jsdom does not.
   const touch = (type, element, { x = 100, y = 400, detail = 1 }) => {
-    const event = createEvent[type](element, { clientX: x, clientY: y, detail })
+    const place = { clientX: x, clientY: y }
+    const isTouch = type.startsWith('touch')
+    const event = createEvent[type](element, isTouch ? {} : { ...place, detail })
     Object.defineProperty(event, 'timeStamp', { value: performance.now() })
+    if (isTouch) Object.defineProperty(event, 'changedTouches', { value: [place] })
     fireEvent(element, event)
     return event
   }
@@ -87,6 +90,31 @@ describe('the second tap of a double one', () => {
 
     const later = await tap(screen.getByRole('slider', { name: 'Volume' }))
     expect(later.press.defaultPrevented).toBe(false)
+  })
+
+  // A slider jumps when the finger comes down. The click comes much later.
+  it('moves no slider with a finger either, and the song does not jump', async () => {
+    const press = async (after) => {
+      vi.advanceTimersByTime(after)
+      const line = screen.getByRole('slider', { name: 'Seek' })
+      const place = { x: 104, y: 395 }
+      await act(async () => touch('pointerDown', line, place))
+      const { defaultPrevented } = touch('touchStart', line, place)
+      // What a browser does now, when nobody has said no.
+      if (!defaultPrevented) await act(async () => fireEvent.change(line, { target: { value: '90' } }))
+      await act(async () => touch('pointerUp', line, place))
+    }
+    await tap(row('one'))
+    const seekTo = vi.fn()
+    const { seekTo: realSeekTo } = player()
+    onTestFinished(() => usePlayerStore.setState({ seekTo: realSeekTo }))
+    act(() => usePlayerStore.setState({ duration: 200, seekTo }))
+
+    await press(200)
+    expect(seekTo).not.toHaveBeenCalled()
+
+    await press(600)
+    expect(seekTo).toHaveBeenCalledExactlyOnceWith(90)
   })
 
   it('and on a slow phone, which shows the player much later', async () => {

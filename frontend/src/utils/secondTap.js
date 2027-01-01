@@ -28,7 +28,19 @@ export const dropSecondTap = (event) => {
   } else last = { x: event.clientX, y: event.clientY }
 }
 
-/** A slider moves when the mouse is pressed, before there is a click. */
-export const holdSlider = (event) => {
-  if (isSecondTap(event)) event.preventDefault()
+const PRESSES = ['pointerdown', 'mousedown', 'touchstart']
+
+/**
+ * For the ref of a slider. It moves as soon as the mouse or the finger comes down, before there is a click. Listened to
+ * by hand, because the touch events of React cannot stop the browser.
+ */
+export const guardSlider = (slider) => {
+  const drop = (event) => {
+    const { clientX, clientY } = event.changedTouches?.[0] || event
+    if (!isSecondTap({ clientX, clientY, detail: 1, timeStamp: event.timeStamp })) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  PRESSES.forEach((press) => slider.addEventListener(press, drop, { passive: false }))
+  return () => PRESSES.forEach((press) => slider.removeEventListener(press, drop))
 }

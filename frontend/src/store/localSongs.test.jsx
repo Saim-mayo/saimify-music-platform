@@ -284,6 +284,16 @@ describe('songs of this device', () => {
       expect(told).toEqual([])
     })
 
+    it('stay silent when somebody has pressed pause before the browser says so', async () => {
+      player().skipNext()
+      player().togglePlay()
+      await nextTick(20)
+
+      expect(player()).toMatchObject({ isPlaying: false, currentTrack: { title: 'two' } })
+      expect(heard()).toEqual([])
+      expect(told).toEqual([])
+    })
+
     it('say what helps, when the storage does not open either', async () => {
       disk.readFiles.mockRejectedValueOnce(new DOMException('lost', 'UnknownError'))
       player().skipNext()

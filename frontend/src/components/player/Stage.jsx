@@ -96,6 +96,7 @@ export default function Stage({ track, isOpen }) {
 
     const observe = () => {
       observer?.disconnect()
+      height.current = measureHeight(stage.current) // on its side, a phone has another player
       setDepth(0)
       if (window.getComputedStyle(title).position !== 'sticky') return
       const covered = Math.round(title.getBoundingClientRect().bottom)

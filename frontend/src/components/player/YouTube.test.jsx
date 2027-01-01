@@ -296,6 +296,8 @@ describe('a YouTube song in the player', () => {
         Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
       })
       render(<MemoryRouter>{page}<Player /></MemoryRouter>)
+      // On its side a phone has the player beside the page.
+      return { turn: () => act(async () => { style.textContent = ''; window.dispatchEvent(new Event('resize')) }) }
     }
     const press = (name) => act(async () => { screen.getByRole('button', { name }).click() })
     // Where the song stands on the screen: `top` px from the start of the page.
@@ -321,6 +323,17 @@ describe('a YouTube song in the player', () => {
 
       await play(own)
       expect(place).toBe(FREE)
+    })
+
+    it('stays when the next song comes on a phone that was turned on its side meanwhile', async () => {
+      vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+      const { turn } = open(null, { at: 300 })
+      await play(video(1))
+      await turn()
+      window.scrollTo(0, 600)
+
+      await play(own)
+      expect(place).toBe(600)
     })
 
     it('stays at the top of a phone: the player pushes the songs down', async () => {

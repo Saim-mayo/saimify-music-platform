@@ -4,6 +4,8 @@
 
 const API_URL = 'https://www.youtube.com/iframe_api'
 const PREFIX = 'youtube:'
+// The code of our own for "the player did not come". Those of YouTube, for a video, begin with 2.
+export const NO_PLAYER = 0
 const TICK_MS = 250
 // After a longer break nobody expects the music to go on by itself.
 const SHORT_BREAK_MS = 10 * 60 * 1000
@@ -254,7 +256,7 @@ export class YouTubeMedia extends EventTarget {
           },
         })
       })
-      .catch(() => this.fail(0))
+      .catch(() => this.fail(NO_PLAYER))
       .finally(() => {
         this.isCreating = false
       })

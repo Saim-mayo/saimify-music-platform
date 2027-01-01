@@ -1,5 +1,6 @@
 const CONTROLS = 'a[href], button, input, select, textarea'
 const BOXES = 'dialog, main, .stage, .topbar'
+const PLAY_KEY = '.stage .key--play'
 
 const controlsOf = (box) => [...box.querySelectorAll(CONTROLS)]
 
@@ -23,6 +24,12 @@ export const focusPage = () => {
   if (!page) return
   page.tabIndex = -1 // so that a script can give it the focus, the Tab key does not stop there
   page.focus()
+}
+
+/** The key for play and pause. false: the player is not open. */
+export const focusPlayer = () => {
+  const key = document.querySelector(PLAY_KEY)
+  return Boolean(key) && take(key)
 }
 
 // Something else stands there now. A sheet goes on with its first line, a page with its start.
@@ -49,7 +56,8 @@ export default function keepFocus() {
     const box = control?.closest(BOXES)
     if (!box || control.hidden) return // "Add files" presses a hidden field, the focus belongs to the button
     uses = uses.filter((use) => use.box !== box)
-    uses.push({ box, step: stepOf(box), control, place: controlsOf(box).indexOf(control), wasOff: false })
+    const hadPlayer = Boolean(document.querySelector(PLAY_KEY))
+    uses.push({ box, step: stepOf(box), control, place: controlsOf(box).indexOf(control), wasOff: false, hadPlayer })
   }
 
   const repair = () => {
@@ -66,6 +74,8 @@ export default function keepFocus() {
     }
 
     uses.pop()
+    // A big cover is the player now. In its place stands another list, and the next Enter would play something else.
+    if (!last.hadPlayer && focusPlayer()) return
     if (stepOf(last.box) !== last.step || !focusAt(last.box, last.place)) focusStart(last.box)
   }
 

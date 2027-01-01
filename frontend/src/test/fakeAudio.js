@@ -5,6 +5,10 @@ const until = (target, type) => new Promise((resolve) => target.addEventListener
 // An <audio> element that does what browsers do, without a sound. Time only moves when a test says so.
 export class FakeAudio extends EventTarget {
   static all = []
+  // The end of the address of a file that does not come. Chrome sends the event "error" and then refuses play(), Safari
+  // does it the other way round.
+  static missing = ''
+  static isSafari = false
 
   src = ''
   currentTime = 0
@@ -43,8 +47,19 @@ export class FakeAudio extends EventTarget {
   async play() {
     if (this.isRefused) throw Object.assign(new Error('no tap'), { name: 'NotAllowedError' })
     this.paused = false
+    if (FakeAudio.missing && this.src.endsWith(FakeAudio.missing)) await this.#fail()
     this.#emitLater('play', ...(this.readyState >= 3 ? ['playing'] : []))
     await Promise.race([until(this, 'playing'), this.interrupted()])
+  }
+
+  async #fail() {
+    const { loads } = this
+    await nextTick()
+    if (loads !== this.loads) throw new DOMException('The play() request was interrupted', 'AbortError')
+    this.error = { code: 4 }
+    if (FakeAudio.isSafari) setTimeout(() => this.emit('error'))
+    else this.emit('error')
+    throw new DOMException('Failed to load because no supported source was found.', 'NotSupportedError')
   }
 
   // How a play() ends that still waits for the sound, when load() or pause() come first.

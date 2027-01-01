@@ -31,11 +31,11 @@ describe('a song that cannot be played', () => {
     window.addEventListener('toast', onToast)
     apiClient.defaults.adapter = async (config) => {
       const answer = answers[config.url.split('/can-stream/')[1]]
-      if (!answer) return { data: { playCount: 1 }, status: 200, headers: {}, config }
+      if (!answer) return { data: { playCount: 1, queue: [one, two, three, four] }, status: 200, headers: {}, config }
       await nextTick(answer.after)
       throw new AxiosError('failed', 'ERR', config, null, { status: answer.status, data: { message: answer.message } })
     }
-    FakeAudio.all = []
+    Object.assign(FakeAudio, { all: [], missing: '', isSafari: false })
     store().registerAudioElement(createMediaElement(new FakeAudio(), new YouTubeMedia({ load: () => new Promise(() => {}) })))
   })
 
@@ -57,6 +57,8 @@ describe('a song that cannot be played', () => {
 
     store().skipNext()
     await heard('Song 3')
+    store().togglePlay()
+    store().togglePlay()
     store().skipPrevious()
     await heard('Song 1')
     store().skipNext()
@@ -73,6 +75,45 @@ describe('a song that cannot be played', () => {
     await heard('Song 3')
     await store().skipPrevious()
     await heard('Song 1')
+  })
+
+  describe('together with another one at the end of the queue', () => {
+    beforeEach(async () => {
+      refuse(three)
+      refuse(four)
+      play([one, two, three, four], 1)
+      await heard('Song 2')
+      store().skipNext()
+      await heard('Song 4, silent')
+      await calm()
+    })
+
+    it('leaves the way back open', async () => {
+      store().skipPrevious()
+      await heard('Song 2')
+      store().skipPrevious()
+      await heard('Song 1')
+      expect(messages).toEqual([isGone(three), isGone(four)])
+    })
+
+    // Otherwise the key would do nothing, and nobody would know why.
+    it('is tried again by "next", after the way back', async () => {
+      store().skipPrevious()
+      await heard('Song 2')
+      answers = {}
+
+      store().skipNext()
+      await heard('Song 3')
+    })
+
+    it('is tried again when play brings the last one back', async () => {
+      answers = {}
+      store().togglePlay()
+      await heard('Song 4')
+
+      store().skipPrevious()
+      await heard('Song 3')
+    })
   })
 
   it('is not drawn a second time by shuffle', async () => {
@@ -119,6 +160,38 @@ describe('a song that cannot be played', () => {
     store().skipNext()
     await heard('Song 3')
     store().skipPrevious()
+    await heard('Song 2')
+  })
+
+  it('gets a new try when somebody puts it into the queue', async () => {
+    refuse(two)
+    play([one, two, three])
+    await heard('Song 1')
+    store().skipNext()
+    await heard('Song 3')
+    store().skipPrevious()
+    await heard('Song 1')
+    answers = {}
+
+    await store().enqueueTrack(two._id)
+    store().skipNext()
+    await heard('Song 2')
+  })
+
+  it('gets a new try after the music was stopped, also in the old queue', async () => {
+    refuse(two)
+    play([one, two, three])
+    await heard('Song 1')
+    store().skipNext()
+    await heard('Song 3')
+    answers = {}
+
+    store().resetPlayback()
+    store().setQueue([one, two, three])
+    usePlayerStore.setState({ currentTrack: store().queue[0] })
+    store().togglePlay()
+    await heard('Song 1')
+    store().skipNext()
     await heard('Song 2')
   })
 
@@ -169,5 +242,49 @@ describe('a song that cannot be played', () => {
     await evening()
     await evening()
     expect(messages).toEqual([isGone(two), isGone(two)])
+  })
+
+  describe.each([['Chrome', false], ['Safari', true]])('and whose file does not come, as %s tells it', (name, isSafari) => {
+    beforeEach(() => { Object.assign(FakeAudio, { missing: two._id, isSafari }) })
+
+    it('is passed on a locked phone when it was taken away', async () => {
+      refuse(two)
+      play([one, two, three])
+      await heard('Song 1')
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+
+      FakeAudio.all.find(({ paused }) => !paused).end()
+
+      await heard('Song 3')
+      expect(messages).toEqual([isGone(two)])
+    })
+
+    it('gets a second try, and then the player says so', async () => {
+      play([one, two, three], 1)
+
+      await vi.waitFor(() => expect(messages).toEqual(['This song cannot be played right now.']))
+      expect(now()).toBe('Song 2, silent')
+      expect(FakeAudio.all[0].loads).toBe(3) // empty, the first try and the second one
+    })
+  })
+
+  // A school, an office or a blocker: then no video plays, and the whole queue would run through.
+  it('has no fault when YouTube cannot be reached: the music stops there, and play tries it again', async () => {
+    const load = vi.fn(async () => { throw new Error('blocked') })
+    const youtube = new YouTubeMedia({ load })
+    youtube.setHost(document.createElement('div'))
+    store().registerAudioElement(createMediaElement(new FakeAudio(), youtube))
+    const videos = [5, 6].map((n) => ({ _id: `688219d7e7af17ff2a2ee95${n}`, title: `Video ${n}`, source: 'youtube', youtubeId: `video-id-0${n}` }))
+    const noYouTube = 'YouTube cannot be reached. Check your internet, or whether this network blocks YouTube.'
+
+    play([...videos, one])
+    await vi.waitFor(() => expect(messages).toEqual([noYouTube]))
+    await calm()
+    expect(now()).toBe('Video 5, silent')
+
+    store().togglePlay()
+    await vi.waitFor(() => expect(messages).toEqual([noYouTube, noYouTube]))
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(now()).toBe('Video 5, silent')
   })
 })

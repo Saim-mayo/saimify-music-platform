@@ -45,7 +45,7 @@ describe('Home', () => {
   })
 
   afterEach(() => {
-    usePlayerStore.setState({ playTrack, togglePlay, currentTrack: null, queue: [], currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null, progress: 0, duration: 0 })
+    usePlayerStore.setState({ playTrack, togglePlay, currentTrack: null, queue: [], currentIndex: 0, isPlaying: false, isOver: false, isStageOpen: false, playbackContext: null, progress: 0, duration: 0 })
     useAuthStore.setState({ user: null })
     useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
@@ -297,23 +297,23 @@ describe('Home', () => {
       act(() => usePlayerStore.setState({ ...lastSong, progress: 95 }))
       press()
       expect(goOn).toHaveBeenCalledOnce()
-      // Paused at its very beginning, but it is not the last song.
-      act(() => usePlayerStore.setState({ ...lastSong, currentTrack: own(1), currentIndex: 0, progress: 0 }))
+      // Paused at its very beginning, or still on its way.
+      act(() => usePlayerStore.setState({ ...lastSong, progress: 0, duration: 0 }))
       press()
       expect(goOn).toHaveBeenCalledTimes(2)
       expect(play).toHaveBeenCalledOnce()
 
       // At the end the player stays at the last song, and its time is 0 again. Without a length it could not be played.
       for (const duration of [200, 0]) {
-        act(() => usePlayerStore.setState({ ...lastSong, duration, progress: 0 }))
+        act(() => usePlayerStore.setState({ ...lastSong, isOver: true, duration, progress: 0 }))
         press()
       }
       expect(goOn).toHaveBeenCalledTimes(2)
       expect(play).toHaveBeenCalledTimes(3)
       expect(play.mock.lastCall.slice(0, 3)).toEqual([own(1), [own(1), own(2)], 0])
 
-      // The last one has just begun: the key stops it.
-      act(() => usePlayerStore.setState({ ...lastSong, isPlaying: true, progress: 0 }))
+      // The last one has just begun again, by a key of the browser that the player only hears of: the key stops it.
+      act(() => usePlayerStore.setState({ ...lastSong, isPlaying: true, isOver: true, progress: 0 }))
       fireEvent.click(within(background()).getByRole('button', { name: 'Pause the album First album by Band' }))
       expect(goOn).toHaveBeenCalledTimes(3)
     })
