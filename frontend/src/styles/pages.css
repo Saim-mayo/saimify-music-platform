@@ -92,11 +92,13 @@
 
 .demo-notice { padding: 0; border: 0; background: none; font: var(--type-note); text-align: center; }
 
-/* places that wait for their songs */
+/* Places that wait for their songs. The distances are the ones of the cover, the name and the kinds. */
 .ghost { display: block; border-radius: 12px; background: var(--card); animation: wait 1.2s ease-in-out infinite alternate; }
 @keyframes wait { from { opacity: 0.5; } }
-.ghost-deck { width: min(80vw, 330px); aspect-ratio: 16 / 9; margin: 4px auto 26px; border-radius: 16px; }
-.ghost-name { height: 62px; margin: 8px 0 16px; }
+.home-ghost { display: flow-root; }
+.ghost-deck { width: min(80vw, 330px); aspect-ratio: 16 / 9; margin: 4px auto 0; border-radius: 16px; translate: calc(var(--side) * -1); }
+.ghost-name { height: 62px; margin: 55px 0 21px; }
+.ghost-kinds { height: 44px; }
 .ghost-row { height: 71px; margin-top: 10px; }
 .ghost-genre { height: 60px; border-radius: 14px; }
 
@@ -113,12 +115,14 @@
   .deck-name .stage-name { order: -2; }
   .deck-turn { background: var(--field); }
   .deck-name .like { margin-right: auto; }
-  .ghost-deck { grid-area: 1 / 2; width: var(--w); margin: 4px 0 26px; }
-  .ghost-name { grid-area: 1 / 1; align-self: center; height: 120px; margin: 0; }
-  .ghost-row { grid-column: 1 / -1; }
+  .ghost-deck { grid-area: 1 / 2; width: var(--w); margin: 4px 0 0 4px; translate: none; }
+  .ghost-name { grid-area: 1 / 1; align-self: center; height: 150px; margin: 24px 0 0; }
+  .ghost-kinds, .home-ghost .ghost-row { grid-column: 1 / -1; }
+  .ghost-deck ~ .ghost-kinds { margin-top: 69px; }
 }
 @media (min-width: 1025px) {
   .home > * + * { margin-top: 26px; }
+  .ghost-deck ~ .ghost-kinds { margin-top: 77px; }
   .kinds-head { flex-wrap: wrap; } /* a mouse cannot push the row aside */
   .kinds-head .chip { padding-inline: 14px; } /* fifteen kinds fit into one row of a small laptop */
   .deck-name .stage-name[data-size='medium'] strong { font: var(--type-hero); letter-spacing: -0.025em; }

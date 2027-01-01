@@ -354,6 +354,15 @@ describe('Home', () => {
     expect(container.querySelector('.home').lastElementChild).toHaveTextContent('Demo account')
   })
 
+  it('shows the line of the demo together with the songs, so it does not jump down when they come', () => {
+    const { unmount } = show({ isLoading: true }, { isDemo: true })
+    expect(screen.queryByText(/Demo account/)).toBeNull()
+    unmount()
+
+    show({ errors: { popular: 'No connection' } }, { isDemo: true })
+    expect(screen.getByText(/Demo account/)).toBeInTheDocument()
+  })
+
   it('says nothing about a demo to everybody else', () => {
     show({ popular })
 
