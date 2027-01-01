@@ -13,6 +13,10 @@ vi.mock('./localFiles', () => ({ readFiles: vi.fn(), storeFile: vi.fn(), deleteF
 
 const mp3 = (name, size = 3) => new File(['x'.repeat(size)], name, { type: 'audio/mpeg' })
 
+// How a browser tells that a file makes no sound. The order is not the same in every browser. And when the sound is
+// damaged, play() says nothing at all: it waits until something else is loaded.
+const FAILURES = ['the event comes first', 'the answer of play() comes first', 'only the event comes']
+
 describe('songs of this device', () => {
   const { adapter } = apiClient.defaults
   const { createObjectURL, revokeObjectURL } = URL
@@ -29,8 +33,7 @@ describe('songs of this device', () => {
     await nextTick(10)
   }
 
-  // Such an address makes no sound. The event "error" and the answer of play() come in another order in each browser.
-  const breakFor = (isBroken, isEventFirst) => {
+  const breakFor = (isBroken, failure) => {
     const { play: playWell } = FakeAudio.prototype
     const playing = vi.spyOn(FakeAudio.prototype, 'play').mockImplementation(async function playOrFail() {
       const { src } = this
@@ -41,8 +44,9 @@ describe('songs of this device', () => {
         this.emit('error')
       }
       this.paused = false
-      if (isEventFirst) fail()
+      if (failure === FAILURES[0]) fail()
       else setTimeout(fail)
+      if (failure === FAILURES[2]) return this.interrupted()
       throw new DOMException('no', 'NotSupportedError')
     })
     return () => playing.mockRestore()
@@ -142,13 +146,12 @@ describe('songs of this device', () => {
     expect(player().isPlaying).toBe(true)
   })
 
-  // The order of the two is not the same in every browser.
-  describe.each([['the event', true], ['the answer of play()', false]])('that this device cannot play, told first by %s', (name, isEventFirst) => {
+  describe.each(FAILURES)('that this device cannot play (%s)', (failure) => {
     let told
 
     beforeEach(async ({ onTestFinished }) => {
       told = listenToToasts(onTestFinished)
-      onTestFinished(breakFor((src) => files().songs.some(({ fileUrl, title }) => fileUrl === src && title.startsWith('broken')), isEventFirst))
+      onTestFinished(breakFor((src) => files().songs.some(({ fileUrl, title }) => fileUrl === src && title.startsWith('broken')), failure))
       await files().load()
       await files().add([mp3('two.mp3'), mp3('broken 2.ogg'), mp3('broken 1.ogg'), mp3('one.mp3')])
     })
@@ -166,6 +169,46 @@ describe('songs of this device', () => {
       expect(heard()).toEqual([files().songs.at(-1).fileUrl])
     })
 
+    it('do not stop the first song of another list, chosen while the server is asked for the next one', async () => {
+      const answer = apiClient.defaults.adapter
+      let allow
+      const asked = new Promise((resolve) => { allow = resolve })
+      apiClient.defaults.adapter = async (config) => {
+        if (config.url === `/music/can-stream/${online(1)._id}`) await asked
+        return answer(config)
+      }
+      await play([files().songs[1], online(1)])
+      await nextTick(20)
+      expect(player().currentTrack).toMatchObject(online(1))
+
+      await play([online(2), online(3)])
+      allow()
+      await nextTick(10)
+
+      expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: online(2) })
+      expect(heard()).toHaveLength(1)
+    })
+
+    // All addresses are new after that, also the one of the file that plays now.
+    it('do not stop another file, chosen while all are read again', async () => {
+      const [one, broken] = files().songs
+      const read = disk.readFiles.getMockImplementation()
+      disk.readFiles.mockImplementationOnce(async () => {
+        await play([one, broken])
+        first.playedTo(7)
+        return read()
+      })
+      await play([broken, one])
+      await nextTick(20)
+
+      const { fileUrl } = files().songs[0]
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith(one.fileUrl)
+      expect(heard()).toEqual([fileUrl])
+      expect(first.currentTime).toBe(7)
+      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'one', streamUrl: fileUrl } })
+      expect(told).toEqual([])
+    })
+
     it('end the music when there is nothing else, also with repeat', async ({ onTestFinished }) => {
       usePlayerStore.setState({ repeatEnabled: true })
       onTestFinished(() => usePlayerStore.setState({ repeatEnabled: false }))
@@ -181,7 +224,7 @@ describe('songs of this device', () => {
   })
 
   // An iPhone can throw the addresses away while the app is closed for a while. The files are still stored.
-  describe.each([['the event', true], ['the answer of play()', false]])('whose address has died, told first by %s', (name, isEventFirst) => {
+  describe.each(FAILURES)('whose address has died (%s)', (failure) => {
     let told
     let dead
 
@@ -191,7 +234,7 @@ describe('songs of this device', () => {
       await files().add([mp3('three.mp3'), mp3('two.mp3'), mp3('one.mp3')])
       await play(files().songs)
       dead = files().songs.map(({ fileUrl }) => fileUrl)
-      onTestFinished(breakFor((src) => dead.includes(src), isEventFirst))
+      onTestFinished(breakFor((src) => dead.includes(src), failure))
     })
 
     it('are read again, and go on where they stopped', async () => {
@@ -229,7 +272,7 @@ describe('songs of this device', () => {
 
     it('say what helps, when the storage does not open either', async () => {
       disk.readFiles.mockRejectedValueOnce(new DOMException('lost', 'UnknownError'))
-      await player().skipNext()
+      player().skipNext()
       await nextTick(20)
 
       expect(told).toEqual(['Your files cannot be read right now. Close Saimify and open it again.'])

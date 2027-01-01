@@ -66,6 +66,17 @@ describe('play and pause', () => {
     ['a tap on a file of this device while a video plays', [video, file], async (queue) => { player().playTrack(queue[1], queue, 1) }],
     ['"next" from a video to a file', [video, file], async () => { await player().skipNext() }],
     ['a video that is taken out of the queue, with a file after it', [video, file], async () => { await player().removeFromQueue(video._id) }],
+    ['a link that is refused while the song still loads, and a new one that works', [online(1), online(2)], async (queue) => {
+      const [element] = FakeAudio.all
+      vi.spyOn(element, 'play').mockImplementationOnce(function wait() {
+        this.paused = false
+        return this.interrupted()
+      })
+      player().playTrack(queue[1], queue, 1)
+      await nextTick(20)
+      element.error = { code: 2 }
+      element.emit('error')
+    }],
   ])('agree after %s', async (what, queue, act) => {
     await start(queue)
 

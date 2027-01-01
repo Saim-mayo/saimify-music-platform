@@ -73,11 +73,12 @@ let failedInARow = 0
 
 /** A video can be removed or closed for other sites, and not every device knows every kind of file. The next one plays. */
 const skipBroken = async (track) => {
-  const { queue, currentIndex, skipNext } = usePlayerStore.getState()
+  const { queue, skipNext } = usePlayerStore.getState()
   dispatchErrorToast(null, isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
   failedInARow += 1
   if (failedInARow < queue.length) await skipNext()
-  if (usePlayerStore.getState().currentIndex === currentIndex) usePlayerStore.setState({ isPlaying: false })
+  // Not its place in the list: somebody can have chosen the first song of another list meanwhile.
+  if (usePlayerStore.getState().currentTrack?._id === track._id) usePlayerStore.setState({ isPlaying: false })
 }
 
 // localSongsStore.js reads the files again, with new addresses. It knows the player already, so it hands this over.
@@ -122,10 +123,12 @@ const renewOrSkip = async (track) => {
 
   renewedAt = Date.now()
   const renew = (item) => normalizeTrack(files.find((file) => file._id === item._id)) || item
-  set({ queue: get().queue.map(renew) })
-  if (!isStillChosen()) return false
-  set({ currentTrack: renew(track) })
-  return ensureCurrentTrackLoaded(set, get, true, startAt)
+  const { queue, currentTrack, isPlaying, progress } = get()
+  set({ queue: queue.map(renew), currentTrack: currentTrack && renew(currentTrack) })
+  if (isStillChosen()) return ensureCurrentTrackLoaded(set, get, true, startAt)
+  // Another file, chosen meanwhile, plays from an address that has just been given back.
+  if (isPlaying && isLocalTrack(currentTrack)) await ensureCurrentTrackLoaded(set, get, true, progress)
+  return false
 }
 
 const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, startsNow, from) => {
@@ -183,6 +186,8 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
     }
     return true
   } catch (error) {
+    // Another load() or a pause() came before the sound. Whoever did that has already said what is true now.
+    if (error?.name === 'AbortError') return true
     // Some browsers say it here first, others with the event "error".
     return isLocalTrack(track) && error?.name === 'NotSupportedError' && isStillChosen() ? renewOrSkip(track) : false
   }
