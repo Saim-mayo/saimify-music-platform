@@ -92,6 +92,10 @@ let renewedAt = 0
 // Browsers tell a failure twice: with the event "error" and with the answer of play(). Reset with each new try.
 let isFailureKnown = false
 
+// How often somebody pressed pause. While the server is asked for a song, or while the files are read again, there is no
+// sound yet that could be paused. The song must not start after that.
+let pauses = 0
+
 /**
  * A file of this device does not play. Its address lives in the memory of the browser, and an iPhone can empty that
  * while the app is away (https://bugs.webkit.org/show_bug.cgi?id=277615). The file is still stored. So all files get
@@ -108,6 +112,7 @@ const renewOrSkip = async (track) => {
   }
 
   const startAt = get().progress
+  const pausesBefore = pauses
   const isStillChosen = () => get().currentTrack?._id === track._id
   let files
   try {
@@ -125,7 +130,7 @@ const renewOrSkip = async (track) => {
   const renew = (item) => normalizeTrack(files.find((file) => file._id === item._id)) || item
   const { queue, currentTrack, isPlaying, progress } = get()
   set({ queue: queue.map(renew), currentTrack: currentTrack && renew(currentTrack) })
-  if (isStillChosen()) return ensureCurrentTrackLoaded(set, get, true, startAt)
+  if (isStillChosen()) return pauses === pausesBefore ? ensureCurrentTrackLoaded(set, get, true, startAt) : true
   // Another file, chosen meanwhile, plays from an address that has just been given back.
   if (isPlaying && isLocalTrack(currentTrack)) await ensureCurrentTrackLoaded(set, get, true, progress)
   return false
@@ -197,7 +202,8 @@ const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false, startAt = 
   const audio = get().audioElement
   const track = get().currentTrack
   if (!audio || !track?.streamUrl) return false
-  const isStillChosen = () => get().currentTrack?._id === track._id
+  const pausesBefore = pauses
+  const isStillChosen = () => get().currentTrack?._id === track._id && pauses === pausesBefore
   // Said together with play(), not when the browser tells of it a moment later. The page follows this word: with
   // "paused" from the song before, it would stop the one that has just begun.
   const startsNow = () => set({ isPlaying: true })
@@ -514,10 +520,13 @@ export const usePlayerStore = create((set, get) => ({
     // playback state. This prevents the play button from showing as paused when
     // the song is already playing and avoids stale UI state.
     if (!next) {
+      pauses += 1
       try {
         const audio = get().audioElement
         if (audio) {
           audio.pause()
+          // A song that is still on its way does not tell that it was paused.
+          set({ isPlaying: false })
         }
       } catch {
         // ignore
@@ -538,7 +547,7 @@ export const usePlayerStore = create((set, get) => ({
     // to avoid timing issues where the button shows wrong state briefly
     set({ isPlaying: true, isStageOpen: true })
 
-    ensureCurrentTrackLoaded(set, get, true)
+    ensureCurrentTrackLoaded(set, get, true, get().progress)
       .then((authorized) => {
         if (!authorized && get().currentTrack?._id === currentTrack._id) {
           set({ isPlaying: false })
@@ -804,6 +813,7 @@ export const usePlayerStore = create((set, get) => ({
       queue: nextQueue,
       currentIndex: nextIndex,
       currentTrack: nextTrack,
+      ...(isRemovingCurrent && { progress: 0, duration: 0 }),
       error: '',
     })
     saveQueue(get(), isOfServer(queue[removedIndex]))
