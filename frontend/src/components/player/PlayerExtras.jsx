@@ -16,6 +16,8 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
   const isStageOpen = usePlayerStore((state) => state.isStageOpen)
   const isRepeated = usePlayerStore((state) => state.repeatEnabled)
   const queue = usePlayerStore((state) => state.queue)
+  const currentIndex = usePlayerStore((state) => state.currentIndex)
+  const isShuffled = usePlayerStore((state) => state.shuffleEnabled)
   const isLast = usePlayerStore((state) => (
     state.currentIndex + 1 >= state.queue.length && !state.repeatEnabled && !(state.shuffleEnabled && state.queue.length > 1)
   ))
@@ -58,8 +60,9 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
     }
   }
 
-  // Without the ones that stand in the queue already. They belong to an account, and its name is not always the singer.
-  const otherSongs = artistSongs.filter((song) => song._id !== trackId && !queue.some(({ _id }) => _id === song._id))
+  // Without the ones that "Up next" shows. They belong to an account, and its name is not always the singer.
+  const coming = isShuffled ? queue : queue.slice(currentIndex + 1)
+  const otherSongs = artistSongs.filter((song) => song._id !== trackId && !coming.some(({ _id }) => _id === song._id))
   const more = `More by ${otherSongs[0]?.artist?.username || getArtistName(track)}`
 
   return (

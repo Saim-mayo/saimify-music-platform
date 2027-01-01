@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getApiErrorMessage, searchArtists, searchSongs, unwrapCollection } from '@/api'
 import { onUserChange } from '@/store/authStore'
 
-const NOTHING = { key: '', songs: [], artists: [], error: '' }
+const NOTHING = { words: '', key: '', songs: [], artists: [], error: '' }
 
 // The last answer stays here. Whoever comes back from another page finds the list at once, at the place where it was.
 let last = NOTHING
@@ -22,8 +22,9 @@ const inOldOrder = (old, songs) => {
  */
 export function useSearchData(query, genre) {
   const [tries, setTries] = useState(0)
-  const key = `${query}|${genre}|${tries}`
-  const [found, setFound] = useState(() => (last.key === key ? last : NOTHING))
+  const words = `${query}|${genre}`
+  const key = `${words}|${tries}`
+  const [found, setFound] = useState(() => (last.words === words ? { ...last, key } : NOTHING))
 
   useEffect(() => {
     if (!query) return undefined
@@ -33,20 +34,20 @@ export function useSearchData(query, genre) {
         if (isOld) return
         const news = unwrapCollection(songs, ['results', 'songs'])
         last = {
-          key,
-          songs: last.key === key ? inOldOrder(last.songs, news) : news,
+          words,
+          songs: last.words === words ? inOldOrder(last.songs, news) : news,
           artists: unwrapCollection(artists, ['results', 'artists']),
           error: '',
         }
-        setFound(last)
+        setFound({ ...last, key })
       })
       .catch((error) => {
         if (isOld) return
         // The list of these words is there already, and then nobody has to hear of the problem.
-        setFound(last.key === key ? last : { ...NOTHING, key, error: getApiErrorMessage(error, 'Search failed.') })
+        setFound(last.words === words ? { ...last, key } : { ...NOTHING, key, error: getApiErrorMessage(error, 'Search failed.') })
       })
     return () => { isOld = true }
-  }, [query, genre, key])
+  }, [query, genre, words, key])
 
   const { songs, artists, error } = query ? found : NOTHING
   return { songs, artists, error, loading: Boolean(query) && found.key !== key, retry: () => setTries((count) => count + 1) }

@@ -619,6 +619,23 @@ describe('Player', () => {
       expect(screen.getByText('January 1, 2027').previousSibling).toHaveTextContent('Added')
     })
 
+    it('keeps the other songs of the account after a tap on one of them', async () => {
+      const pieces = [1, 2, 3].map((n) => ({ _id: `piece-${n}`, title: `Piece ${n}`, artist: { _id: 'musopen', username: 'Musopen' } }))
+      apiClient.defaults.adapter = async (config) => ({ data: config.url === '/music/artist/musopen/songs' ? { songs: pieces } : {}, status: 200, headers: {}, config })
+      usePlayerStore.setState({ currentTrack: pieces[0], queue: [pieces[0]] })
+      show()
+      const titles = (name) => [...(screen.queryByRole('region', { name })?.querySelectorAll('li strong') || [])].map((title) => title.textContent)
+      await screen.findByRole('region', { name: 'More by Musopen' })
+
+      await act(async () => { fireEvent.click(button('Play Piece 3 by Musopen')) })
+      expect(usePlayerStore.getState().currentTrack.title).toBe('Piece 3')
+      expect(titles('More by Musopen')).toEqual(['Piece 1', 'Piece 2'])
+
+      // Shuffle picks from all of them, so all of them come next.
+      await act(async () => { usePlayerStore.setState({ shuffleEnabled: true }) })
+      expect(titles('More by Musopen')).toEqual([])
+    })
+
     it('has no hint to "Add to queue" for a file of the device, whose menu does not have it', async () => {
       usePlayerStore.setState({ currentTrack: ownSong, queue: [ownSong] })
       show()
@@ -650,10 +667,11 @@ describe('Player', () => {
   // Play and next must stay in reach while the page moves up under the title.
   it('puts pause and next beside the title when the keys have scrolled away', async ({ onTestFinished }) => {
     let scrollKeys
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(tell) { scrollKeys = (visible) => act(() => tell([{ intersectionRatio: visible }])) }
-      observe() {}
-      disconnect() {}
+    vi.stubGlobal('IntersectionObserver', class extends IntersectionObserver {
+      constructor(tell) {
+        super()
+        scrollKeys = (visible) => act(() => tell([{ intersectionRatio: visible }]))
+      }
     })
     const style = document.head.appendChild(document.createElement('style'))
     style.textContent = '.stage-title { position: sticky }'

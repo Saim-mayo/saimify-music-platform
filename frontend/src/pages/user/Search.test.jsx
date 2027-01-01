@@ -224,6 +224,20 @@ describe('Search', () => {
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     })
 
+    it('are there also when they came at the second try', async () => {
+      const list = answers[SONGS]
+      answers[SONGS] = { status: 500, message: 'Something went wrong' }
+      const { unmount } = open('/search?q=second+try')
+      await wait(0)
+      answers[SONGS] = list
+      await press('Retry')
+      unmount()
+
+      open('/search?q=second+try')
+
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+    })
+
     it('get a new song a moment later', async () => {
       await visitAndLeave()
       answers[SONGS] = { results: [song('Tera Yaar'), song('Tera Hua'), song('Tera Ghata')] }
