@@ -112,6 +112,19 @@ describe('the lists of Home', () => {
     expect(titles(home().popular)).toEqual(['Popular'])
   })
 
+  it('show what was heard as soon as another try brings it', async () => {
+    answers[HISTORY] = 500
+    const { home } = visit()
+    await settle()
+    expect(home().errors).toEqual({ history: 'Unable to load your recent listens.' })
+
+    answers[HISTORY] = { history: [{ song: item('Heard') }] }
+    await act(() => home().reload())
+
+    expect(home().errors).toEqual({})
+    expect(titles(home().shown.heard)).toEqual(['Heard'])
+  })
+
   // Without them Home is complete.
   it('need no uploads and no albums: there is no error text for them', async () => {
     Object.assign(answers, { [OWN]: 500, [ALBUMS]: 500 })

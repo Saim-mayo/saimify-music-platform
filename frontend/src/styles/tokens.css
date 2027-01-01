@@ -57,6 +57,7 @@
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --on-brand: #000000;
   --artwork-neutral: #2a2a2a;
+  --cover-box: var(--card); /* beside a square cover in a wide place */
   --artwork-lime-light: #d8f35d;
   --artwork-lime-dark: #4e711d;
   --artwork-coral-light: #ffb38a;
@@ -106,6 +107,7 @@
   --danger: #c83f50;
   --on-brand: #ffffff;
   --artwork-neutral: #d0d0d0;
+  --cover-box: #2d2d2d; /* a white one looks empty */
   --text-placeholder: #565656;
   --text-success: #146b36;
   --text-error-soft: #9d2938;

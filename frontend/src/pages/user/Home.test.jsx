@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
 import useHomeData from '@/features/home/useHomeData'
-import { useAuthStore, usePlayerStore } from '@/store'
+import { useAuthStore, useHomeStore, usePlayerStore } from '@/store'
 import { youtubeMedia } from '@/store/youtubeMedia'
 import Home from './Home'
 
@@ -44,8 +44,9 @@ describe('Home', () => {
   })
 
   afterEach(() => {
-    usePlayerStore.setState({ playTrack, togglePlay, currentTrack: null, queue: [], currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null })
+    usePlayerStore.setState({ playTrack, togglePlay, currentTrack: null, queue: [], currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null, progress: 0, duration: 0 })
     useAuthStore.setState({ user: null })
+    useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
     vi.restoreAllMocks()
   })
@@ -133,6 +134,17 @@ describe('Home', () => {
       expect(within(kinds()).getByRole('button', { name: 'Bollywood' })).toHaveAttribute('aria-pressed', 'true')
       expect(within(kinds()).getByRole('button', { name: 'Pakistani' })).toHaveAttribute('aria-pressed', 'false')
       expect(titlesIn(kinds())).toEqual(['Song 1', 'Song 3'])
+      expect(within(kinds()).queryByRole('link')).toBeNull() // no way to all of them: they are here
+    })
+
+    it('stay at the chosen one for somebody who comes back to Home', () => {
+      const { unmount } = show({ popular })
+      fireEvent.click(within(kinds()).getByRole('button', { name: 'Bollywood' }))
+      unmount()
+
+      show({ popular })
+
+      expect(within(kinds()).getByRole('button', { name: 'Bollywood' })).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('are kinds of music and nothing else, so what plays in the background has a place of its own', () => {
@@ -163,23 +175,43 @@ describe('Home', () => {
   })
 
   describe('a kind with many songs', () => {
-    const many = Array.from({ length: 13 }, (_, i) => song(i + 1, 'Punjabi'))
+    const many = Array.from({ length: 30 }, (_, i) => song(i + 1, 'Punjabi'))
+    const wayToAll = () => within(kinds()).getByRole('link')
 
-    it('shows the first twelve and the way to all of them, and plays them all', () => {
+    it('shows eleven and the way to all of them, and plays them all', () => {
       show({ popular: many })
-      expect(titlesIn(kinds())).toHaveLength(12)
-      expect(within(kinds()).getByRole('link', { name: 'All 13 Punjabi songs' })).toHaveAttribute('href', '/search?q=Punjabi')
+      expect(titlesIn(kinds())).toHaveLength(11)
+      expect(wayToAll()).toHaveTextContent('All 30 Punjabi songs')
+      expect(wayToAll()).toHaveAttribute('href', '/search?q=Punjabi')
 
       fireEvent.click(screen.getByRole('button', { name: 'Play all of Punjabi' }))
 
-      expect(play.mock.lastCall[1]).toHaveLength(13)
+      expect(play.mock.lastCall[1]).toHaveLength(30)
     })
 
-    it('needs no such way when all of them are there', () => {
-      show({ popular: many.slice(1) })
+    it('counts the free songs of this genre too: they stand on the same page', () => {
+      show({ popular: many, own: [{ ...own(1), genre: 'Punjabi' }, { ...own(2), genre: 'Pop' }] })
 
-      expect(titlesIn(kinds())).toHaveLength(12)
-      expect(within(kinds()).queryByRole('link')).toBeNull()
+      expect(wayToAll()).toHaveTextContent('All 31 Punjabi songs')
+    })
+
+    it('leaves out what stands in another place of Home, when it has only a few others', () => {
+      show({ popular: many.slice(0, 13) })
+      const covers = within(deck()).getAllByRole('button', { name: /^Play .+ by / }).map((cover) => cover.getAttribute('aria-label').match(/Song \d+/)[0])
+      expect(covers).toHaveLength(8)
+
+      const songs = titlesIn(kinds())
+
+      expect(songs).toHaveLength(5)
+      expect(songs.filter((title) => covers.includes(title))).toEqual([])
+      expect(wayToAll()).toHaveTextContent('All 13 Punjabi songs')
+    })
+
+    it('has three songs at least, also when all of them are big covers', () => {
+      show({ popular: many.slice(0, 5) })
+
+      expect(titlesIn(kinds())).toHaveLength(3)
+      expect(wayToAll()).toHaveTextContent('All 5 Punjabi songs')
     })
   })
 
@@ -217,6 +249,26 @@ describe('Home', () => {
       fireEvent.click(within(background()).getByRole('button', { name: 'Pause the album First album by Band' }))
       expect(pause).toHaveBeenCalledOnce()
       expect(play).toHaveBeenCalledOnce()
+    })
+
+    it('begins an album that is over from its first song, and goes on with one that was paused', () => {
+      const goOn = vi.fn()
+      show({ popular, own: songs, albums: [album] })
+      const press = () => fireEvent.click(within(background()).getByRole('button', { name: 'Play the album First album by Band' }))
+      press()
+      const from = play.mock.lastCall[3]
+      const lastSong = { currentTrack: own(2), queue: [own(1), own(2)], currentIndex: 1, isPlaying: false, isStageOpen: true, playbackContext: from, duration: 200, togglePlay: goOn }
+
+      act(() => usePlayerStore.setState({ ...lastSong, progress: 95 }))
+      press()
+      expect(goOn).toHaveBeenCalledOnce()
+      expect(play).toHaveBeenCalledOnce()
+
+      // At the end the player stays at the last song, and its time is 0 again.
+      act(() => usePlayerStore.setState({ ...lastSong, progress: 0 }))
+      press()
+      expect(goOn).toHaveBeenCalledOnce()
+      expect(play.mock.lastCall.slice(0, 3)).toEqual([own(1), [own(1), own(2)], 0])
     })
 
     it('is there also in an app without any other song', () => {

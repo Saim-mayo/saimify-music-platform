@@ -30,6 +30,8 @@ export const useHomeStore = create((set, get) => ({
   shown: { songs: [], heard: [] },
   own: [],
   albums: [],
+  // The kind of songs that was tapped. Before the first tap it is the first one.
+  kind: '',
   errors: {},
   isLoading: true,
   isOpen: false,
@@ -62,10 +64,11 @@ export const useHomeStore = create((set, get) => ({
       // An old list stays on the page, and then nobody has to hear of the problem.
       else if (problem && !get()[names[i]].length) news.errors[names[i]] = getApiErrorMessage(reason, problem)
     })
+    const wasBroken = Object.keys(get().errors).length > 0
     set(news)
     const { isOpen, popular, shown, settle } = get()
     const isFirst = !shown.songs.length && !shown.heard.length
-    if (!isOpen || isFirst || !isSameList(popular, shown.songs)) settle()
+    if (!isOpen || isFirst || wasBroken || !isSameList(popular, shown.songs)) settle()
   },
 
   async refreshHistory() {

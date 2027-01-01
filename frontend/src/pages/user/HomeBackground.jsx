@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Shelf, SongCard, SongName, usePlayAll } from '@/components/song'
-import { Artwork, Icon, PlayPause } from '@/components/ui'
+import { Artwork, PlayPause } from '@/components/ui'
 import { getArtistName, getTrackId } from '@/domain/media'
 import { sortUploads } from './homeShelves'
 
@@ -40,7 +40,6 @@ function AlbumCard({ album }) {
       </button>
       <Link to={`/albums/${encodeURIComponent(album._id)}`}>
         <SongName title={title} note={artist} />
-        <Icon name="forward" size={18} />
       </Link>
     </article>
   )

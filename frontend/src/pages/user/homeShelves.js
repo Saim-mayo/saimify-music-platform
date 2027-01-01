@@ -61,6 +61,7 @@ export const withoutTwins = (songs = []) => {
 /**
  * Every song stands in one place. What this user has heard is in "Recently played", so it is not in "Most
  * played", and the big covers are of others again. In their kind all of them come last: none is lost.
+ * free: how many songs of a kind stand nowhere else.
  */
 export const arrange = (songs = [], history = [], now = Date.now()) => {
   const taken = new Set()
@@ -82,8 +83,11 @@ export const arrange = (songs = [], history = [], now = Date.now()) => {
     ? withoutTwins([...fresh, ...pickOfTheDay(best, DECK, now)]).slice(0, SMALLEST_DECK)
     : fresh)
 
-  const othersFirst = (list) => [...list.filter(isFree), ...list.filter((song) => !isFree(song))]
-  return { deck, kinds: kinds.map((kind) => ({ ...kind, songs: othersFirst(kind.songs) })), recent, hot }
+  const freeFirst = (kind) => {
+    const free = kind.songs.filter(isFree)
+    return { ...kind, songs: [...free, ...kind.songs.filter((song) => !isFree(song))], free: free.length }
+  }
+  return { deck, kinds: kinds.map(freeFirst), recent, hot }
 }
 
 /** The albums with their whole songs, and the songs that are on none of them. */

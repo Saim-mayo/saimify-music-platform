@@ -6,7 +6,7 @@
 img[src^='https://i.ytimg.com/'] { object-fit: contain !important; background: var(--card); }
 /* The cover of an album is a square with words on it, so it is not cut either. Beside videos it keeps their
    width, and all names begin at the same place. In a list without videos it needs less room. */
-:is(img.song-cover, img.menu-cover) { object-fit: contain; background: var(--card); }
+:is(img.song-cover, img.menu-cover) { object-fit: contain; background: var(--cover-box); }
 ul:not(:has(.song-cover[src^='https://i.ytimg.com/'])) > .song-row .song-cover { width: 71px; aspect-ratio: 1; }
 /* A dark cover needs an edge on a black page. It lies around the picture, not on it. */
 .song-cover, .stage-thumb, .stage-art, .menu-cover { box-shadow: 0 0 0 1px var(--line); }
@@ -53,7 +53,8 @@ ul:not(:has(.song-cover[src^='https://i.ytimg.com/'])) > .song-row .song-cover {
 /* ---- a shelf ---- */
 .shelf { min-width: 0; margin: 0 calc(var(--side) * -1); }
 .shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 var(--side); }
-.shelf-head h2 { display: flex; align-items: center; gap: 8px; font: var(--type-head); letter-spacing: -0.01em; }
+.shelf-head h2 { display: flex; align-items: center; gap: 8px; margin-right: auto; font: var(--type-head); letter-spacing: -0.01em; }
+.shelf-keys { display: none; margin-right: -10px; }
 .shelf-head h2 svg, .shelf-head > .btn { flex: none; }
 .shelf > .note { padding: 0 var(--side) 6px; }
 .shelf-track {
@@ -90,6 +91,7 @@ ul:not(:has(.song-cover[src^='https://i.ytimg.com/'])) > .song-row .song-cover {
 .queue-sheet { padding: 0 20px; --side: 20px; }
 
 @media (hover: hover) and (pointer: fine) {
+  .shelf-keys { display: flex; }
   .song-row { border-radius: 12px; transition: background-color 160ms ease; }
   .song-row:hover { background: var(--card); }
   .song-tile .song-cover { transition: scale 300ms var(--motion-ease); }

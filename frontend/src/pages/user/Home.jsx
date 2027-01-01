@@ -27,7 +27,7 @@ export default function Home() {
       {isLoading && !songs.length ? <HomeGhost isShort={isStageOpen} /> : null}
       {/* The song that plays is the big thing now, and its next ones follow. */}
       {isStageOpen ? <UpNext className="home-next" /> : deck.length ? <HomeDeck songs={deck} queue={queue} /> : null}
-      {kinds.length ? <HomeKinds kinds={kinds} /> : null}
+      {kinds.length ? <HomeKinds kinds={kinds} uploads={own} /> : null}
       {own.length ? <HomeBackground songs={own} albums={albums} /> : null}
 
       {problem ? (

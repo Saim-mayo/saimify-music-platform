@@ -99,10 +99,11 @@ test('in its kind a song of another place comes last, and none is lost', () => {
   const { deck, recent, hot, kinds } = arrange(songs, [songs[3]], 0)
   const elsewhere = new Set(ids([...deck, ...recent, ...hot]))
 
-  for (const { songs: list } of kinds) {
+  for (const { songs: list, free } of kinds) {
     assert.equal(list.length, 14)
     const places = ids(list).map((id) => elsewhere.has(id))
     assert.deepEqual(places, [...places].sort())
+    assert.equal(free, places.indexOf(true))
   }
 })
 
