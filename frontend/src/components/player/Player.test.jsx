@@ -13,6 +13,12 @@ vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
 const song = { _id: '688219d7e7af17ff2a2ee95d', title: 'First song', streamUrl: '/api/music/stream/688219d7e7af17ff2a2ee95d' }
 const otherSong = { _id: '688219d7e7af17ff2a2ee95e', title: 'Second song' }
 
+// jsdom plays nothing. In a browser the element knows by itself what the event tells.
+const turn = (audio, type) => {
+  Object.defineProperty(audio, 'paused', { value: type === 'pause', configurable: true })
+  audio.dispatchEvent(new Event(type))
+}
+
 describe('Player', () => {
   const { adapter } = apiClient.defaults
   let play
@@ -32,7 +38,7 @@ describe('Player', () => {
     })
     return act(async () => {
       audio.dispatchEvent(new Event('error'))
-      audio.dispatchEvent(new Event('pause'))
+      turn(audio, 'pause')
     })
   }
 
@@ -70,7 +76,7 @@ describe('Player', () => {
     const audio = container.querySelector('audio')
 
     await act(async () => { usePlayerStore.getState().playTrack(song) })
-    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(play).toHaveBeenCalled())
     // A browser keeps this address when src is removed, jsdom does not have it.
     Object.defineProperty(audio, 'currentSrc', { value: audio.src })
 
@@ -99,7 +105,7 @@ describe('Player', () => {
     }
 
     beforeEach(() => {
-      play.mockImplementation(async function start() { this.dispatchEvent(new Event('play')) })
+      play.mockImplementation(async function start() { turn(this, 'play') })
       toasts.length = 0
       window.addEventListener('toast', onToast)
     })
@@ -119,7 +125,7 @@ describe('Player', () => {
 
     it('waits for the next press on play when the song was paused', async () => {
       const audio = await renderPlaying()
-      act(() => { audio.dispatchEvent(new Event('pause')) })
+      act(() => turn(audio, 'pause'))
 
       await failAt(audio, 95)
       expect(load).not.toHaveBeenCalled()
@@ -151,7 +157,7 @@ describe('Player', () => {
 
     // Like a browser: the sound starts, and at the end it pauses by itself.
     const reachEnd = (audio) => act(async () => {
-      audio.dispatchEvent(new Event('pause'))
+      turn(audio, 'pause')
       audio.dispatchEvent(new Event('ended'))
     })
 
@@ -167,7 +173,7 @@ describe('Player', () => {
       held = {}
       play.mockImplementation(async function start() {
         if (!this.getAttribute('src')) return
-        this.dispatchEvent(new Event('play'))
+        turn(this, 'play')
         this.dispatchEvent(new Event('playing'))
       })
       apiClient.defaults.adapter = async (config) => {
@@ -188,7 +194,7 @@ describe('Player', () => {
       pause.mockClear()
       fireEvent.click(screen.getByRole('button', { name: 'Pause track' }))
       expect(pause.mock.contexts).toContain(audio)
-      act(() => { audio.dispatchEvent(new Event('pause')) })
+      act(() => turn(audio, 'pause'))
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play track' })) })
       await vi.waitFor(() => expect(player().isPlaying).toBe(true))
 

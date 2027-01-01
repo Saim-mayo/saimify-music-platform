@@ -64,7 +64,7 @@ const saveQueue = ({ queue, currentIndex }) => {
 // videos with repeat would go round for ever.
 let videosFailed = 0
 
-const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) => {
+const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, startsNow) => {
   if (!audio || !track?._id || !track.streamUrl) return false
 
   // Not currentSrc: that keeps the old address after src was removed.
@@ -113,6 +113,7 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen) =>
     }
 
     if (shouldPlay) {
+      startsNow()
       await audio.play()
     }
     return true
@@ -126,7 +127,10 @@ const ensureCurrentTrackLoaded = async (set, get, shouldPlay = false) => {
   const track = get().currentTrack
   if (!audio || !track?.streamUrl) return false
   const isStillChosen = () => get().currentTrack?._id === track._id
-  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay, isStillChosen)
+  // Said together with play(), not when the browser tells of it a moment later. The page follows this word: with
+  // "paused" from the song before, it would stop the one that has just begun.
+  const startsNow = () => set({ isPlaying: true })
+  const authorized = await authorizeAndLoadAudio(audio, track, shouldPlay, isStillChosen, startsNow)
   if (!authorized && isStillChosen()) {
     set({ isPlaying: false })
   }
@@ -183,10 +187,10 @@ export const usePlayerStore = create((set, get) => ({
     // detach previous listeners if present
     try {
       if (prev && prev._playerListeners) {
-        const { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, soundStarted, failed } = prev._playerListeners
-        prev.removeEventListener('play', playbackStarted)
+        const { timeupdate, loadedmetadata, ended, playbackTurned, soundStarted, failed } = prev._playerListeners
+        prev.removeEventListener('play', playbackTurned)
         prev.removeEventListener('playing', soundStarted)
-        prev.removeEventListener('pause', playbackPaused)
+        prev.removeEventListener('pause', playbackTurned)
         prev.removeEventListener('timeupdate', timeupdate)
         prev.removeEventListener('loadedmetadata', loadedmetadata)
         prev.removeEventListener('ended', ended)
@@ -235,12 +239,10 @@ export const usePlayerStore = create((set, get) => ({
       if (secondsLeft < CHANGE_AT && isAway() && audioElement.isPrepared) ended()
     }
 
-    const playbackStarted = () => {
-      set({ isPlaying: true })
-    }
-
-    const playbackPaused = () => {
-      set({ isPlaying: false })
+    // What is true stands in the element. An event can be late: when "paused" of the first tap arrives after the
+    // second one, the song plays again already.
+    const playbackTurned = () => {
+      set({ isPlaying: !audioElement.paused })
     }
 
     const soundStarted = () => {
@@ -325,15 +327,15 @@ export const usePlayerStore = create((set, get) => ({
       ensureCurrentTrackLoaded(set, get, true).catch(() => {})
     }
 
-    audioElement.addEventListener('play', playbackStarted)
+    audioElement.addEventListener('play', playbackTurned)
     audioElement.addEventListener('playing', soundStarted)
-    audioElement.addEventListener('pause', playbackPaused)
+    audioElement.addEventListener('pause', playbackTurned)
     audioElement.addEventListener('timeupdate', timeupdate)
     audioElement.addEventListener('loadedmetadata', loadedmetadata)
     audioElement.addEventListener('ended', ended)
     audioElement.addEventListener('error', failed)
     // attach for future cleanup
-    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackStarted, playbackPaused, soundStarted, failed }
+    audioElement._playerListeners = { timeupdate, loadedmetadata, ended, playbackTurned, soundStarted, failed }
 
     set({ audioElement })
 
