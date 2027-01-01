@@ -207,7 +207,7 @@
   .stage-title { position: static; }
   /* The column scrolls, the video stays in sight (rule of YouTube). */
   .stage-video { top: 0; z-index: 2; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; }
-  .stage-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 18px; object-fit: cover; }
+  .stage-art { display: grid; width: 100%; aspect-ratio: 1; border-radius: 18px; object-fit: cover; } /* "grid" keeps the letters of a song without a picture in the middle */
   .stage-thumb { display: none; }
   .stage-title { min-height: 0; padding: 16px 0 6px; align-items: flex-start; }
   .stage-title.is-over { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

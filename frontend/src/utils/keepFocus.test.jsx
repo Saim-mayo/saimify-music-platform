@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Sheet } from '@/components/ui'
@@ -143,6 +143,30 @@ describe('keepFocus', () => {
     await act(async () => answer())
 
     expect(button('Save')).toHaveFocus()
+  })
+
+  it('comes back to a button that chooses files through a hidden field', async () => {
+    let answer
+    function Adding() {
+      const [isBusy, setIsBusy] = useState(false)
+      const field = useRef(null)
+      answer = () => setIsBusy(false)
+      return (
+        <main>
+          <button type="button" onClick={() => { field.current.click(); setIsBusy(true) }} disabled={isBusy}>Add files</button>
+          <input ref={field} type="file" hidden />
+        </main>
+      )
+    }
+    render(<Adding />)
+    await press('Add files')
+    const thief = document.body.appendChild(document.createElement('input'))
+    thief.focus()
+    await act(async () => thief.remove())
+
+    await act(async () => answer())
+
+    expect(button('Add files')).toHaveFocus()
   })
 
   it('goes to the start of another page', async () => {

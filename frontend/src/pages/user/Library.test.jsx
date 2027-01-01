@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { apiClient } from '@/api'
-import { useAuthStore, useLikesStore, usePlayerStore } from '@/store'
+import { useAuthStore, useLikesStore, useLocalSongsStore, usePlayerStore } from '@/store'
 import Library from './Library'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
@@ -140,9 +140,9 @@ describe('Library', () => {
       await settle()
       requests = []
 
-      await press('Liked songs')
+      await press('Liked')
 
-      expect(button('Liked songs')).toHaveAttribute('aria-pressed', 'true')
+      expect(button('Liked')).toHaveAttribute('aria-pressed', 'true')
       expect(button('Playlists')).toHaveAttribute('aria-pressed', 'false')
       expect(titles('Liked songs')).toEqual(['Song 3', 'Song 2', 'Song 1'])
       expect(screen.queryByRole('list', { name: 'Playlists' })).toBeNull()
@@ -165,7 +165,7 @@ describe('Library', () => {
     it('have one more for an artist, with the way to the Artist Studio', async () => {
       await show('/library', artist)
 
-      await press('Your songs')
+      await press('Uploads')
 
       expect(titles('Your songs')).toEqual(['Song 8', 'Song 9'])
       expect(screen.getByRole('link', { name: 'Artist Studio' })).toHaveAttribute('href', '/artist')
@@ -174,7 +174,7 @@ describe('Library', () => {
     it('have no songs of their own for a listener, and none is asked for', async () => {
       await show('/library?show=songs')
 
-      expect(button('Your songs')).toBeNull()
+      expect(button('Uploads')).toBeNull()
       expect(button('Playlists')).toHaveAttribute('aria-pressed', 'true')
       expect(sent('get /music/my-songs')).toEqual([])
     })
@@ -536,7 +536,7 @@ describe('Library', () => {
       await show()
       type('gym')
 
-      await press('Liked songs')
+      await press('Liked')
 
       expect(titles('Liked songs')).toHaveLength(3)
       expect(screen.queryByRole('searchbox')).toBeNull()
@@ -704,6 +704,125 @@ describe('Library', () => {
 
       expect(screen.getByRole('heading', { name: 'No songs of yours yet' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Open Artist Studio' })).toHaveAttribute('href', '/artist')
+    })
+  })
+
+  describe('My files', () => {
+    const { load, add, remove } = useLocalSongsStore.getState()
+    const file = { _id: 'local:1', source: 'local', title: 'Aadat', artistName: 'Atif Aslam', file: { id: 1 }, fileUrl: 'blob:x' }
+    const showFiles = async (list, actions, user) => {
+      useLocalSongsStore.setState({ load: async () => {}, ...actions })
+      await show('/library?show=files', user)
+      act(() => useLocalSongsStore.setState({ songs: list }))
+    }
+    const choose = async (chosen) => {
+      fireEvent.change(screen.getByLabelText('Songs from this device'), { target: { files: chosen } })
+      await settle()
+    }
+    afterEach(() => { act(() => useLocalSongsStore.setState({ load, add, remove, songs: undefined, owner: '', error: '' })) })
+
+    it('shows how to begin, and tells what became of the chosen files', async () => {
+      const adding = vi.fn().mockResolvedValue({ added: 2, twice: 1, refused: 0, failed: 0, isFull: false })
+      useLocalSongsStore.setState({ load: async () => {}, add: adding })
+      await show()
+      act(() => useLocalSongsStore.setState({ songs: [] }))
+      await press('My files')
+      expect(address()).toBe('/library?show=files')
+      expect(screen.getByRole('heading', { name: 'Play your own songs' })).toBeInTheDocument()
+
+      const chosen = new File(['x'], 'one.mp3', { type: 'audio/mpeg' })
+      await choose([chosen])
+
+      expect(adding).toHaveBeenCalledWith([chosen])
+      expect(messages).toEqual(['2 songs added. 1 song was here already.'])
+    })
+
+    it('says which files are missing, and why', async () => {
+      const adding = vi.fn()
+        .mockResolvedValueOnce({ added: 1, twice: 0, refused: 0, failed: 2, isFull: false })
+        .mockResolvedValueOnce({ added: 0, twice: 0, refused: 0, failed: 0, isFull: true })
+      await showFiles([file], { add: adding })
+
+      await choose([new File(['x'], 'one.mp3')])
+      await choose([new File(['x'], 'two.mp3')])
+
+      expect(messages).toEqual(['1 song added. 2 songs could not be added. Close Saimify and try again. A private window keeps no files.', 'There is no room for more on this device.'])
+    })
+
+    it('does not sound as if the files were lost, when they cannot be read right now', async () => {
+      answers['get /likes/user'] = { songs: [] }
+      await showFiles([])
+      expect(screen.getByRole('heading', { name: 'Play your own songs' })).toBeInTheDocument()
+
+      act(() => useLocalSongsStore.setState({ error: 'Your files cannot be read right now.' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Your files cannot be read right now.')
+      expect(screen.queryByRole('heading', { name: 'Play your own songs' })).toBeNull()
+
+      await press('Liked')
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'No liked songs yet' })).toBeInTheDocument()
+    })
+
+    it('offers only what works without the server', async () => {
+      const removing = vi.fn().mockResolvedValue()
+      await showFiles([file], { remove: removing })
+
+      expect(titles('My files')).toEqual(['Aadat'])
+      expect(button('Add to library')).toBeNull()
+      await press('More for Aadat')
+      expect(within(sheet()).queryByText('Add to playlist')).toBeNull()
+      await pressInSheet('Remove from My files')
+      expect(removing).toHaveBeenCalledWith(file)
+    })
+
+    it('says in plain words that a song was not removed', async () => {
+      await showFiles([file], { remove: vi.fn().mockRejectedValue(new Error('Internal error opening backing store')) })
+      await press('More for Aadat')
+      await pressInSheet('Remove from My files')
+
+      expect(messages).toEqual(['The song was not removed. Try again.'])
+    })
+
+    it('belong to the user who looks at them, also when another one logs in in a second tab', async () => {
+      const loading = vi.fn()
+      await showFiles([file], { load: loading })
+      expect(loading).toHaveBeenCalledTimes(1)
+
+      act(() => useAuthStore.setState({ user: { _id: 'kim' } }))
+
+      expect(screen.queryByText('Aadat')).toBeNull()
+      expect(loading).toHaveBeenCalledTimes(2)
+    })
+
+    it('says how long they stay', async () => {
+      await showFiles([file])
+      expect(screen.getByText(/never uploaded/)).toHaveTextContent('Only on this device, never uploaded. They are gone when you clear the data of your browser.')
+      cleanup()
+
+      await showFiles([file], {}, { _id: 'visitor', isDemo: true })
+      expect(screen.getByText(/never uploaded/)).toHaveTextContent('They are gone when the demo ends, or when you clear the data of your browser.')
+    })
+
+    // Each browser of an iPhone is a Safari inside, and only there "standalone" is known.
+    it.each([
+      ['in the browser of an iPhone', 'Apple Computer, Inc.', false, /after 7 days without a visit. Saimify on your Home Screen keeps/],
+      ['in the app on its Home Screen', 'Apple Computer, Inc.', true, /your browser.$/],
+      ['in Safari on a Mac', 'Apple Computer, Inc.', undefined, /after 7 days without a visit.$/],
+      ['in Chrome', 'Google Inc.', undefined, /your browser.$/],
+    ])('%s says what happens after a week', async (name, vendor, standalone, sentence) => {
+      const whoMadeIt = vi.spyOn(navigator, 'vendor', 'get').mockReturnValue(vendor)
+      if (standalone !== undefined) navigator.standalone = standalone
+      onTestFinished(() => { delete navigator.standalone; whoMadeIt.mockRestore() })
+      await showFiles([file])
+
+      expect(screen.getByText(/never uploaded/).textContent).toMatch(sentence)
+    })
+
+    it('tells nothing to the next user about files of the one before', async () => {
+      await showFiles([file], { add: vi.fn().mockResolvedValue(null) })
+      await choose([new File(['x'], 'one.mp3')])
+
+      expect(messages).toEqual([])
     })
   })
 })

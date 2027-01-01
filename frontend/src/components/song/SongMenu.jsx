@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Artwork, Icon, Sheet, YouTubeSign } from '@/components/ui'
-import { getArtistName, getTrackId } from '@/domain/media'
+import { getArtistName, getTrackId, isLocalTrack } from '@/domain/media'
 import { useLikesStore, usePlayerStore } from '@/store'
 import { dispatchErrorToast, showToast } from '@/utils/toast'
 import PlaylistChoice from './PlaylistChoice'
@@ -49,15 +49,19 @@ export default function SongMenu({ song, children }) {
         <Sheet title={isMenu ? title : 'Add to playlist'} head={head} near={button} onClose={() => setStep('')}>
           {(leave) => (isMenu ? (
             <div className="menu">
-              <button type="button" className={`menu-item like${isLiked ? ' is-on' : ''}`} onClick={() => { useLikesStore.getState().toggle(songId); leave() }}>
-                <Icon name="heart" size={22} /><span>{isLiked ? 'Remove from library' : 'Add to library'}</span>
-              </button>
-              <button type="button" className="menu-item" onClick={() => setStep('playlists')}>
-                <Icon name="add" size={22} /><span>Add to playlist</span><Icon name="forward" size={18} />
-              </button>
-              <button type="button" className="menu-item" onClick={() => { addToQueue(songId); leave() }}>
-                <Icon name="queue" size={22} /><span>Add to queue</span>
-              </button>
+              {isLocalTrack(song) ? null : (
+                <>
+                  <button type="button" className={`menu-item like${isLiked ? ' is-on' : ''}`} onClick={() => { useLikesStore.getState().toggle(songId); leave() }}>
+                    <Icon name="heart" size={22} /><span>{isLiked ? 'Remove from library' : 'Add to library'}</span>
+                  </button>
+                  <button type="button" className="menu-item" onClick={() => setStep('playlists')}>
+                    <Icon name="add" size={22} /><span>Add to playlist</span><Icon name="forward" size={18} />
+                  </button>
+                  <button type="button" className="menu-item" onClick={() => { addToQueue(songId); leave() }}>
+                    <Icon name="queue" size={22} /><span>Add to queue</span>
+                  </button>
+                </>
+              )}
               {typeof children === 'function' ? children(leave) : children}
             </div>
           ) : <PlaylistChoice songId={songId} />)}

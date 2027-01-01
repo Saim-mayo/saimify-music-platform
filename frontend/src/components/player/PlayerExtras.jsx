@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SongRow } from '@/components/song'
 import { Icon } from '@/components/ui'
-import { getArtistName } from '@/domain/media'
+import { getArtistName, isLocalTrack } from '@/domain/media'
 import useUserActions from '@/features/user/useUserActions'
 import { usePlayerStore } from '@/store'
 import { showToast } from '@/utils/toast'
@@ -26,6 +26,7 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
   const artist = getArtistName(track)
   // All videos belong to one account of Saimify, so "More by" would be wrong.
   const isVideo = track.source === 'youtube'
+  const isLocal = isLocalTrack(track)
   const artistId = isVideo ? null : getArtistId(track)
 
   useEffect(() => {
@@ -70,14 +71,14 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
             <button type="button" className={`btn btn-ghost phone-only${isRepeated ? ' is-on' : ''}`} onClick={toggleRepeat} aria-pressed={isRepeated}><Icon name="repeat" size={18} /> Repeat</button>
           </>
         ) : null}
-        <button type="button" className="btn btn-ghost" onClick={onAddToPlaylist}><Icon name="add" size={18} /> Add to playlist</button>
-        {isVideo ? null : (
+        {isLocal ? null : <button type="button" className="btn btn-ghost" onClick={onAddToPlaylist}><Icon name="add" size={18} /> Add to playlist</button>}
+        {isVideo || isLocal ? null : (
           <button type="button" className="btn btn-ghost" onClick={download} disabled={track.allowDownload === false}><Icon name="download" size={18} /> Download</button>
         )}
       </div>
 
       <UpNext />
-      {isLast ? <p className="note">Nothing comes after this song. “Add to queue” puts one here.</p> : null}
+      {isLast ? <p className="note">Nothing comes after this song.{isLocal ? null : ' “Add to queue” puts one here.'}</p> : null}
 
       {otherSongs.length ? (
         <section className="song-list" aria-label={`More by ${artist}`}>
