@@ -14,15 +14,21 @@ export const expectSecondTap = () => {
   requestAnimationFrame(() => setTimeout(now))
 }
 
-/** Listens before all others. A press of Enter is a click too, but without a place, and it is never dropped. */
+// A press of Enter is a click too, but without a place, and it is never dropped.
+// The time of the finger and not of this call: a slow phone tells of a tap late.
+const isSecondTap = ({ clientX: x, clientY: y, detail, timeStamp }) => (
+  Boolean(detail) && timeStamp - changedAt < TOO_SOON_MS && Math.hypot(x - last.x, y - last.y) < SAME_PLACE_PX
+)
+
+/** Listens before all others. */
 export const dropSecondTap = (event) => {
-  const { clientX: x, clientY: y, detail, timeStamp } = event
-  if (!detail) return
-  // The time of the finger and not of this call: a slow phone tells of a tap late.
-  if (timeStamp - changedAt < TOO_SOON_MS && Math.hypot(x - last.x, y - last.y) < SAME_PLACE_PX) {
+  if (isSecondTap(event)) {
     event.preventDefault()
     event.stopImmediatePropagation()
-    return
-  }
-  last = { x, y }
+  } else last = { x: event.clientX, y: event.clientY }
+}
+
+/** A slider moves when the mouse is pressed, before there is a click. */
+export const holdSlider = (event) => {
+  if (isSecondTap(event)) event.preventDefault()
 }

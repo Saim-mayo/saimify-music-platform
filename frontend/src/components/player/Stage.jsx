@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { LikeButton } from '@/components/song'
 import { Artwork, BigCover, Icon, PlayPause } from '@/components/ui'
 import { getArtistName, getCoverUrl } from '@/domain/media'
 import { usePlayerStore } from '@/store'
 import { youtubeMedia } from '@/store/youtubeMedia'
-import { flyCover, readShift, slidePage } from '@/utils/motion'
+import { flyCover, isTapGone, readShift, slidePage } from '@/utils/motion'
 import PlayerKeys from './PlayerKeys'
 import QueueSheet from './QueueSheet'
 import TimeLine from './TimeLine'
@@ -38,7 +38,10 @@ export default function Stage({ track, isOpen }) {
   const { pathname } = useLocation()
   const stage = useRef(null)
   const height = useRef(0)
+  const wasOpen = useRef(false)
   const hadVideo = useRef(false)
+  // Read before the change is on the page: a browser moves a page itself when it gets shorter than its place.
+  const placeBefore = window.scrollY
   // How far the page has moved under the title: 0 not at all, 1 a little, 2 the keys are gone.
   const [depth, setDepth] = useState(0)
   const [isQueueOpen, setIsQueueOpen] = useState(false)
@@ -52,15 +55,25 @@ export default function Stage({ track, isOpen }) {
 
   // The page makes room. When it is scrolled, the tapped song keeps its place, so nothing jumps under the finger. The
   // height of the player is not enough for that: Home puts away its big covers in the same moment.
-  useLayoutEffect(() => {
+  const makeRoom = useEffectEvent(() => {
     const now = isOpen ? measureHeight(stage.current) : 0
     const more = now - height.current
+    const isOpening = isOpen && !wasOpen.current
     height.current = now
-    const moved = readShift() ?? more
-    if (!moved) return
-    if (window.scrollY > 0) window.scrollBy(0, moved)
-    else if (more) slidePage(-moved)
-  }, [isOpen, isVideo])
+    wasOpen.current = isOpen
+
+    const shift = readShift()
+    // A tapped big cover is the player now, and that stands at the top.
+    const isTop = !placeBefore || (isOpening && isTapGone())
+    if (isTop) {
+      if (placeBefore) window.scrollTo(0, 0)
+      if (more) slidePage(-(shift ?? more))
+      // A laptop: the player stands beside the list, which gets narrower and longer.
+      else if (isOpening && shift) window.scrollBy(0, shift)
+    } else if (shift) window.scrollBy(0, shift)
+    else if (shift === null && more) window.scrollTo(0, placeBefore + more)
+  })
+  useLayoutEffect(() => makeRoom(), [isOpen, isVideo])
 
   useLayoutEffect(() => {
     const isBusy = isVideo && hadVideo.current

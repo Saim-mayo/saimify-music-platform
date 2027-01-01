@@ -71,6 +71,9 @@ export const flyCover = (coverUrl, place, hidden) => {
 /** How far the page has carried the tapped thing away. null: nobody has tapped, or it is gone. */
 export const readShift = () => (hold?.element.isConnected ? hold.element.getBoundingClientRect().top - hold.top : null)
 
+/** The tapped thing went away with the tap, like the big covers of Home. */
+export const isTapGone = () => Boolean(hold) && !hold.element.isConnected
+
 /** Ends the flight at once: the video is there, and nothing may lie over it. */
 export const landCover = () => {
   if (flight?.playState === 'running') flight.finish()

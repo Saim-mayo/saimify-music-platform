@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
@@ -17,17 +17,30 @@ describe('the second tap of a double one', () => {
   const button = (name) => screen.getByRole('button', { name })
   const row = (name) => within(screen.getByRole('main')).getByRole('button', { name: `Play Song ${name} by Unknown artist` })
 
-  // after: the time since the tap before. A browser writes down when the finger touched the screen, jsdom does not.
-  // work: how long the phone needs until its next picture shows what the tap has changed.
-  let pictures
-  const tap = async (element, { x = 100, y = 400, after = 1000, detail = 1, work = 0 } = {}) => {
-    vi.advanceTimersByTime(after)
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail })
+  // A browser writes down when the finger touched the screen, jsdom does not.
+  const touch = (type, element, { x = 100, y = 400, detail = 1 }) => {
+    const event = createEvent[type](element, { clientX: x, clientY: y, detail })
     Object.defineProperty(event, 'timeStamp', { value: performance.now() })
-    await act(async () => { element.dispatchEvent(event) })
-    vi.advanceTimersByTime(work)
+    fireEvent(element, event)
+    return event
+  }
+
+  // after: the time since the tap before. work: how long the phone needs until its next picture shows what the tap has
+  // changed.
+  let pictures
+  const showPicture = () => act(async () => {
     pictures.splice(0).forEach((draw) => draw())
-    await act(() => new Promise((seen) => { setTimeout(seen) }))
+    await new Promise((seen) => { setTimeout(seen) })
+  })
+  const tap = async (element, { after = 1000, work = 0, ...place } = {}) => {
+    vi.advanceTimersByTime(after)
+    let event
+    await act(async () => {
+      event = { press: touch('mouseDown', element, place), click: touch('click', element, place) }
+    })
+    vi.advanceTimersByTime(work)
+    await showPicture()
+    return event
   }
 
   beforeEach(() => {
@@ -63,6 +76,19 @@ describe('the second tap of a double one', () => {
     expect(player().currentTrack.title).toBe('Song one')
   })
 
+  // The link of the player would load the whole app again, and the music would be gone.
+  it('follows no link there and moves no slider', async () => {
+    await tap(row('one'))
+    const link = await tap(screen.getByRole('link', { name: /^Song one/ }), { after: 150 })
+    const volume = await tap(screen.getByRole('slider', { name: 'Volume' }), { after: 150 })
+
+    expect(link.click.defaultPrevented).toBe(true)
+    expect(volume.press.defaultPrevented).toBe(true)
+
+    const later = await tap(screen.getByRole('slider', { name: 'Volume' }))
+    expect(later.press.defaultPrevented).toBe(false)
+  })
+
   it('and on a slow phone, which shows the player much later', async () => {
     await tap(row('one'), { work: 400 })
     await tap(button('Stop playback'), { after: 250 })
@@ -93,6 +119,25 @@ describe('the second tap of a double one', () => {
     await tap(row('four'), { y: 700, after: 250 })
 
     expect(player().currentTrack.title).toBe('Song one')
+  })
+
+  it('or when the small bar was closed', async () => {
+    act(() => usePlayerStore.setState({ currentTrack: normalizeTrack(songs[0]), queue: songs.map(normalizeTrack) }))
+    await tap(button('Close player'), { y: 700 })
+    await tap(row('four'), { y: 700, after: 250 })
+
+    expect(player().currentTrack).toBeNull()
+  })
+
+  it('or when the next song needs less room than the video before it, so the page moves up', async () => {
+    const video = { ...songs[0], source: 'youtube', youtubeId: 'video-id-01' }
+    await act(async () => { player().playTrack(video, [video, songs[1], songs[2]]) })
+    await showPicture()
+    await tap(button('Next track'), { y: 300 })
+    await tap(row('four'), { y: 300, after: 250 })
+
+    expect(player().currentTrack.title).toBe('Song two')
+    expect(player().queue).toHaveLength(3)
   })
 
   it.each([

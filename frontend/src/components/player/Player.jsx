@@ -8,7 +8,7 @@ import { readCover, tonesOfGenre } from '@/utils/coverLight'
 import { showLight } from '@/utils/roomLight'
 import { youtubeMedia } from '@/store/youtubeMedia'
 import { landCover, rememberTap } from '@/utils/motion'
-import { dropSecondTap, expectSecondTap } from '@/utils/secondTap'
+import { dropSecondTap, expectSecondTap, holdSlider } from '@/utils/secondTap'
 import MiniWindow from './MiniWindow'
 import ResumeBar from './ResumeBar'
 import Stage from './Stage'
@@ -113,10 +113,12 @@ export default function Player() {
   useEffect(() => {
     document.addEventListener('click', dropSecondTap, true) // the first one: what it drops, nobody else hears of
     document.addEventListener('click', rememberTap, true)
+    document.addEventListener('mousedown', holdSlider, true)
     SIGNS_OF_LIFE.forEach((sign) => youtubeMedia.addEventListener(sign, landCover))
     return () => {
       document.removeEventListener('click', dropSecondTap, true)
       document.removeEventListener('click', rememberTap, true)
+      document.removeEventListener('mousedown', holdSlider, true)
       SIGNS_OF_LIFE.forEach((sign) => youtubeMedia.removeEventListener(sign, landCover))
     }
   }, [])
@@ -124,7 +126,8 @@ export default function Player() {
   // The player page has its own big play button.
   const isWaiting = Boolean(track) && !isOpen && !pathname.startsWith('/player')
   const kind = isOpen ? (track.source === 'youtube' ? 'video' : 'song') : isWaiting ? 'bar' : ''
-  useLayoutEffect(expectSecondTap, [isOpen, isWaiting])
+  // Each kind has another height, so the page moves under the finger.
+  useLayoutEffect(expectSecondTap, [kind])
 
   return (
     <>
