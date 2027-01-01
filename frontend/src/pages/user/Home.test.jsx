@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api'
+import { GENRES } from '@/domain/genres'
 import useHomeData from '@/features/home/useHomeData'
 import { useAuthStore, useHomeStore, usePlayerStore } from '@/store'
 import { youtubeMedia } from '@/store/youtubeMedia'
@@ -49,6 +50,7 @@ describe('Home', () => {
     useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   describe('the big covers', () => {
@@ -113,6 +115,17 @@ describe('Home', () => {
       expect(deck()).toHaveTextContent('Song 1')
     })
 
+    it.each([['glides', false, 'smooth'], ['is there at once for somebody who asked for less motion', true, 'auto']])('the next one %s', (name, isCalm, behavior) => {
+      vi.stubGlobal('matchMedia', (query) => ({ matches: isCalm && query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} }))
+      show({ popular })
+      const track = deck().querySelector('.deck-track')
+      track.scrollBy = vi.fn()
+
+      fireEvent.click(within(deck()).getByRole('button', { name: 'Next cover' }))
+
+      expect(track.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ behavior }))
+    })
+
     it('make room for the next songs while a song plays', () => {
       usePlayerStore.setState({ currentTrack: popular[0], queue: popular, currentIndex: 0, isStageOpen: true })
       show({ popular })
@@ -145,6 +158,28 @@ describe('Home', () => {
       show({ popular })
 
       expect(within(kinds()).getByRole('button', { name: 'Bollywood' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('and that one is seen, although it stands far to the right on a phone', () => {
+      // jsdom has no layout: each chip is 100 px wide here, and 300 px of the row are on the screen.
+      const sizes = { offsetLeft: (chip) => 20 + 100 * [...chip.parentElement.children].indexOf(chip), offsetWidth: () => 100, clientWidth: () => 300 }
+      for (const [name, sizeOf] of Object.entries(sizes)) {
+        vi.spyOn(name === 'clientWidth' ? Element.prototype : HTMLElement.prototype, name, 'get').mockImplementation(function size() {
+          return this.matches('.kinds-head .chip') ? sizeOf(this) : this.matches('.kinds-head') ? { offsetLeft: 20, clientWidth: 300 }[name] ?? 0 : 0
+        })
+      }
+      const row = () => kinds().querySelector('.kinds-head')
+      const all = [...GENRES, ...GENRES].map(({ name }, i) => song(i, name))
+      const { unmount } = show({ popular: all })
+      expect(row().scrollLeft).toBeLessThanOrEqual(0) // a browser takes this for 0
+      fireEvent.click(within(kinds()).getByRole('button', { name: 'Classical' }))
+      unmount()
+
+      show({ popular: all })
+
+      const place = 100 * (1 + GENRES.findIndex(({ name }) => name === 'Classical')) // after the play key
+      expect(row().scrollLeft).toBeLessThanOrEqual(place)
+      expect(row().scrollLeft + 300).toBeGreaterThanOrEqual(place + 100)
     })
 
     it('are kinds of music and nothing else, so what plays in the background has a place of its own', () => {
@@ -262,13 +297,25 @@ describe('Home', () => {
       act(() => usePlayerStore.setState({ ...lastSong, progress: 95 }))
       press()
       expect(goOn).toHaveBeenCalledOnce()
+      // Paused at its very beginning, but it is not the last song.
+      act(() => usePlayerStore.setState({ ...lastSong, currentTrack: own(1), currentIndex: 0, progress: 0 }))
+      press()
+      expect(goOn).toHaveBeenCalledTimes(2)
       expect(play).toHaveBeenCalledOnce()
 
-      // At the end the player stays at the last song, and its time is 0 again.
-      act(() => usePlayerStore.setState({ ...lastSong, progress: 0 }))
-      press()
-      expect(goOn).toHaveBeenCalledOnce()
+      // At the end the player stays at the last song, and its time is 0 again. Without a length it could not be played.
+      for (const duration of [200, 0]) {
+        act(() => usePlayerStore.setState({ ...lastSong, duration, progress: 0 }))
+        press()
+      }
+      expect(goOn).toHaveBeenCalledTimes(2)
+      expect(play).toHaveBeenCalledTimes(3)
       expect(play.mock.lastCall.slice(0, 3)).toEqual([own(1), [own(1), own(2)], 0])
+
+      // The last one has just begun: the key stops it.
+      act(() => usePlayerStore.setState({ ...lastSong, isPlaying: true, progress: 0 }))
+      fireEvent.click(within(background()).getByRole('button', { name: 'Pause the album First album by Band' }))
+      expect(goOn).toHaveBeenCalledTimes(3)
     })
 
     it('is there also in an app without any other song', () => {

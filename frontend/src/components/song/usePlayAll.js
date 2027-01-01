@@ -19,9 +19,10 @@ export default function usePlayAll(songs, from) {
   const isPlaying = usePlayerStore((state) => state.isPlaying) && isNow
 
   const play = () => {
-    const { currentTrack, progress, duration, togglePlay, playTrack } = usePlayerStore.getState()
-    // After the last song the player stays there. Then the key begins the list again, and not this one song.
-    const isOver = !isPlaying && !progress && duration > 0 && getTrackId(songs.at(-1)) === currentTrack?._id
+    const { currentTrack, progress, togglePlay, playTrack } = usePlayerStore.getState()
+    // After the last song the player stays there, also when that one could not be played. Then the key begins the list
+    // again, and not this one song.
+    const isOver = !isPlaying && !progress && getTrackId(songs.at(-1)) === currentTrack?._id
     if (isNow && !isOver) {
       togglePlay()
       return

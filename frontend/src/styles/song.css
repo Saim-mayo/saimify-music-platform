@@ -71,6 +71,12 @@ ul:not(:has(.song-cover[src^='https://i.ytimg.com/'])) > .song-row .song-cover {
 .shelf-track::-webkit-scrollbar { display: none; }
 .shelf-track > * { flex: none; scroll-snap-align: start; }
 
+/* A laptop with a very big zoom: the keys have no room beside the name. */
+@media (hover: hover) and (pointer: fine) and (max-width: 380px) {
+  .shelf-head { flex-wrap: wrap; }
+  .shelf-keys { margin-left: auto; }
+}
+
 /* On every phone the third card looks in, so everybody sees that the row goes on. */
 .song-tile { position: relative; width: clamp(132px, 41vw, 176px); }
 .song-tile .song-hit { display: grid; gap: 8px; width: 100%; }

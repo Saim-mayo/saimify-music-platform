@@ -53,6 +53,7 @@ export const useHomeStore = create((set, get) => ({
   async load() {
     const userId = getUserId()
     const names = Object.keys(LISTS)
+    const { history } = get()
     set({ isLoading: true })
     const answers = await Promise.allSettled(names.map((name) => LISTS[name].ask()))
     if (getUserId() !== userId) return
@@ -64,6 +65,8 @@ export const useHomeStore = create((set, get) => ({
       // An old list stays on the page, and then nobody has to hear of the problem.
       else if (problem && !get()[names[i]].length) news.errors[names[i]] = getApiErrorMessage(reason, problem)
     })
+    // A song was played meanwhile, and refreshHistory() has brought the newer list already.
+    if (get().history !== history) delete news.history
     const wasBroken = Object.keys(get().errors).length > 0
     set(news)
     const { isOpen, popular, shown, settle } = get()

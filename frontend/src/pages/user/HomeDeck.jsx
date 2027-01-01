@@ -4,6 +4,7 @@ import { BigCover, Icon, PlayPause, YouTubeSign } from '@/components/ui'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
 import { usePlayerStore } from '@/store'
 import { readCover, tonesOfGenre } from '@/utils/coverLight'
+import { isCalm } from '@/utils/motion'
 import { mixLight, showLight } from '@/utils/roomLight'
 
 const sizeOf = (title) => (title.length <= 14 ? 'large' : title.length <= 30 ? 'medium' : 'small')
@@ -43,7 +44,7 @@ export default function HomeDeck({ songs, queue }) {
     if (tones.current.length) mixLight(tones.current, place)
   }
 
-  const turn = (way) => track.current.scrollBy({ left: way * track.current.children[0].offsetWidth, behavior: 'smooth' })
+  const turn = (way) => track.current.scrollBy({ left: way * track.current.children[0].offsetWidth, behavior: isCalm() ? 'auto' : 'smooth' })
 
   return (
     <section className="deck" aria-label="Popular songs">

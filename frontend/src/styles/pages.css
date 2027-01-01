@@ -188,8 +188,9 @@
 
 .results { transition: opacity 200ms ease; }
 .results[aria-busy='true']:has(.song-row) { opacity: 0.55; }
-/* A kind can have 170 songs, and only those on the screen are drawn. An older phone needed a second for all of them, after every tap. */
-.results .song-row { content-visibility: auto; contain-intrinsic-height: auto 81px; }
+/* A kind can have 170 songs, and only those on the screen are drawn. An older phone needed a second for all of them, after every tap.
+   All rows have one height, so the Back button finds the same place again: the cover, or with big letters two lines of the title and the singer. */
+.results .song-row { --row: max(81px, 59.6rem / 14 + 12px); content-visibility: auto; min-height: var(--row); contain-intrinsic-height: auto var(--row); }
 .results .song-row :focus-visible { outline-offset: -2px; } /* such a row cuts what is outside of it */
 .artists { gap: 14px; }
 .artists button { flex: none; display: grid; justify-items: center; gap: 6px; width: 72px; padding: 0; border: 0; color: inherit; background: none; font: var(--type-note); cursor: pointer; }
@@ -208,6 +209,7 @@
   .genres { grid-template-columns: repeat(auto-fill, minmax(calc(160rem / 14), 1fr)); gap: 12px; }
   .genre { min-height: 84px; font: var(--type-head); }
   .ghost-genre { height: 84px; }
+  .results .song-row { --row: max(83px, 59.6rem / 14 + 14px); }
 }
 @media (hover: hover) and (pointer: fine) {
   .genre:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }

@@ -57,6 +57,28 @@ describe('Search', () => {
     usePlayerStore.setState({ playTrack })
     useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  // The field stays at the top of the screen, so other words are typed in the middle of a long list.
+  it.each([
+    ['other words', '/search?q=tera', () => type('mann')],
+    ['the cross', '/search?q=tera', () => press('Clear search')],
+    ['words from before', '/search', () => press('tera')],
+    ['a kind', '/search', () => press('Punjabi')],
+  ])('begins at its top after %s', async (name, path, change) => {
+    window.localStorage.setItem('recentSearches', JSON.stringify(['tera']))
+    answers[ALL] = { songs: [{ ...song('Lahore'), genre: 'Punjabi' }] }
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    open(path)
+    await wait(1000)
+    vi.stubGlobal('scrollY', 900)
+    expect(scrollTo).not.toHaveBeenCalled() // somebody who comes back stands where he was
+
+    await change()
+
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0)
   })
 
   it('searches songs and artists when somebody stops typing, not with every letter', async () => {

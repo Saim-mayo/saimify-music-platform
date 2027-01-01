@@ -23,10 +23,12 @@ describe('the lists of Home', () => {
 
   let answers
   let isHere
-  // The server says nothing until the returned function is called.
-  const holdServer = () => {
+  let held
+  // The server says nothing until the returned function is called. names: only to these questions.
+  const holdServer = (names = Object.keys(answers)) => {
     const { promise, resolve } = Promise.withResolvers()
     isHere = promise
+    held = names
     return resolve
   }
 
@@ -39,6 +41,7 @@ describe('the lists of Home', () => {
   // answers: the data, or the status of an error.
   beforeEach(() => {
     isHere = null
+    held = []
     answers = {
       [HISTORY]: { history: [{ song: item('Heard') }] },
       [ALBUMS]: { albums: [item('Album')] },
@@ -46,8 +49,9 @@ describe('the lists of Home', () => {
       [OWN]: { songs: [item('Own')] },
     }
     apiClient.defaults.adapter = async (config) => {
-      const answer = answers[[config.url, config.params?.source].filter(Boolean).join(' ')]
-      await isHere
+      const name = [config.url, config.params?.source].filter(Boolean).join(' ')
+      const answer = answers[name]
+      if (held.includes(name)) await isHere
       if (typeof answer === 'number') throw new AxiosError('Network Error', 'ERR', config, null, { status: answer, data: {} })
       return { data: answer, status: 200, headers: {}, config }
     }
@@ -187,6 +191,24 @@ describe('the lists of Home', () => {
       await act(() => home().reload())
 
       expect(shown(home())).toEqual([['New', 'Popular'], ['Heard']])
+    })
+
+    it('and a song that began while the long list was on its way is not lost', async () => {
+      const first = visit()
+      await settle()
+      first.leave()
+      const answer = holdServer([POPULAR])
+      const second = visit()
+      await settle()
+
+      answers[HISTORY] = { history: [{ song: item('Just now') }, { song: item('Heard') }] }
+      act(() => { window.dispatchEvent(new CustomEvent('history:refresh')) })
+      await settle()
+      answer()
+      await settle()
+      second.leave()
+
+      expect(shown(visit().home())).toEqual([['Popular'], ['Just now', 'Heard']])
     })
 
     it('and what was heard is there at the first visit, also without the known songs', async () => {
