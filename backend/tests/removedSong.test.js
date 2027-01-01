@@ -58,6 +58,25 @@ test('a removed song leaves the history, the likes, the playlists and the queue 
    expect((await send('get', '/queue/current')).body).toMatchObject({ currentIndex: 1, song: { title: 'Third' } });
 });
 
+// A tap on an artist plays the songs, and without one the app could only say "no songs yet".
+test('the search offers an artist as long as there is a song of them for everybody', async () => {
+   const { user: artist, cookie: artistCookie } = await createAuthedUser({ role: 'artist', username: 'Komiku' });
+   const { user: shy } = await createAuthedUser({ role: 'artist', username: 'Komiku at home' });
+   const { cookie } = await createAuthedUser();
+   const find = async () => (await request(app).get('/api/music/search/artists?q=komi').set('Cookie', [cookie]).expect(200)).body.results.map(({ username }) => username);
+   const make = (owner, more) => Music.create({ title: 'Bubbles', artist: owner._id, fileId: 'f', filePath: '/f.mp3', status: 'active', ...more });
+   const song = await make(artist);
+   await make(shy, { visibility: 'private' });
+   await make(shy, { visibility: 'unlisted' });
+   await make(shy, { status: 'processing' });
+   await make(shy, { isDeleted: true, deletedAt: new Date() }); // removed is removed, whatever the status says
+   expect(await find()).toEqual(['Komiku']);
+
+   await request(app).delete(`/api/music/${song._id}`).set('Cookie', [artistCookie]).expect(200);
+
+   expect(await find()).toEqual([]);
+});
+
 // These pages say how many songs an album or a playlist has. The page of the album itself never counted a removed one.
 test('the studio and the admin pages do not count a removed song', async () => {
    const { user: artist, cookie: artistCookie } = await createAuthedUser({ role: 'artist', artistVerification: { status: 'approved', isVerified: true } });

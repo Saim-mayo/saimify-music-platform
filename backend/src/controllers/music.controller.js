@@ -291,7 +291,9 @@ const deleteAlbum = asyncHandler(async (req, res) => {
 const oneLine = (name) => (name || '').replace(/\s+/g, ' ').trim() || 'Unknown artist';
 
 // "Tum Hi Ho" and "tum hi-ho" are one song. The letters of every language count, and signs when there is nothing else.
-const wordsOf = (name) => name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim() || name;
+// "é" can be stored as one sign or as two, and the sign that makes an emoji coloured is no letter.
+const wordsOf = (name) => name.normalize('NFC').toLowerCase()
+   .replace(/(?:[^\p{L}\p{M}\p{N}]|\p{Variation_Selector})+/gu, ' ').trim() || name;
 
 const getSongsByArtist = asyncHandler(async (req, res) => {
 

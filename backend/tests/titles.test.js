@@ -108,8 +108,10 @@ describe.each([
 
 // "More by" and a tap on the singer in the search leave out the older copy of a song.
 it('tells songs apart in the letters of every language', async () => {
-   const titles = ['دل دل پاکستان', 'جان من', 'عشق', 'दिल', 'दाल', 'Été', 'Ôté', '!!!', '???', 'tum hi-ho'];
-   for (const title of ['Tum Hi Ho', ...titles]) expect((await uploadSong(title)).status).toBe(201);
+   // U+FE0F makes an emoji coloured.
+   const titles = ['دل دل پاکستان', 'جان من', 'عشق', 'दिल', 'दाल', 'Été', 'Ôté', '!!!', '???', '❤\uFE0F', '☀\uFE0F', 'tum hi-ho'];
+   const olderCopies = ['Tum Hi Ho', 'दिल ❤\uFE0F', 'Été'.normalize('NFD')];
+   for (const title of [...olderCopies, ...titles]) expect((await uploadSong(title)).status).toBe(201);
 
    const { body } = await send('get', `/music/artist/${user._id}/songs`).expect(200);
 

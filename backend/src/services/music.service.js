@@ -170,7 +170,16 @@ const searchArtistsService = async (q) => {
 
    const safeQuery = escapeRegex(q.trim());
 
+   // A tap plays the songs of an artist. Whoever has none for everybody, or none any more, is not offered.
+   const withSongs = await musicModel.distinct('artist', {
+      status: 'active',
+      isDeleted: false,
+      deletedAt: null,
+      visibility: { $nin: ['private', 'unlisted'] }
+   });
+
    return await userModel.find({
+      _id: { $in: withSongs },
       username: { $regex: safeQuery, $options: 'i' },
       role: 'artist',
       isDemo: { $ne: true }

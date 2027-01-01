@@ -4,6 +4,7 @@ const mockMusicFindOne = jest.fn();
 const mockMusicFindByIdAndUpdate = jest.fn();
 const mockMusicFind = jest.fn();
 const mockMusicCountDocuments = jest.fn();
+const mockMusicDistinct = jest.fn(async () => ['artist-id']);
 const mockMusicCreate = jest.fn();
 const mockAlbumFind = jest.fn();
 const mockAlbumCountDocuments = jest.fn();
@@ -29,6 +30,7 @@ jest.mock('../src/models/music.model', () => ({
    findByIdAndUpdate: mockMusicFindByIdAndUpdate,
    find: mockMusicFind,
    countDocuments: mockMusicCountDocuments,
+   distinct: mockMusicDistinct,
    create: mockMusicCreate
 }));
 
@@ -224,6 +226,7 @@ describe('music.service', () => {
 
       const artists = await searchArtistsService('art');
       expect(mockUserFind).toHaveBeenCalledWith(expect.objectContaining({
+         _id: { $in: ['artist-id'] },
          username: { $regex: 'art', $options: 'i' },
          role: 'artist'
       }));

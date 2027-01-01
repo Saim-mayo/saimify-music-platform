@@ -16,6 +16,11 @@ const LISTS = {
 
 const getUserId = () => useAuthStore.getState().user?._id
 
+// Every visit and every play asks for the history, and the answers can come in another order than the questions. Then
+// the older list does not replace the newer one.
+let asked = 0
+let answered = 0
+
 const isSameList = (one, other) => one.length === other.length && one.every(({ _id }, i) => _id === other[i]._id)
 
 /**
@@ -53,7 +58,8 @@ export const useHomeStore = create((set, get) => ({
   async load() {
     const userId = getUserId()
     const names = Object.keys(LISTS)
-    const { history } = get()
+    asked += 1
+    const turn = asked
     set({ isLoading: true })
     const answers = await Promise.allSettled(names.map((name) => LISTS[name].ask()))
     if (getUserId() !== userId) return
@@ -66,7 +72,8 @@ export const useHomeStore = create((set, get) => ({
       else if (problem && !get()[names[i]].length) news.errors[names[i]] = getApiErrorMessage(reason, problem)
     })
     // A song was played meanwhile, and refreshHistory() has brought the newer list already.
-    if (get().history !== history) delete news.history
+    if (turn < answered) delete news.history
+    else if (news.history) answered = turn
     const wasBroken = Object.keys(get().errors).length > 0
     set(news)
     const { isOpen, popular, shown, settle } = get()
@@ -76,8 +83,11 @@ export const useHomeStore = create((set, get) => ({
 
   async refreshHistory() {
     const userId = getUserId()
+    asked += 1
+    const turn = asked
     const data = await getHistory()
-    if (getUserId() !== userId) return
+    if (getUserId() !== userId || turn < answered) return
+    answered = turn
     set({ history: readHistory(data) })
     if (!get().isOpen) get().settle()
   },

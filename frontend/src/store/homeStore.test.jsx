@@ -211,6 +211,51 @@ describe('the lists of Home', () => {
       expect(shown(visit().home())).toEqual([['Popular'], ['Just now', 'Heard']])
     })
 
+    it('and of two songs in a row none is lost when the first answer comes last', async () => {
+      const first = visit()
+      await settle()
+      first.leave()
+
+      const answer = holdServer([HISTORY])
+      await hear('One')
+      held = []
+      await hear('Two')
+      answer()
+      await settle()
+
+      expect(shown(visit().home())).toEqual([['Popular'], ['Two', 'One', 'Heard']])
+    })
+
+    it('and the list of a visit is not replaced by an answer that was asked for before it', async () => {
+      const first = visit()
+      await settle()
+      first.leave()
+
+      const answer = holdServer([HISTORY])
+      await hear('One')
+      held = []
+      answers[HISTORY] = { history: [{ song: item('Two') }, ...answers[HISTORY].history] }
+      const second = visit()
+      await settle()
+      answer()
+      await settle()
+
+      expect(titles(second.home().history)).toEqual(['Two', 'One', 'Heard'])
+    })
+
+    it('but such an answer is better than none', async () => {
+      const answer = holdServer([HISTORY])
+      await hear('One')
+      held = []
+      answers[HISTORY] = 500
+      const { home } = visit()
+      await settle()
+      answer()
+      await settle()
+
+      expect(titles(home().history)).toEqual(['One', 'Heard'])
+    })
+
     it('and what was heard is there at the first visit, also without the known songs', async () => {
       answers[POPULAR] = 500
       const { home } = visit()
@@ -241,6 +286,25 @@ describe('the lists of Home', () => {
       await settle()
 
       expect(lists(home())).toEqual([[], [], [], []])
+    })
+
+    it('and who logs out and in again meanwhile finds all of them', async () => {
+      const first = visit()
+      await settle()
+      first.leave()
+      const answer = holdServer([POPULAR])
+      const second = visit()
+      await settle()
+      second.leave()
+
+      login(null)
+      login('sam')
+      const { home } = visit()
+      answer()
+      await settle()
+
+      expect(titles(home().shown.songs)).toEqual(['Popular'])
+      expect(titles(home().shown.heard)).toEqual(['Heard'])
     })
   })
 })
