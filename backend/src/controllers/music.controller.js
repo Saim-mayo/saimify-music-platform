@@ -290,6 +290,9 @@ const deleteAlbum = asyncHandler(async (req, res) => {
 // =====================================
 const oneLine = (name) => (name || '').replace(/\s+/g, ' ').trim() || 'Unknown artist';
 
+// "Tum Hi Ho" and "tum hi-ho" are one song. The letters of every language count, and signs when there is nothing else.
+const wordsOf = (name) => name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim() || name;
+
 const getSongsByArtist = asyncHandler(async (req, res) => {
 
    const { artistId } = req.params;
@@ -337,15 +340,7 @@ const getSongsByArtist = asyncHandler(async (req, res) => {
 
    const seen = new Set();
    const dedupedSongs = normalizedSongs.filter((song) => {
-      const normalizedTitleKey = (song.title || '')
-         .toLowerCase()
-         .replace(/[^a-z0-9]+/g, ' ')
-         .trim();
-      const normalizedArtistKey = (song.artistName || '')
-         .toLowerCase()
-         .replace(/[^a-z0-9]+/g, ' ')
-         .trim();
-      const key = `${normalizedTitleKey}::${normalizedArtistKey}`;
+      const key = `${wordsOf(song.title)}::${wordsOf(song.artistName)}`;
       if (seen.has(key)) {
          return false;
       }

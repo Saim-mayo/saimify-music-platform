@@ -50,8 +50,9 @@ const ensureArtist = async ({ username, email, bio }) => {
   });
 };
 
+// A song or an album that an admin has removed is found too, and stays removed.
 const ensureSong = async (song, { artist, album, folder }) => {
-  const existing = await Music.findOne({ title: song.title, artist: artist._id, isDeleted: false });
+  const existing = await Music.findOne({ title: song.title, artist: artist._id });
   const { _id } = existing || await createSongService({
     title: song.title,
     file: readFile(folder, `${song.slug}.mp3`),
@@ -65,7 +66,7 @@ const ensureSong = async (song, { artist, album, folder }) => {
 };
 
 const ensureAlbum = async (album, { artist, musics, folder }) => {
-  const existing = await Album.findOne({ title: album.title, artist: artist._id, isDeleted: false });
+  const existing = await Album.findOne({ title: album.title, artist: artist._id });
   const { coverUrl } = existing || await createAlbumService({
     title: album.title,
     musics,

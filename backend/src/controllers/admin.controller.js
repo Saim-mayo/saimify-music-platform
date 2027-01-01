@@ -537,7 +537,7 @@ const getAdminAlbums = asyncHandler(async (req, res) => {
    const [albums, total] = await Promise.all([
       albumModel.find(filter)
          .populate('artist', 'username avatar')
-         .populate('musics', 'title coverUrl')
+         .populate({ path: 'musics', select: 'title coverUrl', match: { isDeleted: { $ne: true } } })
          .sort({ createdAt: -1 })
          .skip((page - 1) * limit)
          .limit(limit)
@@ -578,6 +578,7 @@ const getAdminPlaylists = asyncHandler(async (req, res) => {
          .populate({
             path: 'songs',
             select: 'title artist',
+            match: { isDeleted: { $ne: true } },
             populate: { path: 'artist', select: 'username avatar' }
          })
          .sort({ createdAt: -1 })

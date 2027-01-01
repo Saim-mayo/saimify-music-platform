@@ -265,6 +265,18 @@ describe('adding the songs', () => {
       expect(res.body.songs.songs.map(({ youtubeId }) => youtubeId)).toEqual(songs.map(({ youtubeId }) => youtubeId));
    });
 
+   test('a song whose video was closed goes behind the others, but not when its older upload still plays', async () => {
+      const songs = Array.from({ length: 4 }, (_, i) => ({ youtubeId: `video_0000${i}`, artistName: 'Singer', genre: 'Pop' }));
+      await addSongs({ songs });
+      const newer = songs.map((song, i) => (i === 1 ? { ...song, youtubeId: 'newer_video', was: song.youtubeId } : song));
+
+      const isClosed = (id) => id === songs[0].youtubeId || id === 'newer_video';
+      await addSongs({ songs: newer, lookUp: async (id) => (isClosed(id) ? null : lookUp(id)) });
+
+      const res = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
+      expect(res.body.songs.songs.map(({ youtubeId }) => youtubeId)).toEqual([1, 2, 3, 0].map((i) => songs[i].youtubeId));
+   });
+
    test('does not bring back a song an admin removed', async () => {
       await addSongs();
       await Music.updateOne({ youtubeId: two[0].youtubeId }, { isDeleted: true, deletedAt: new Date(), status: 'disabled' });

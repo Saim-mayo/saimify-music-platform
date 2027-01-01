@@ -60,15 +60,16 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
   await tenAtATime(songs, async ({ youtubeId, was, artistName, genre }, place) => {
     const old = known.get(youtubeId) || known.get(was);
     // No answer is not a "no": the message says which of the two it was.
-    let reason = 'YouTube does not give it to other sites';
+    let problem;
     const video = await lookUp(youtubeId).catch((error) => {
-      reason = `no answer from YouTube (${error.message}), run the script again`;
+      problem = error.message;
       return null;
     });
     if (!video) {
       result.skipped.push(youtubeId);
-      log(`SKIPPED ${youtubeId}: ${reason}`);
-      if (old) await giveItsPlace(old, place); // it is in the app, so it does not fall to the end
+      log(`SKIPPED ${youtubeId}: ${problem ? `no answer from YouTube (${problem}), run the script again` : 'YouTube does not give it to other sites'}`);
+      // What is in the app keeps its place. Only a song whose own video is closed now goes behind the others.
+      if (old && (problem || old.youtubeId !== youtubeId)) await giveItsPlace(old, place);
       return;
     }
     log(`${youtubeId} ${video.title}`);

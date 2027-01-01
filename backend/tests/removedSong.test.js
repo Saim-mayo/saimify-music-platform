@@ -1,6 +1,7 @@
 const request = require('supertest');
 const { connect, closeDatabase, clearDatabase } = require('./testDb');
 const { createAuthedUser } = require('./testAuth');
+const Album = require('../src/models/album.model');
 const Music = require('../src/models/music.model');
 const Playlist = require('../src/models/playlist.model');
 
@@ -55,4 +56,24 @@ test('a removed song leaves the history, the likes, the playlists and the queue 
    expect(await readAll()).toEqual({ history: left, likes: left, playlist: left, queue: left });
    // The song that plays is still the same one, although its place has changed.
    expect((await send('get', '/queue/current')).body).toMatchObject({ currentIndex: 1, song: { title: 'Third' } });
+});
+
+// These pages say how many songs an album or a playlist has. The page of the album itself never counted a removed one.
+test('the studio and the admin pages do not count a removed song', async () => {
+   const { user: artist, cookie: artistCookie } = await createAuthedUser({ role: 'artist', artistVerification: { status: 'approved', isVerified: true } });
+   const { cookie: adminCookie } = await createAuthedUser({ role: 'admin' });
+   const songs = await Music.create(TITLES.map((title) => ({ title, artist: artist._id, fileId: 'f', filePath: '/f.mp3', status: 'active' })));
+   await Album.create({ title: 'Album', artist: artist._id, musics: songs });
+   await Playlist.create({ title: 'My mix', user: artist._id, songs });
+   const ask = async (method, path, as) => (await request(app)[method](`/api${path}`).set('Cookie', [as]).expect(200)).body;
+   const countAll = async () => [
+      (await ask('get', '/music/my-albums', artistCookie)).albums[0].musics.length,
+      (await ask('get', '/admin/albums', adminCookie)).albums[0].musics.length,
+      (await ask('get', '/admin/playlists', adminCookie)).playlists[0].songs.length
+   ];
+   expect(await countAll()).toEqual([3, 3, 3]);
+
+   await ask('delete', `/music/${songs[1]._id}`, artistCookie);
+
+   expect(await countAll()).toEqual([2, 2, 2]);
 });

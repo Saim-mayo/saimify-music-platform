@@ -132,6 +132,20 @@ describe('seedDemoData', () => {
       expect(await Album.countDocuments()).toBe(albums.length);
    });
 
+   test('a second run leaves out what an admin has removed, and goes on', async () => {
+      await seedDemoData(folder);
+      const gone = { isDeleted: true, deletedAt: new Date(), status: 'disabled' };
+      await Music.updateOne({ title: songs[0].title }, gone);
+      await Album.updateOne({ title: albums[0].title }, gone);
+      uploadFile.mockClear();
+
+      await seedDemoData(folder);
+
+      expect(uploadFile).not.toHaveBeenCalled();
+      expect(await Music.find({ title: songs[0].title })).toEqual([expect.objectContaining({ isDeleted: true })]);
+      expect(await Album.find({ title: albums[0].title })).toEqual([expect.objectContaining({ isDeleted: true })]);
+   });
+
    test('a missing file is named, and nothing is written', async () => {
       const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-empty-'));
 

@@ -41,6 +41,9 @@ afterAll(async () => {
 
 const send = (method, path) => request(app)[method](`/api${path}`).set('Cookie', [cookie]);
 
+const uploadSong = (title) => send('post', '/music/upload').field('title', title)
+   .attach('music', Buffer.from('mp3'), { filename: 'take.mp3', contentType: 'audio/mpeg' });
+
 describe.each([
    {
       kind: 'playlist',
@@ -54,8 +57,7 @@ describe.each([
       kind: 'song',
       longest: 120,
       Model: Music,
-      create: (title) => send('post', '/music/upload').field('title', title)
-         .attach('music', Buffer.from('mp3'), { filename: 'take.mp3', contentType: 'audio/mpeg' }),
+      create: uploadSong,
       change: (id, body) => send('patch', `/music/${id}`).send(body),
       makeOld: (title) => Music.create({ title, artist: user._id, fileId: 'file', filePath: '/songs/old.mp3' })
    },
@@ -102,4 +104,14 @@ describe.each([
 
       expect((await Model.findById(id)).title).toBe(oldTitle);
    });
+});
+
+// "More by" and a tap on the singer in the search leave out the older copy of a song.
+it('tells songs apart in the letters of every language', async () => {
+   const titles = ['دل دل پاکستان', 'جان من', 'عشق', 'दिल', 'दाल', 'Été', 'Ôté', '!!!', '???', 'tum hi-ho'];
+   for (const title of ['Tum Hi Ho', ...titles]) expect((await uploadSong(title)).status).toBe(201);
+
+   const { body } = await send('get', `/music/artist/${user._id}/songs`).expect(200);
+
+   expect(body.songs.map(({ title }) => title).sort()).toEqual(titles.toSorted());
 });

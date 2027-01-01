@@ -649,6 +649,24 @@ describe('Player', () => {
       expect(note()).toBe('Nothing comes after this song.')
     })
 
+    it('gives the file the name of the song, in the letters of the song', async ({ onTestFinished }) => {
+      const names = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() { names.push(this.download) })
+      vi.stubGlobal('fetch', async () => new Response('the sound'))
+      Object.assign(window.URL, { createObjectURL: () => 'blob:song', revokeObjectURL() {} })
+      onTestFinished(() => { delete window.URL.createObjectURL; delete window.URL.revokeObjectURL })
+      const first = { ...song, source: 'upload' }
+      usePlayerStore.setState({ currentTrack: first, queue: [first] })
+      show()
+
+      for (const title of ['Tum Hi Ho', 'دل دل پاکستان']) {
+        act(() => usePlayerStore.setState({ currentTrack: { ...first, title } }))
+        await act(async () => { fireEvent.click(button('Download')) })
+      }
+
+      await vi.waitFor(() => expect(names).toEqual(['tum-hi-ho.mp3', 'دل-دل-پاکستان.mp3']))
+    })
+
     it('says why a song cannot be downloaded', async () => {
       const heard = vi.fn()
       window.addEventListener('toast', heard, { once: true })

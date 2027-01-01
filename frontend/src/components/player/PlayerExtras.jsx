@@ -46,7 +46,7 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp3`
+      link.download = `${track.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')}.mp3`
       document.body.appendChild(link)
       link.click()
       link.remove()

@@ -532,7 +532,7 @@ const getMyAlbumsService = async ({ userId, page = 1, limit = 20 }) => {
       albumModel
          .find(filter)
          .populate('artist', 'username avatar')
-         .populate('musics', 'title coverUrl')
+         .populate({ path: 'musics', select: 'title coverUrl', match: { isDeleted: { $ne: true } } })
          .sort({ createdAt: -1 })
          .skip((pageNum - 1) * limitNum)
          .limit(limitNum),
