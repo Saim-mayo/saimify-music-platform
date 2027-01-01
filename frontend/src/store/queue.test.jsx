@@ -100,6 +100,37 @@ describe('the queue', () => {
     expect(first).toMatchObject({ paused: false, currentTime: 0 })
   })
 
+  it('stays silent when somebody presses pause before the server has allowed the next song', async () => {
+    await play([song(1), song(2)])
+    const answer = hold(`/music/can-stream/${song(2)._id}`)
+    store().skipNext()
+    await nextTick(5)
+    expect(store().isPlaying).toBe(true)
+
+    store().togglePlay()
+    expect(store().isPlaying).toBe(false)
+    answer()
+    await nextTick(10)
+    expect(heard()).toEqual([])
+    expect(store()).toMatchObject({ isPlaying: false, currentTrack: song(2) })
+
+    store().togglePlay()
+    await vi.waitFor(() => expect(heard().map(({ src }) => src)).toEqual([store().currentTrack.streamUrl]))
+  })
+
+  it('starts the next song at its beginning, when the paused one is taken out', async () => {
+    await play([song(1), song(2)])
+    first.playedTo(40)
+    store().togglePlay()
+    await nextTick(5)
+
+    await store().removeFromQueue(song(1)._id)
+    store().togglePlay()
+
+    await vi.waitFor(() => expect(first).toMatchObject({ paused: false, currentTime: 0 }))
+    expect(store().currentTrack.title).toBe('Song 2')
+  })
+
   it('loses two songs that are taken out quickly, and the server too', async () => {
     await play([song(1), song(2), song(3), song(4)])
     const answer = hold('/queue/set')

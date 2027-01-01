@@ -33,6 +33,14 @@ describe('songs of this device', () => {
     await nextTick(10)
   }
 
+  // A busy computer needs longer, so this waits until it is true. And it looks again a moment later: the late answer of
+  // an old try must not change it.
+  const becomes = async (check) => {
+    await vi.waitFor(check, { interval: 5 })
+    await nextTick(10)
+    check()
+  }
+
   const breakFor = (isBroken, failure) => {
     const { play: playWell } = FakeAudio.prototype
     const playing = vi.spyOn(FakeAudio.prototype, 'play').mockImplementation(async function playOrFail() {
@@ -162,11 +170,12 @@ describe('songs of this device', () => {
       lock(onTestFinished)
       first.playedTo(99)
       first.end()
-      await nextTick(20)
 
-      expect(told).toEqual(['This device cannot play "broken 1".'])
-      expect(player()).toMatchObject({ currentIndex: 2, isPlaying: true })
-      expect(heard()).toEqual([files().songs.at(-1).fileUrl])
+      await becomes(() => {
+        expect(told).toEqual(['This device cannot play "broken 1".'])
+        expect(player()).toMatchObject({ currentIndex: 2, isPlaying: true })
+        expect(heard()).toEqual([files().songs.at(-1).fileUrl])
+      })
     })
 
     it('do not stop the first song of another list, chosen while the server is asked for the next one', async () => {
@@ -178,15 +187,15 @@ describe('songs of this device', () => {
         return answer(config)
       }
       await play([files().songs[1], online(1)])
-      await nextTick(20)
-      expect(player().currentTrack).toMatchObject(online(1))
+      await becomes(() => expect(player().currentTrack).toMatchObject(online(1)))
 
       await play([online(2), online(3)])
       allow()
-      await nextTick(10)
 
-      expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: online(2) })
-      expect(heard()).toHaveLength(1)
+      await becomes(() => {
+        expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: online(2) })
+        expect(heard()).toHaveLength(1)
+      })
     })
 
     // All addresses are new after that, also the one of the file that plays now.
@@ -199,13 +208,14 @@ describe('songs of this device', () => {
         return read()
       })
       await play([broken, one])
-      await nextTick(20)
 
-      const { fileUrl } = files().songs[0]
-      expect(URL.revokeObjectURL).toHaveBeenCalledWith(one.fileUrl)
-      expect(heard()).toEqual([fileUrl])
-      expect(first.currentTime).toBe(7)
-      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'one', streamUrl: fileUrl } })
+      await becomes(() => {
+        const { fileUrl } = files().songs[0]
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith(one.fileUrl)
+        expect(heard()).toEqual([fileUrl])
+        expect(first.currentTime).toBe(7)
+        expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'one', streamUrl: fileUrl } })
+      })
       expect(told).toEqual([])
     })
 
@@ -213,10 +223,11 @@ describe('songs of this device', () => {
       usePlayerStore.setState({ repeatEnabled: true })
       onTestFinished(() => usePlayerStore.setState({ repeatEnabled: false }))
       await play(files().songs.slice(1, 3))
-      await nextTick(20)
 
-      expect(new Set(told)).toEqual(new Set(['This device cannot play "broken 1".', 'This device cannot play "broken 2".']))
-      expect(player().isPlaying).toBe(false)
+      await becomes(() => {
+        expect(new Set(told)).toEqual(new Set(['This device cannot play "broken 1".', 'This device cannot play "broken 2".']))
+        expect(player().isPlaying).toBe(false)
+      })
       const { length } = told
       await nextTick(20)
       expect(told).toHaveLength(length)
@@ -243,15 +254,16 @@ describe('songs of this device', () => {
       await nextTick(10)
       first.error = { code: 2 }
       player().togglePlay()
-      await nextTick(20)
 
-      const now = files().songs.map(({ fileUrl }) => fileUrl)
-      expect(now.filter((address) => dead.includes(address))).toEqual([])
-      expect(heard()).toEqual([now[0]])
-      expect(first.currentTime).toBe(42)
-      expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: { title: 'one' } })
-      expect(player().queue.map(({ streamUrl }) => streamUrl)).toEqual(now)
-      expect(dead.every((address) => URL.revokeObjectURL.mock.calls.flat().includes(address))).toBe(true)
+      await becomes(() => {
+        const now = files().songs.map(({ fileUrl }) => fileUrl)
+        expect(now.filter((address) => dead.includes(address))).toEqual([])
+        expect(heard()).toEqual([now[0]])
+        expect(first.currentTime).toBe(42)
+        expect(player()).toMatchObject({ isPlaying: true, currentIndex: 0, currentTrack: { title: 'one' } })
+        expect(player().queue.map(({ streamUrl }) => streamUrl)).toEqual(now)
+        expect(dead.every((address) => URL.revokeObjectURL.mock.calls.flat().includes(address))).toBe(true)
+      })
       expect(told).toEqual([])
     })
 
@@ -262,9 +274,11 @@ describe('songs of this device', () => {
         const playing = FakeAudio.all.find(({ paused }) => !paused)
         playing.playedTo(99)
         playing.end()
-        await nextTick(20)
-        expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title } })
-        expect(heard()).toEqual([player().currentTrack.streamUrl])
+        await becomes(() => {
+          expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title } })
+          expect(dead).not.toContain(player().currentTrack.streamUrl)
+          expect(heard()).toEqual([player().currentTrack.streamUrl])
+        })
       }
       expect(disk.readFiles).toHaveBeenCalledTimes(1)
       expect(told).toEqual([])
@@ -273,25 +287,30 @@ describe('songs of this device', () => {
     it('say what helps, when the storage does not open either', async () => {
       disk.readFiles.mockRejectedValueOnce(new DOMException('lost', 'UnknownError'))
       player().skipNext()
-      await nextTick(20)
 
-      expect(told).toEqual(['Your files cannot be read right now. Close Saimify and open it again.'])
-      expect(player()).toMatchObject({ isPlaying: false, currentIndex: 1 })
+      await becomes(() => {
+        expect(told).toEqual(['Your files cannot be read right now. Close Saimify and open it again.'])
+        expect(player()).toMatchObject({ isPlaying: false, currentIndex: 1 })
+      })
 
       // The next tap tries it again.
       player().playTrack(player().currentTrack, player().queue, 1)
-      await nextTick(20)
-      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+      await becomes(() => {
+        expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+        expect(heard()).toEqual([files().songs[1].fileUrl])
+      })
+      expect(dead).not.toContain(heard()[0])
     })
 
     it('are skipped when another tab has removed them', async () => {
       stored = stored.filter((record) => record.name !== 'two.mp3')
       await player().skipNext()
-      await nextTick(30)
 
-      expect(told).toEqual(['This device cannot play "two".'])
-      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'three' } })
-      expect(files().songs.map(({ title }) => title)).toEqual(['one', 'three'])
+      await becomes(() => {
+        expect(told).toEqual(['This device cannot play "two".'])
+        expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'three' } })
+        expect(files().songs.map(({ title }) => title)).toEqual(['one', 'three'])
+      })
     })
 
     it('do not stop the song that was chosen in between', async () => {
@@ -302,10 +321,12 @@ describe('songs of this device', () => {
         return read()
       })
       await player().skipNext()
-      await nextTick(30)
 
-      expect(player()).toMatchObject({ isPlaying: true, currentTrack: online(1) })
-      expect(heard()).toHaveLength(1)
+      await becomes(() => {
+        expect(dead).not.toContain(files().songs[0].fileUrl)
+        expect(player()).toMatchObject({ isPlaying: true, currentTrack: online(1) })
+        expect(heard()).toHaveLength(1)
+      })
       expect(told).toEqual([])
     })
   })
@@ -319,11 +340,42 @@ describe('songs of this device', () => {
       first.playedTo(60)
       first.error = { code: 3 }
       first.emit('error')
-      await nextTick(20)
+      await becomes(() => expect(first.error).toBeNull()) // loaded again
     }
 
-    expect(told).toEqual(['This device cannot play "one".'])
-    expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+    await becomes(() => {
+      expect(told).toEqual(['This device cannot play "one".'])
+      expect(player()).toMatchObject({ isPlaying: true, currentTrack: { title: 'two' } })
+    })
+  })
+
+  it('stay silent when somebody presses pause while they are read again, and go on from there later', async ({ onTestFinished }) => {
+    const told = listenToToasts(onTestFinished)
+    await files().load()
+    await files().add([mp3('one.mp3')])
+    const [before] = files().songs
+    await play([before])
+    first.playedTo(42)
+    const read = disk.readFiles.getMockImplementation()
+    disk.readFiles.mockImplementationOnce(async () => {
+      player().togglePlay()
+      await nextTick(5)
+      return read()
+    })
+    first.error = { code: 2 }
+    first.emit('error')
+    await becomes(() => {
+      expect(player().currentTrack.streamUrl).not.toBe(before.fileUrl)
+      expect(player().isPlaying).toBe(false)
+      expect(heard()).toEqual([])
+    })
+
+    player().togglePlay()
+    await becomes(() => {
+      expect(heard()).toEqual([files().songs[0].fileUrl])
+      expect(first.currentTime).toBe(42)
+    })
+    expect(told).toEqual([])
   })
 
   describe('in a queue with songs of the server', () => {
