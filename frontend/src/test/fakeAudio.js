@@ -1,5 +1,7 @@
 export const nextTick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const until = (target, type) => new Promise((resolve) => target.addEventListener(type, resolve, { once: true }))
+
 // An <audio> element that does what browsers do, without a sound. Time only moves when a test says so.
 export class FakeAudio extends EventTarget {
   static all = []
@@ -14,7 +16,7 @@ export class FakeAudio extends EventTarget {
   muted = false
   isRefused = false
   loads = 0
-  #waiting
+  #events = [] // on their way to those who listen
 
   constructor() {
     super()
@@ -23,11 +25,13 @@ export class FakeAudio extends EventTarget {
 
   cloneNode() { return new FakeAudio() }
   emit(type) { this.dispatchEvent(new Event(type)) }
+  #emitLater(...types) { this.#events.push(...types.map((type) => setTimeout(() => this.emit(type)))) }
 
   removeAttribute(name) { if (name === 'src') this.src = '' }
 
   load() {
-    clearTimeout(this.#waiting) // a browser forgets what it wanted to tell about the old song
+    this.#events.splice(0).forEach(clearTimeout) // a browser forgets what it wanted to tell about the old song
+    this.emit('interrupted')
     this.loads += 1
     this.error = null
     this.currentTime = 0
@@ -39,15 +43,21 @@ export class FakeAudio extends EventTarget {
   async play() {
     if (this.isRefused) throw Object.assign(new Error('no tap'), { name: 'NotAllowedError' })
     this.paused = false
-    await nextTick()
-    this.emit('play')
-    if (this.readyState >= 3) this.emit('playing')
+    this.#emitLater('play', ...(this.readyState >= 3 ? ['playing'] : []))
+    await Promise.race([until(this, 'playing'), this.interrupted()])
+  }
+
+  // How a play() ends that still waits for the sound, when load() or pause() come first.
+  async interrupted() {
+    await until(this, 'interrupted')
+    throw new DOMException('The play() request was interrupted', 'AbortError')
   }
 
   pause() {
     if (this.paused) return
     this.paused = true
-    this.#waiting = setTimeout(() => this.emit('pause'))
+    this.emit('interrupted')
+    this.#emitLater('pause')
   }
 
   // The song has played until here.
