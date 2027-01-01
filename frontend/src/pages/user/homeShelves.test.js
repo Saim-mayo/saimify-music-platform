@@ -85,6 +85,15 @@ test('every song stands in one place of Home, whatever was heard', () => {
   }
 })
 
+test('one or two played songs are no shelf "Most played", and they are free for the other places', () => {
+  const played = (count) => many('Pakistani', 12).map((item, i) => ({ ...item, playCount: i < count ? 5 : 0 }))
+
+  const { deck, hot } = arrange(played(2), [], 0)
+  assert.deepEqual(hot, [])
+  assert.deepEqual(ids(deck).slice(0, 2), ['p1', 'p2'])
+  assert.deepEqual(ids(arrange(played(3), [], 0).hot), ['p1', 'p2', 'p3'])
+})
+
 test('in its kind a song of another place comes last, and none is lost', () => {
   const songs = [...many('Pakistani', 14), ...many('Bollywood', 14)]
   const { deck, recent, hot, kinds } = arrange(songs, [songs[3]], 0)

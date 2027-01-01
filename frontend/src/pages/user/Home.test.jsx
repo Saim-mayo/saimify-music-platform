@@ -243,10 +243,11 @@ describe('Home', () => {
     })
 
     it('show what is played most, the first place first', () => {
-      show({ popular: [{ ...popular[0], playCount: 2 }, { ...popular[1], playCount: 0 }, { ...popular[2], playCount: 9 }], history: [own(1)] })
+      const counts = [2, 0, 9, 5]
+      show({ popular: popular.map((item, i) => ({ ...item, playCount: counts[i] })), history: [own(1)] })
 
       expect(headings()).toEqual(['Recently played', 'Most played'])
-      expect(titlesIn(screen.getByRole('region', { name: 'Most played' }))).toEqual(['Song 3', 'Song 1'])
+      expect(titlesIn(screen.getByRole('region', { name: 'Most played' }))).toEqual(['Song 3', 'Song 4', 'Song 1'])
     })
 
     it('are not there without songs, so no heading stands over nothing', () => {

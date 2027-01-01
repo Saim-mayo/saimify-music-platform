@@ -5,6 +5,7 @@ const SMALLEST_KIND = 2
 const DAY_MS = 86_400_000
 
 const SHELF = 10
+const SMALLEST_SHELF = 3 // fewer do not even fill the screen of a phone
 const DECK = 8
 const SMALLEST_DECK = 4
 const DECK_KINDS = 6 // what most people look for stands at the top
@@ -70,7 +71,8 @@ export const arrange = (songs = [], history = [], now = Date.now()) => {
   }
 
   const recent = take(withoutTwins(history).slice(0, SHELF))
-  const hot = take(mostPlayed(songs).filter(isFree).slice(0, SHELF))
+  const played = mostPlayed(songs).filter(isFree).slice(0, SHELF)
+  const hot = take(played.length < SMALLEST_SHELF ? [] : played)
 
   const kinds = groupByGenre(songs)
   const best = kinds.slice(0, DECK_KINDS).map((kind) => ({ songs: kind.songs.slice(0, BEST_KNOWN) }))
