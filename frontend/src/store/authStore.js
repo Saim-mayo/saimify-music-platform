@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { runtime } from '@/config/runtime'
-import { setSessionActive } from '@/api/client'
+import { isInvalidSessionError, setSessionActive, setSessionEndHandler } from '@/api/client'
+import { showToast } from '@/utils/toast'
 import { usePlayerStore } from './playerStore'
 import {
   forgotPassword,
@@ -37,7 +38,6 @@ const normalizeUser = (user) => {
   return user
 }
 
-const isInvalidSessionError = (error) => [401, 403].includes(error?.response?.status)
 const isRetryableSessionError = (error) => !isInvalidSessionError(error)
 const sessionBootstrapRetryDelays = [250, 750, 2000, 4000]
 
@@ -212,7 +212,16 @@ export const useAuthStore = create((set, get) => ({
   },
 }))
 
-/** Runs when another user is logged in, or nobody. What belongs to one user is forgotten there. It gets the user from before. */
+// The login ended on the server: another tab logged out, or the demo account is gone. Without this the page
+// stays as it was, and every question of it fails.
+setSessionEndHandler(() => {
+  const { user, isAuthenticated } = useAuthStore.getState()
+  if (!isAuthenticated) return
+  useAuthStore.setState({ user: null, features: null, isAuthenticated: false })
+  showToast({ message: user?.isDemo ? 'Your demo has ended. You can start a new one.' : 'Your login has ended. Please log in again.' })
+})
+
+/** Runs when another user is logged in, or nobody. What belongs to one user is forgotten there. */
 export const onUserChange = (forget) => useAuthStore.subscribe((now, before) => {
   if (now.user?._id !== before.user?._id) forget(before.user)
 })
