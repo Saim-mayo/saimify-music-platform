@@ -122,15 +122,67 @@ describe('the lists of Home', () => {
     expect(home().errors).toEqual({})
   })
 
-  it('show a song in the history as soon as it was played', async () => {
-    const { home } = visit()
-    await settle()
+  describe('stay in their places while Home is open', () => {
+    const shown = ({ shown: { songs, heard } }) => [titles(songs), titles(heard)]
+    // The player says this after every song that has begun, on whatever page.
+    const hear = async (title) => {
+      answers[HISTORY] = { history: [{ song: item(title) }, ...answers[HISTORY].history] }
+      act(() => { window.dispatchEvent(new CustomEvent('history:refresh')) })
+      await settle()
+    }
 
-    answers[HISTORY] = { history: [{ song: item('Just now') }, { song: item('Heard') }] }
-    act(() => { window.dispatchEvent(new CustomEvent('history:refresh')) })
-    await settle()
+    it('so a song that is played now does not move away from under the finger', async () => {
+      const first = visit()
+      await settle()
 
-    expect(titles(home().history)).toEqual(['Just now', 'Heard'])
+      await hear('Just now')
+
+      expect(titles(first.home().history)).toEqual(['Just now', 'Heard'])
+      expect(shown(first.home())).toEqual([['Popular'], ['Heard']])
+      first.leave()
+      expect(shown(visit().home())).toEqual([['Popular'], ['Just now', 'Heard']])
+    })
+
+    it('and a song from another page is among the heard ones before Home opens', async () => {
+      const first = visit()
+      await settle()
+      first.leave()
+
+      await hear('In the search')
+
+      expect(shown(visit().home())).toEqual([['Popular'], ['In the search', 'Heard']])
+    })
+
+    it('also when the same songs come with other numbers of plays', async () => {
+      const first = visit()
+      await settle()
+
+      answers[POPULAR] = { songs: [{ ...item('Popular'), playCount: 7 }] }
+      await act(() => first.home().reload())
+
+      expect(first.home().popular[0].playCount).toBe(7)
+      expect(first.home().shown.songs[0].playCount).toBeUndefined()
+      first.leave()
+      expect(visit().home().shown.songs[0].playCount).toBe(7)
+    })
+
+    it('but new songs are shown at once', async () => {
+      const { home } = visit()
+      await settle()
+
+      answers[POPULAR] = { songs: [item('New'), item('Popular')] }
+      await act(() => home().reload())
+
+      expect(shown(home())).toEqual([['New', 'Popular'], ['Heard']])
+    })
+
+    it('and what was heard is there at the first visit, also without the known songs', async () => {
+      answers[POPULAR] = 500
+      const { home } = visit()
+      await settle()
+
+      expect(shown(home())).toEqual([[], ['Heard']])
+    })
   })
 
   describe('belong to one user', () => {

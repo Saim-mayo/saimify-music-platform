@@ -118,6 +118,9 @@ const playSongService = async ({ songId, userId }) => {
 // Every word is looked for in every song, so there has to be an end.
 const MAX_SEARCH_WORDS = 8;
 
+// Whoever looks for words reads the first ones. The page of a kind shows all its songs.
+const MAX_FOUND = { words: 50, kind: 500 };
+
 const searchSongsService = async (q, genre = null) => {
 
    const trimmedQuery = (q || '').trim();
@@ -139,7 +142,8 @@ const searchSongsService = async (q, genre = null) => {
 
    // The name of a kind finds all its songs. Of other words each one has to be
    // in the title or in the name of the singer, so both together find a song too.
-   if (trimmedQuery && trimmedQuery.toLowerCase() !== normalizedGenre?.toLowerCase()) {
+   const hasWords = trimmedQuery && trimmedQuery.toLowerCase() !== normalizedGenre?.toLowerCase();
+   if (hasWords) {
       filter.$and = trimmedQuery.split(/\s+/).slice(0, MAX_SEARCH_WORDS).map((word) => {
          const part = { $regex: escapeRegex(word), $options: 'i' };
          return { $or: [{ title: part }, { artistName: part }] };
@@ -148,9 +152,10 @@ const searchSongsService = async (q, genre = null) => {
 
    return await musicModel
       .find(filter)
+      .select(musicModel.LIST_FIELDS)
       .populate('artist', 'username avatar') // ✅ NO EMAIL
       .sort(musicModel.KNOWN_FIRST)
-      .limit(50)
+      .limit(hasWords ? MAX_FOUND.words : MAX_FOUND.kind)
       .lean();
 };
 
@@ -391,10 +396,12 @@ const deleteAlbumService = async ({ albumId, userId, role }) => {
 // =====================================
 // �📀 GET ALL SONGS (FIXED WITH FILTER)
 // =====================================
+const MAX_LISTED = 1000;
+
 const getAllSongsService = async ({ page = 1, limit = 20, source }) => {
 
-   const pageNum = Number(page) || 1;
-   const limitNum = Number(limit) || 20;
+   const pageNum = Math.max(1, Number(page) || 1);
+   const limitNum = Math.min(MAX_LISTED, Math.max(1, Number(limit) || 20));
 
    // === FIX START: Applied exact matching criteria filter to both find and count operations ===
    const filter = {
@@ -409,10 +416,12 @@ const getAllSongsService = async ({ page = 1, limit = 20, source }) => {
    const [songs, total] = await Promise.all([
       musicModel
          .find(filter)
+         .select(musicModel.LIST_FIELDS)
          .populate('artist', 'username avatar')
          .sort({ createdAt: -1 })
          .skip((pageNum - 1) * limitNum)
-         .limit(limitNum),
+         .limit(limitNum)
+         .lean(),
 
       musicModel.countDocuments(filter) // ← FIX: counts ONLY matching active songs
    ]);

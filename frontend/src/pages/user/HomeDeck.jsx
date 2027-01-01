@@ -30,7 +30,7 @@ export default function HomeDeck({ songs, queue }) {
   useEffect(() => {
     let isOld = false
     Promise.all(songs.map((item) => readCover(getCoverUrl(item)))).then((all) => {
-      if (isOld) return
+      if (isOld || !track.current) return // Home was left in the meantime
       tones.current = all.map((found, i) => found || tonesOfGenre(songs[i].genre))
       showLight(tones.current[Math.round(placeOf(track.current))])
     })

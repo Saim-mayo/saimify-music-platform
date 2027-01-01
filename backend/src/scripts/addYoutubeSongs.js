@@ -7,6 +7,10 @@
  *
  * It can be run again: a video is in the database once, and title and picture
  * are brought up to date.
+ *
+ * "was" in the list is the id of an older upload of the same song. The song
+ * gets the new video and keeps its likes, its plays and its place in playlists.
+ * The app shows the songs in the order of the list.
  */
 /* global fetch, AbortSignal */
 require('dotenv').config();
@@ -35,11 +39,21 @@ const askYouTube = async (youtubeId) => {
   return { title };
 };
 
+// One after the other, some hundred songs take minutes.
+const tenAtATime = async (items, task) => {
+  for (let at = 0; at < items.length; at += 10) {
+    await Promise.all(items.slice(at, at + 10).map((item, i) => task(item, at + i)));
+  }
+};
+
 const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTube, log = console.log } = {}) => {
   const artist = write ? await ensureArtist(ACCOUNT) : null;
+  const ids = songs.flatMap(({ youtubeId, was }) => [youtubeId, was]).filter(Boolean);
+  const known = new Map(write ? (await Music.find({ youtubeId: { $in: ids } })).map((song) => [song.youtubeId, song]) : []);
   const result = { added: 0, updated: 0, skipped: [] };
+  const now = Date.now();
 
-  for (const { youtubeId, artistName, genre } of songs) {
+  await tenAtATime(songs, async ({ youtubeId, was, artistName, genre }, place) => {
     // No answer is not a "no": the message says which of the two it was.
     let reason = 'YouTube does not give it to other sites';
     const video = await lookUp(youtubeId).catch((error) => {
@@ -49,20 +63,20 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
     if (!video) {
       result.skipped.push(youtubeId);
       log(`SKIPPED ${youtubeId}: ${reason}`);
-      continue;
+      return;
     }
     log(`${youtubeId} ${video.title}`);
-    if (!write) continue;
+    if (!write) return;
 
-    const song = await Music.findOne({ youtubeId }) || new Music({
+    const song = known.get(youtubeId) || known.get(was) || new Music({
       source: 'youtube',
-      youtubeId,
       artist: artist._id,
       status: 'active'
     });
     const isNew = song.isNew;
     // A song that an admin has removed or disabled stays as it is.
     song.set({
+      youtubeId,
       title: video.title,
       artistName,
       genre,
@@ -70,8 +84,10 @@ const addYoutubeSongs = async ({ songs = list, write = false, lookUp = askYouTub
       coverUrl: `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`
     });
     await song.save();
+    // The newest song stands first, and Mongoose does not let anybody change this field.
+    await Music.collection.updateOne({ _id: song._id }, { $set: { createdAt: new Date(now - place) } });
     result[isNew ? 'added' : 'updated'] += 1;
-  }
+  });
 
   return result;
 };

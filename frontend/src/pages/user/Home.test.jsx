@@ -13,22 +13,24 @@ vi.mock('@/features/home/useHomeData', () => ({ default: vi.fn() }))
 const song = (n, genre) => ({ _id: `song-${n}`, title: `Song ${n}`, source: 'youtube', youtubeId: `video-${n}`, artistName: 'Singer', genre })
 const popular = [song(1, 'Bollywood'), song(2, 'Pakistani'), song(3, 'Bollywood'), song(4, 'Pakistani')]
 const own = (n) => ({ _id: `own-${n}`, title: `Own ${n}`, artist: { username: 'Band' } })
-const album = { _id: 'album/1', title: 'First album', artist: { username: 'Band' } }
+const album = { _id: 'album/1', title: 'First album', artist: { username: 'Band' }, musics: [{ _id: 'own-1' }, { _id: 'own-2' }] }
 
 describe('Home', () => {
-  const { playTrack } = usePlayerStore.getState()
+  const { playTrack, togglePlay } = usePlayerStore.getState()
   const { adapter } = apiClient.defaults
   const play = vi.fn()
   const reload = vi.fn()
 
+  const dataOf = ({ popular: songs = [], history: heard = [], ...data }) => ({ shown: { songs, heard }, own: [], albums: [], errors: {}, isLoading: false, reload, ...data })
   const show = (data = {}, user = {}) => {
-    useHomeData.mockReturnValue({ popular: [], history: [], own: [], albums: [], errors: {}, isLoading: false, reload, ...data })
+    useHomeData.mockReturnValue(dataOf(data))
     useAuthStore.setState({ user })
     return render(<MemoryRouter><Home /></MemoryRouter>)
   }
 
   const deck = () => screen.queryByRole('region', { name: 'Popular songs' })
   const kinds = () => screen.queryByRole('region', { name: 'Songs by kind' })
+  const background = () => screen.queryByRole('region', { name: 'Background play' })
   const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((node) => node.textContent)
   const titlesIn = (place) => [...place.querySelectorAll('.song-name strong')].map((title) => title.textContent)
 
@@ -42,7 +44,7 @@ describe('Home', () => {
   })
 
   afterEach(() => {
-    usePlayerStore.setState({ playTrack, currentTrack: null, queue: [], currentIndex: 0, isStageOpen: false })
+    usePlayerStore.setState({ playTrack, togglePlay, currentTrack: null, queue: [], currentIndex: 0, isPlaying: false, isStageOpen: false, playbackContext: null })
     useAuthStore.setState({ user: null })
     apiClient.defaults.adapter = adapter
     vi.restoreAllMocks()
@@ -133,14 +135,19 @@ describe('Home', () => {
       expect(titlesIn(kinds())).toEqual(['Song 1', 'Song 3'])
     })
 
-    it('start with the first one, also when the known songs came only after "Retry"', () => {
-      const { rerender } = show({ own: [own(1)], errors: { popular: 'Unable to load the songs.' } })
-      expect(titlesIn(kinds())).toEqual(['Own 1'])
+    it('are kinds of music and nothing else, so what plays in the background has a place of its own', () => {
+      show({ popular, own: [own(1)], albums: [album] })
 
-      useHomeData.mockReturnValue({ popular, history: [], own: [own(1)], albums: [], errors: {}, isLoading: false, reload })
-      rerender(<MemoryRouter><Home /></MemoryRouter>)
+      expect(within(kinds()).getAllByRole('button', { pressed: false }).map((chip) => chip.textContent)).toEqual(['Bollywood'])
+      expect(within(kinds()).queryByText(/background/i)).toBeNull()
+      expect(background()).toBeInTheDocument()
+    })
 
-      expect(within(kinds()).getByRole('button', { name: 'Pakistani' })).toHaveAttribute('aria-pressed', 'true')
+    it('are not there when the known songs did not come', () => {
+      show({ own: [own(1)], errors: { popular: 'Unable to load the songs.' } })
+
+      expect(kinds()).toBeNull()
+      expect(background()).toBeInTheDocument()
     })
 
     it('play as a whole at one click', () => {
@@ -176,24 +183,46 @@ describe('Home', () => {
     })
   })
 
-  describe('the songs that artists have uploaded', () => {
-    it('stand only behind their button, with their albums and what they are good for', () => {
-      show({ popular, own: [own(1), own(2)], albums: [album] })
-      expect(screen.queryByText('Own 1')).toBeNull()
-      expect(screen.queryByText('First album')).toBeNull()
+  describe('the music for a locked phone', () => {
+    const songs = [own(1), own(2), own(3)]
 
-      fireEvent.click(within(kinds()).getByRole('button', { name: 'Background play' }))
+    it('says what it is good for, who made it, and how own files get there', () => {
+      show({ popular, own: songs, albums: [album] })
 
-      expect(titlesIn(kinds())).toEqual(['Own 1', 'Own 2'])
-      expect(within(kinds()).getByText(/play on when the screen is off/)).toBeInTheDocument()
-      expect(within(kinds()).getByRole('link', { name: /First album/ })).toHaveAttribute('href', '/albums/album%2F1')
+      expect(within(background()).getByText(/Goes on when the screen is off/)).toBeInTheDocument()
+      expect(within(background()).getByRole('link', { name: 'Artists and licences' })).toHaveAttribute('href', '/credits.html')
+      expect(within(background()).getByRole('link', { name: 'Add your files' })).toHaveAttribute('href', '/library?show=files')
     })
 
-    it('are there at once in an app without any other song', () => {
-      show({ own: [own(1)], albums: [album] })
+    it('shows an album once and its songs in it, and a song without an album beside it', () => {
+      show({ popular, own: songs, albums: [album] })
+
+      expect(titlesIn(background())).toEqual(['First album', 'Own 3'])
+      expect(within(background()).getByRole('link', { name: /First album/ })).toHaveAttribute('href', '/albums/album%2F1')
+    })
+
+    it('plays the whole album at a tap on its cover, and stops it at the next one', () => {
+      const pause = vi.fn()
+      show({ popular, own: songs, albums: [album] })
+
+      fireEvent.click(within(background()).getByRole('button', { name: 'Play the album First album by Band' }))
+
+      expect(play.mock.lastCall[0]).toEqual(own(1))
+      expect(play.mock.lastCall[1]).toEqual([own(1), own(2)])
+
+      const from = play.mock.lastCall[3]
+      act(() => usePlayerStore.setState({ currentTrack: own(1), queue: [own(1), own(2)], isPlaying: true, isStageOpen: true, playbackContext: from, togglePlay: pause }))
+      fireEvent.click(within(background()).getByRole('button', { name: 'Pause the album First album by Band' }))
+      expect(pause).toHaveBeenCalledOnce()
+      expect(play).toHaveBeenCalledOnce()
+    })
+
+    it('is there also in an app without any other song', () => {
+      show({ own: songs, albums: [album] })
 
       expect(deck()).toBeNull()
-      expect(titlesIn(kinds())).toEqual(['Own 1'])
+      expect(kinds()).toBeNull()
+      expect(background()).toBeInTheDocument()
       expect(youtubeMedia.prepare).not.toHaveBeenCalled()
     })
   })
@@ -219,7 +248,7 @@ describe('Home', () => {
     })
 
     it('are not there without songs, so no heading stands over nothing', () => {
-      show({ popular, own: [own(1)], albums: [album] })
+      show({ popular })
 
       expect(headings()).toEqual([])
     })

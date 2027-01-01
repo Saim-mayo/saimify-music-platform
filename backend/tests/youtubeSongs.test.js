@@ -41,7 +41,8 @@ describe('the list of videos', () => {
          expect(song.artistName).toBeTruthy();
          expect(MUSIC_GENRES).toContain(song.genre);
       }
-      expect(new Set(list.map((song) => song.youtubeId)).size).toBe(list.length);
+      const ids = list.flatMap((song) => [song.youtubeId, song.was]).filter(Boolean);
+      expect(new Set(ids).size).toBe(ids.length);
    });
 });
 
@@ -137,6 +138,14 @@ describe('the search', () => {
       expect(await search({ q })).toEqual(titles);
    });
 
+   test('shows every song of a kind, and the first fifty that fit to words', async () => {
+      const { user } = await createAuthedUser({ role: 'artist' });
+      await Music.insertMany(Array.from({ length: 60 }, (_, i) => ({ artist: user._id, fileId: 'f', filePath: '/f.mp3', status: 'active', title: `Song ${i}`, genre: 'Pop' })));
+
+      expect(await search({ q: 'Pop', genre: 'Pop' })).toHaveLength(60);
+      expect(await search({ q: 'song' })).toHaveLength(50);
+   });
+
    test('gives all songs of a kind, first the known ones and of these the most played one', async () => {
       const { artist } = await videoSong({ title: 'Known', genre: 'Pop', playCount: 1 });
       await videoSong({ title: 'Known and loved', genre: 'Pop', playCount: 5, youtubeId: 'bbbbbbbbbbb' });
@@ -165,6 +174,37 @@ describe('adding the songs', () => {
       expect(await User.countDocuments({ username: 'saimify_charts' })).toBe(1);
       const song = await Music.findOne({ youtubeId: two[0].youtubeId });
       expect(song.coverUrl).toBe(`https://i.ytimg.com/vi/${two[0].youtubeId}/mqdefault.jpg`);
+   });
+
+   test('gives a song its new video, and it stays the same song', async () => {
+      await addSongs();
+      const before = await Music.findOneAndUpdate({ youtubeId: two[0].youtubeId }, { playCount: 7 });
+
+      const result = await addSongs({ songs: [{ ...two[0], youtubeId: 'newer_video', was: two[0].youtubeId }, two[1]] });
+
+      expect(result).toMatchObject({ added: 0, updated: 2 });
+      expect(await Music.countDocuments()).toBe(2);
+      expect(await Music.findById(before._id)).toMatchObject({
+         youtubeId: 'newer_video',
+         title: 'Title of newer_video',
+         coverUrl: 'https://i.ytimg.com/vi/newer_video/mqdefault.jpg',
+         playCount: 7
+      });
+   });
+
+   test('the app shows the songs in the order of the list, also after a new order', async () => {
+      const songs = Array.from({ length: 25 }, (_, i) => ({ youtubeId: `video_${String(i).padStart(5, '0')}`, artistName: 'Singer', genre: 'Pop' }));
+      const shown = async () => {
+         const res = await request(app).get('/api/music/all-songs?source=youtube&limit=100').expect(200);
+         return res.body.songs.songs.map(({ youtubeId }) => youtubeId);
+      };
+      const idsOf = (list) => list.map(({ youtubeId }) => youtubeId);
+
+      await addSongs({ songs });
+      expect(await shown()).toEqual(idsOf(songs));
+      const turned = songs.toReversed();
+      await addSongs({ songs: turned });
+      expect(await shown()).toEqual(idsOf(turned));
    });
 
    test('leaves out a video that YouTube does not give to other sites', async () => {

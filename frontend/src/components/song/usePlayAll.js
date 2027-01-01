@@ -37,5 +37,5 @@ export default function usePlayAll(songs, from) {
     playTrack(first, songs, songs.indexOf(first), from)
   }
 
-  return { isPlaying, play, shuffle }
+  return { isNow, isPlaying, play, shuffle }
 }

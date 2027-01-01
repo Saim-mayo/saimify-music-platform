@@ -16,6 +16,7 @@ const mockUploadFile = jest.fn();
 const mockAlbumFindOne = jest.fn();
 
 const buildQuery = () => ({
+   select: jest.fn().mockReturnThis(),
    populate: jest.fn().mockReturnThis(),
    sort: jest.fn().mockReturnThis(),
    skip: jest.fn().mockReturnThis(),
@@ -357,6 +358,12 @@ describe('music.service', () => {
       });
       expect(pageQuery.skip).toHaveBeenCalledWith(0);
       expect(pageQuery.limit).toHaveBeenCalledWith(20);
+
+      // Nobody can ask for a page before the first one, or for everything at once.
+      const strange = await getAllSongsService({ page: '-3', limit: '999999' });
+      expect(strange.pagination.currentPage).toBe(1);
+      expect(pageQuery.skip).toHaveBeenLastCalledWith(0);
+      expect(pageQuery.limit).toHaveBeenLastCalledWith(1000);
 
       const emptyPageDefaults = await getAllSongsService({});
       expect(emptyPageDefaults.pagination).toEqual({

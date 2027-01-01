@@ -102,9 +102,9 @@ npm run lint                               # both
 - [docs/DEMO_CONTENT.md](docs/DEMO_CONTENT.md): where the music comes from
 
 The known songs belong to their owners and play in the YouTube player only. The uploaded
-songs of the demo are public domain music (CC0) by HoliznaCC0 and Komiku from the
-[Free Music Archive](https://freemusicarchive.org/). None of the artists has anything to do
-with Saimify.
+songs are free music under Creative Commons licences. Artist, source and licence of each one
+stand on [this page of the app](https://saimify-music-platform.vercel.app/credits.html). None of
+the artists has anything to do with Saimify.
 
 ## License
 
