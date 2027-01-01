@@ -135,11 +135,12 @@ describe('Player', () => {
       expect(audio.currentTime).toBe(95)
     })
 
-    it('stops with a message when it fails again at the same place', async () => {
+    it.each([['at once', false], ['after a moment of sound', true]])('stops with a message when it fails again at the same place %s', async (name, hasSound) => {
       const audio = await renderPlaying()
 
       await failAt(audio, 95)
       await vi.waitFor(() => expect(isPlaying()).toBe(true))
+      if (hasSound) act(() => turn(audio, 'playing'))
       await failAt(audio, 95)
 
       expect(toasts).toEqual(['This song cannot be played right now.'])
@@ -270,12 +271,13 @@ describe('Player', () => {
       window.addEventListener('toast', onToast)
       onTestFinished(() => window.removeEventListener('toast', onToast))
       const answer = apiClient.defaults.adapter
+      const goneToo = { _id: '688219d7e7af17ff2a2ee960', title: 'Last song' }
       apiClient.defaults.adapter = async (config) => {
-        if (config.url.endsWith(`/can-stream/${otherSong._id}`)) throw new AxiosError('failed', 'ERR', config, null, { status: 404, data: { message: 'Song not found' } })
+        if ([otherSong, goneToo].some(({ _id }) => config.url.endsWith(`/can-stream/${_id}`))) throw new AxiosError('failed', 'ERR', config, null, { status: 404, data: { message: 'Song not found' } })
         return answer(config)
       }
 
-      const audio = await renderPlaying([song, otherSong, nextSong, otherSong])
+      const audio = await renderPlaying([song, otherSong, nextSong, goneToo])
       await reachEnd(audio)
       await vi.waitFor(() => expect(audio.src).toContain(nextSong._id))
       expect(player().isPlaying).toBe(true)

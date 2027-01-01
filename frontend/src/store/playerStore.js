@@ -14,8 +14,12 @@ let isPlayCounted = true
 // A locked phone, another app or another tab.
 const isAway = () => Boolean(globalThis.document?.hidden)
 
+// The ids of the songs that could not be played. "Next" and "previous" pass them: so the way back leads further than to
+// such a song, and the way through a queue of them ends. A new choice forgets them.
+const broken = new Set()
+
 // A video only plays where it is seen (rule of YouTube). While nobody looks, the queue goes on with songs of our own.
-const mayPlayNow = (track) => !isAway() || !isYouTubeUrl(track?.streamUrl)
+const mayPlayNow = (track) => !broken.has(track?._id) && (!isAway() || !isYouTubeUrl(track?.streamUrl))
 
 // Seconds before the end of a song. First the next one is loaded. Then, while nobody looks, it starts over the
 // last notes: a locked phone ends the music when there is silence between two songs.
@@ -33,7 +37,7 @@ const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled, wan
   const playable = coming.filter((place) => mayPlayNow(queue[place]))
 
   // A queue of one song that repeats: it starts again.
-  if (!playable.length) return repeatEnabled ? currentIndex : undefined
+  if (!playable.length) return repeatEnabled && mayPlayNow(queue[currentIndex]) ? currentIndex : undefined
   if (!shuffleEnabled) return playable[0]
   // What somebody has put into the queue comes before the draw.
   const [wantedPlace] = wanted.flatMap((id) => playable.filter((place) => queue[place]._id === id))
@@ -68,20 +72,18 @@ const saveQueue = ({ queue, currentIndex }, isLastOneGone = false) => {
   inOrder(() => (ids.length ? replaceQueue({ queue: ids, currentIndex: place }) : clearQueue())).catch(() => {})
 }
 
-// Songs in a row that could not be played. Without an end, a queue of dead
-// videos with repeat would go round for ever.
-let failedInARow = 0
-
 const whyBroken = (track) => (isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
 
 /** A video can be removed or closed for other sites, and not every device knows every kind of file. The next one plays. */
 const skipBroken = async (track, message = whyBroken(track)) => {
-  const { queue, skipNext } = usePlayerStore.getState()
   dispatchErrorToast(null, message)
-  failedInARow += 1
-  if (failedInARow < queue.length) await skipNext()
+  broken.add(track._id)
+  await usePlayerStore.getState().skipNext()
   // Not its place in the list: somebody can have chosen the first song of another list meanwhile.
-  if (usePlayerStore.getState().currentTrack?._id === track._id) usePlayerStore.setState({ isPlaying: false })
+  if (usePlayerStore.getState().currentTrack?._id !== track._id) return
+  // Nothing is left. Without internet all videos seem to be broken, so the next press on a key tries them again.
+  usePlayerStore.setState({ isPlaying: false })
+  broken.clear()
 }
 
 // localSongsStore.js reads the files again, with new addresses. It knows the player already, so it hands this over.
@@ -329,8 +331,9 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const soundStarted = () => {
-      failedInARow = 0
       const { currentTrack: track } = get()
+      // Another song plays. When the one that has failed comes again, its link gets a new try.
+      if (!lastFailure.startsWith(track?._id)) lastFailure = ''
       if (isPlayCounted || !track || !isSameStreamUrl(audioElement.src, track.streamUrl)) return
 
       isPlayCounted = true
@@ -483,8 +486,8 @@ export const usePlayerStore = create((set, get) => ({
     // It plays already, from another list. It goes on, only what comes after it is new.
     const goesOn = Boolean(audio) && !audio.paused && isSameStreamUrl(audio.src, selectedTrack.streamUrl)
     expectSecondTap()
-    // A new choice: songs that failed before do not count any more.
-    failedInARow = 0
+    // A new choice: what failed before does not count any more.
+    broken.clear()
     renewedAt = 0
     if (!goesOn) stopSeeking(get)
     const { queue, wanted } = get()
