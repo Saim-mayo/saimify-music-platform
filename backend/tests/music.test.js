@@ -181,8 +181,9 @@ describe('Music API - Phase 5', () => {
    });
 
    it('blocks streaming for a premium-only song on a free account', async () => {
-      const { cookie, user } = await createAuthedUser();
-      const song = await createPremiumSong(user._id);
+      const { user: artist } = await createAuthedUser();
+      const { cookie } = await createAuthedUser();
+      const song = await createPremiumSong(artist._id);
 
       const res = await request(app)
          .get(`/api/music/stream/${song._id}`)

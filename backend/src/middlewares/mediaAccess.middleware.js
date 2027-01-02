@@ -68,20 +68,20 @@ const verifyMediaAccess = (mode = 'stream') => {
          return next(new AppError('Song still processing', 409));
       }
 
+      // An artist may play every own song
+      const isOwner = song.artist.toString() === user._id.toString();
+
       // ==========================================
       // Private Songs
       // ==========================================
-      if (
-         song.visibility === 'private' &&
-         song.artist.toString() !== user._id.toString()
-      ) {
+      if (song.visibility === 'private' && !isOwner) {
          return next(new AppError('Unauthorized', 403));
       }
 
       // ==========================================
       // Premium Songs
       // ==========================================
-      if (song.premiumOnly) {
+      if (song.premiumOnly && !isOwner) {
 
          const hasPaidPlan =
             getEffectiveLevel(user) >= MIN_PAID_LEVEL;
