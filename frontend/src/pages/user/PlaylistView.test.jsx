@@ -344,6 +344,7 @@ describe('PlaylistView', () => {
 
       it('is sent and seen', async () => {
         await open()
+        expect(screen.getByLabelText('New cover')).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp') // what the server takes
 
         await choose()
 

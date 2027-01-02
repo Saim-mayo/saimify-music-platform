@@ -4,6 +4,7 @@ import { SongName, SongRow, usePlayAll } from '@/components/song'
 import { Artwork, Icon, PlayPause, Sheet, YouTubeSign } from '@/components/ui'
 import { runtime } from '@/config/runtime'
 import { getArtistName, getCoverUrl, getTrackId } from '@/domain/media'
+import { PICTURES } from '@/domain/pictures'
 import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import MyFiles, { AddFiles, FileMenu } from './MyFiles'
 import useLibraryData from '@/features/library/useLibraryData'
@@ -387,7 +388,7 @@ function NewPlaylist({ onCreate, onClose }) {
         <div className="library-new">
           <label className="library-picture" title="Choose a cover">
             {cover ? <img src={cover.url} alt="" /> : <><Icon name="image" size={22} />Cover</>}
-            <input className="visually-hidden" type="file" accept="image/*" onChange={choose} aria-label="Cover, if you want one" />
+            <input className="visually-hidden" type="file" accept={PICTURES} onChange={choose} aria-label="Cover, if you want one" />
           </label>
           <input
             ref={field}

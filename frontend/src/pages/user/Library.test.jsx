@@ -197,6 +197,13 @@ describe('Library', () => {
       delete URL.revokeObjectURL
     })
 
+    it('offers only pictures that the server takes', async () => {
+      await show()
+      await press('New playlist')
+
+      expect(cover()).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp')
+    })
+
     it('needs only a name, and opens at once', async () => {
       await show()
       await press('New playlist')

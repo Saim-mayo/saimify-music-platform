@@ -32,9 +32,8 @@ const shortTry = () => ({ maxRetries: 0, signal: AbortSignal.timeout(5000) });
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-// Some routes believe the browser when it says that a cover is an image. An
-// artist was approved by an admin, but a demo visitor can be anybody, and an
-// image gets a public address. So here the content of the file counts. The
+// An image gets a public address, and some routes believe the browser when it
+// says that a cover is an image. So here the content of the file counts. The
 // answer is the ending that belongs to it.
 const checkImage = async (fileBuffer) => {
     const type = await fileTypeFromBuffer(fileBuffer);
@@ -86,7 +85,7 @@ async function uploadFile(
         .replace(/[^a-zA-Z0-9._-]/g, "_");
 
     // A private file is a song. Its content was checked before it came here.
-    if (isDemo && !isPrivate) {
+    if (!isPrivate) {
         // With "page.html" a web page that begins like an image would get a
         // public address as a page.
         const ending = await checkImage(fileBuffer);
