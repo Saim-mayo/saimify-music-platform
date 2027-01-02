@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CollectionHead, CollectionSongs, CollectionWait, SongRow } from '@/components/song'
 import { Icon, Sheet } from '@/components/ui'
 import { getCoverUrl, getTrackId } from '@/domain/media'
+import { PICTURES } from '@/domain/pictures'
 import { LONGEST_NAME, SHORTEST_NAME } from '@/domain/playlistName'
 import { usePlaylistData } from '@/features/user/usePlaylistData'
 import { useAuthStore, useLikesStore } from '@/store'
@@ -120,7 +121,7 @@ function PlaylistMenu({ title, rename, saveCover, removePlaylist }) {
   return (
     <>
       <button ref={button} type="button" className="key" onClick={() => open('menu')} aria-label="More for this playlist" aria-haspopup="dialog"><Icon name="more" size={24} /></button>
-      <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} aria-label="New cover" />
+      <input ref={coverInput} type="file" accept={PICTURES} hidden onChange={pickCover} aria-label="New cover" />
       {step ? (
         <Sheet title={heading} head={head} near={button} onClose={() => setStep('')}>
           {(leave) => (

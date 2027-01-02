@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { SongRow } from '@/components/song'
 import { Avatar, Icon, Sheet } from '@/components/ui'
 import { getArtistName, getTrackId } from '@/domain/media'
+import { PICTURES } from '@/domain/pictures'
 import useProfileData from '@/features/profile/useProfileData'
 import { useAuthStore, useThemeStore } from '@/store'
 import { canSeeAdmin, isAdmin, isArtistApproved } from '@/utils/authValidation'
@@ -13,7 +14,6 @@ import { dispatchErrorToast, showToast } from '@/utils/toast'
 const SHOWN = 5
 const LONG_NAME = 20
 const FROM = { label: 'Recently played', type: 'history' }
-const PICTURES = 'image/jpeg,image/png,image/webp' // what the server takes
 const WAITING = ['pending', 'pending_review', 'submitted', 'requested']
 
 const roleOf = (user) => {

@@ -13,7 +13,7 @@ together. The server has its own page: [docs/ARCHITECTURE.md](../docs/ARCHITECTU
 | `features/<domain>/` | Hooks that load and change the data of a page |
 | `store/` | State that more than one page needs: login, player, likes, the lists of Home, notifications, plan, theme |
 | `api/` | The requests, one file for each part of the server. Only `client.js` knows Axios |
-| `domain/` | Pure functions about a song (its id, its artist, its cover), the kinds of songs with their colours, and how long the name of a playlist may be |
+| `domain/` | Pure functions about a song (its id, its artist, its cover), the kinds of songs with their colours, how long the name of a playlist may be, and which pictures the server takes |
 | `components/layout/` | `Navbar`, the first line of a page, and `MainNav`, the navigation |
 | `components/player/` | The player |
 | `components/song/` | A song in a list: row, card, heart, menu, choice of a playlist. Also the head of an album or a playlist |

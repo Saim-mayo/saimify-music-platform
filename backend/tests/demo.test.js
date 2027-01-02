@@ -520,27 +520,41 @@ describe('the files of a demo account', () => {
       expect(mockUpload).not.toHaveBeenCalled();
    });
 
-   it('must be real images, also where the browser is believed', async () => {
+   it('must be real images, also where the browser is believed, and also from real people', async () => {
+      const artist = await createRealArtist();
       const visitor = await startDemo();
+      const { music } = (await uploadSong(artist)).body;
+      const { album } = (await makeAlbum(artist, music._id)).body;
+      const { playlist } = (await makePlaylist(artist, 'No cover yet')).body;
+      mockUpload.mockClear();
 
       for (const content of ['<script>alert(1)</script>', 'mp3']) {
-         const res = await addCover(makePlaylist(visitor), content);
+         for (const send of [
+            () => makePlaylist(visitor),
+            () => makePlaylist(artist),
+            () => call('put', `/playlists/${playlist._id}`, artist),
+            () => call('post', '/music/album', artist).field('title', 'Another album').field('musics', String(music._id)),
+            () => call('patch', `/music/albums/${album._id}`, artist),
+            () => call('patch', `/music/${music._id}`, artist)
+         ]) {
+            const res = await addCover(send(), content);
 
-         expect(res.status).toBe(400);
-         expect(res.body.message).toBe('Only JPEG, PNG and WebP images are allowed');
+            expect(res.status).toBe(400);
+            expect(res.body.message).toBe('Only JPEG, PNG and WebP images are allowed');
+         }
       }
       expect(mockUpload).not.toHaveBeenCalled();
    });
 
    it('get the ending of their content, so a web page that begins like an image is no page', async () => {
-      const visitor = await startDemo();
+      for (const account of [await startDemo(), await createRealUser()]) {
+         for (const filename of ['page.html', 'page.jpg.svg', '.html', 'page', 'photo.jpeg']) {
+            const { playlist } = (await makePlaylist(account, filename)
+               .attach('cover', Buffer.from('jpg'), { filename, contentType: 'image/jpeg' })
+               .expect(201)).body;
 
-      for (const filename of ['page.html', 'page.jpg.svg', '.html', 'page', 'photo.jpeg']) {
-         const { playlist } = (await makePlaylist(visitor, filename)
-            .attach('cover', Buffer.from('jpg'), { filename, contentType: 'image/jpeg' })
-            .expect(201)).body;
-
-         expect(playlist.coverUrl).toMatch(/\.jpg$/);
+            expect(playlist.coverUrl).toMatch(/\.jpg$/);
+         }
       }
    });
 });

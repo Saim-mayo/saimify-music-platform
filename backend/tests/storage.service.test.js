@@ -50,26 +50,40 @@ describe('storage.service', () => {
    it('uploads a file and returns sanitized metadata', async () => {
       mockUpload.mockResolvedValue({
          fileId: 'file_123',
-         filePath: '/songs/test.mp3',
-         url: 'https://ik.example.com/songs/test.mp3',
+         filePath: '/covers/test.png',
+         url: 'https://ik.example.com/covers/test.png',
          size: 2048
       });
+      fileTypeFromBuffer.mockResolvedValueOnce({ mime: 'image/png', ext: 'png' });
 
-      const result = await uploadFile(Buffer.from('abc'), 'song@weird!.mp3', 'music');
+      const result = await uploadFile(Buffer.from('abc'), 'cover@weird!.png', 'covers');
       expect(result).toEqual(expect.objectContaining({
          fileId: 'file_123',
-         filePath: '/songs/test.mp3',
-         url: 'https://ik.example.com/songs/test.mp3',
+         filePath: '/covers/test.png',
+         url: 'https://ik.example.com/covers/test.png',
          fileSize: 2048
       }));
       expect(mockUpload).toHaveBeenCalledWith(expect.objectContaining({
-         folder: 'music',
+         folder: 'covers',
          isPrivateFile: false,
-         fileName: expect.stringMatching(/^\d+_song_weird_\.mp3$/)
+         fileName: expect.stringMatching(/^\d+_cover_weird_\.png$/)
       }));
 
-      await uploadFile(Buffer.from('abc'), 'song.mp3', 'songs', { isPrivate: true });
-      expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({ folder: 'songs', isPrivateFile: true }));
+      await uploadFile(Buffer.from('abc'), 'song@weird!.mp3', 'songs', { isPrivate: true });
+      expect(mockUpload).toHaveBeenLastCalledWith(expect.objectContaining({
+         folder: 'songs',
+         isPrivateFile: true,
+         fileName: expect.stringMatching(/^\d+_song_weird_\.mp3$/)
+      }));
+   });
+
+   it('only stores an image under a public address, whatever the browser says', async () => {
+      const uploadCover = () => uploadFile(Buffer.from('x'), 'cover.png', 'covers');
+
+      await expect(uploadCover()).rejects.toMatchObject({ statusCode: 400, message: 'Only JPEG, PNG and WebP images are allowed' });
+      fileTypeFromBuffer.mockResolvedValueOnce({ mime: 'image/gif', ext: 'gif' });
+      await expect(uploadCover()).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockUpload).not.toHaveBeenCalled();
    });
 
    describe('files of a demo account', () => {

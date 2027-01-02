@@ -2,11 +2,11 @@ import { useId, useRef } from 'react'
 import { Icon } from '@/components/ui'
 import { runtime } from '@/config/runtime'
 import { GENRES, OTHER } from '@/domain/genres'
+import { PICTURES } from '@/domain/pictures'
 import { useAuthStore } from '@/store'
 import { KINDS, VISIBILITY } from './studio'
 
 const SHORTEST_TITLE = 2
-const PICTURES = 'image/jpeg,image/png,image/webp' // what the server takes
 
 const sizeOf = (file) => `${(file.size / 1024 / 1024).toFixed(1)} MB`
 
