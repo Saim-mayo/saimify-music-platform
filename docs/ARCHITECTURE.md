@@ -31,9 +31,14 @@ A link works for one to two hours. Within the same hour everybody gets the same 
 the CDN and the browser can keep the file. When a link runs out in the middle of a song,
 the player asks for a new one and goes on at the same second.
 
+Who finds, keeps and plays which song is a question for many queries: the search, the
+lists, an album, the likes, the queue, a playlist, the sound itself. `songRights.test.js`
+asks all of them for five kinds of people and six kinds of songs, and the answer stands
+there as one table. Change the table first when a rule changes.
+
 Code: `services/storage.service.js`, `middlewares/mediaAccess.middleware.js`,
-`frontend/src/store/playerStore.js`. Tests: `music.test.js`, `security.test.js`,
-`Player.test.jsx`.
+`frontend/src/store/playerStore.js`. Tests: `songRights.test.js`, `music.test.js`,
+`security.test.js`, `Player.test.jsx`.
 
 ## The daily limit cannot be tricked
 
