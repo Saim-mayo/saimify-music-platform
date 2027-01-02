@@ -66,6 +66,11 @@ Some problems on the way, and what the app does about them.
 - [`security.test.js`](backend/tests/security.test.js) attacks the app: it opens private
   albums, reads the address of a paid song, sends requests from another website, and
   prepares an account for somebody else's Google login.
+- [`doors.test.js`](backend/tests/doors.test.js) reads from the [list of addresses](docs/API.md)
+  who may use each one, and tries all of them as the wrong person.
+- [`architecture.test.js`](backend/tests/architecture.test.js) holds the structure together: which
+  folder may use which one, no circles, one file for Stripe and one for the file store. The
+  [front end](frontend/src/architecture.test.js) has the same.
 - Component tests for the front end with Vitest and Testing Library, among them a song
   that has to go on when its link runs out.
 - Every pull request runs the linter, all tests and the build on GitHub Actions.
@@ -100,6 +105,7 @@ npm run lint                               # both
 - [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md): how the front end is organized
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): settings, Vercel and Docker
 - [docs/DEMO_CONTENT.md](docs/DEMO_CONTENT.md): where the music comes from
+- [CLAUDE.md](CLAUDE.md): the rules for AI sessions that change this code
 
 The known songs belong to their owners and play in the YouTube player only. The uploaded
 songs are free music under Creative Commons licences. Artist, source and licence of each one
