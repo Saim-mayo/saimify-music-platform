@@ -100,7 +100,8 @@ const addSongToPlaylistService = async ({
         throw new AppError('Song already in playlist', 409);
     }
 
-    playlist.songs.push(songId);
+    // The database looks again: two taps at the same moment both came past the question above.
+    playlist.songs.addToSet(songId);
     await playlist.save();
 
     return populateSongs(playlist, userId);
@@ -138,10 +139,8 @@ const removeSongFromPlaylistService = async ({
         throw new AppError('Song not in playlist', 409);
     }
 
-    playlist.songs = playlist.songs.filter(
-        id => id.toString() !== songId.toString()
-    );
-
+    // Only this song goes. With a whole new list, one of two removals at the same moment fails.
+    playlist.songs.pull(songId);
     await playlist.save();
 
     return populateSongs(playlist, userId);

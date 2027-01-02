@@ -143,6 +143,8 @@ const getMyLikedSongsService = async (userId) => {
             select: 'username avatar'
          }
       })
+      // The oldest first. Without this line the order depends on the index that the database takes.
+      .sort({ _id: 1 })
       .lean();
 
    return likes

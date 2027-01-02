@@ -307,6 +307,23 @@ describe('Private songs and albums stay private', () => {
    });
 });
 
+describe('Only an approved artist can publish', () => {
+   // Behind this door nobody asks for the role again. Without it every account could publish songs for everybody.
+   it.each([
+      ['a listener', {}, 'Artist only'],
+      ['an artist who waits for the answer', { role: 'artist', artistVerification: { status: 'pending', isVerified: false } }, 'Artist not approved'],
+      ['an artist who is not verified', { role: 'artist', artistVerification: { status: 'approved', isVerified: false } }, 'Artist not verified']
+   ])('refuses %s', async (name, account, message) => {
+      const { cookie } = await createAuthedUser(account);
+
+      for (const [method, path] of [['post', '/upload'], ['post', '/album'], ['get', '/my-songs'], ['get', '/my-albums']]) {
+         const res = await request(app)[method](`/api/music${path}`).set('Cookie', [cookie]);
+
+         expect([path, res.status, res.body.message]).toEqual([path, 403, message]);
+      }
+   });
+});
+
 describe('Another website cannot act for a signed-in user', () => {
    // The user cancelled the plan. "Resume" would start the payments again.
    const resume = async (headers) => {

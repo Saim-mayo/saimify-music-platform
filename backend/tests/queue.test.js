@@ -327,6 +327,25 @@ describe('POST /api/queue/set', () => {
       expect(res.body.queue).toHaveLength(2);
       expect(res.body.currentIndex).toBe(1);
    });
+
+   it('takes one of two lists that two devices send at the same moment, and the whole one', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const ids = (await Promise.all(['A', 'B', 'C', 'D'].map((title) => createSong(user._id, { title })))).map(({ _id }) => _id.toString());
+      const save = (queue, currentIndex) => request(app).post('/api/queue/set').set('Cookie', [cookie]).send({ queue, currentIndex });
+      await save(ids, 3);
+      expect(await Queue.findOne({ user: user._id }).lean()).toMatchObject({ currentIndex: 3, isShuffle: false, repeatMode: 'off' });
+      await request(app).post('/api/queue/repeat').set('Cookie', [cookie]).send({ repeatMode: 'all' });
+
+      for (let round = 0; round < 3; round += 1) {
+         const answers = await Promise.all([save([ids[0], ids[1]], 1), save([ids[2], ids[3], ids[0]], 2)]);
+
+         expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+         const { queue, currentIndex, repeatMode } = await Queue.findOne({ user: user._id }).lean();
+         expect([[ids[0], ids[1], 1], [ids[2], ids[3], ids[0], 2]]).toContainEqual([...queue.map(String), currentIndex]);
+         expect(repeatMode).toBe('all');
+      }
+      expect(await Queue.countDocuments({ user: user._id })).toBe(1);
+   });
 });
 
 describe('a song that has become private', () => {

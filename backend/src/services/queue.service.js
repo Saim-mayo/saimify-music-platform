@@ -289,22 +289,12 @@ const setQueueService = async ({ userId, queue, currentIndex = 0 }) => {
       throw new AppError('One or more songs were not found', 404);
    }
 
-   const visibleIds = visible.queue.map((song) => song._id);
-   let queueDoc = await QueueModel.findOne({ user: userId });
-
-   if (!queueDoc) {
-      queueDoc = await QueueModel.create({
-         user: userId,
-         queue: visibleIds,
-         currentIndex: visible.currentIndex,
-         isShuffle: false,
-         repeatMode: 'off'
-      });
-   } else {
-      queueDoc.queue = visibleIds;
-      queueDoc.currentIndex = visible.currentIndex;
-      await queueDoc.save();
-   }
+   // One step: of two lists at the same moment the last one stays, and neither fails.
+   await QueueModel.updateOne(
+      { user: userId },
+      { queue: visible.queue.map((song) => song._id), currentIndex: visible.currentIndex },
+      { upsert: true }
+   );
 
    return visible;
 };
