@@ -3,6 +3,7 @@
 Everything below is JSON. On the live site the addresses start with
 `https://saimify-music-platform.vercel.app`, on your computer with `http://localhost:3000`.
 `backend/tests/apiDocs.test.js` compares this list with the app, so it is complete.
+`backend/tests/doors.test.js` tries every address as somebody who may not use it.
 
 **Who** says who may call an address:
 

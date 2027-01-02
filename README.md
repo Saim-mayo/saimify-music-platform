@@ -66,6 +66,8 @@ Some problems on the way, and what the app does about them.
 - [`security.test.js`](backend/tests/security.test.js) attacks the app: it opens private
   albums, reads the address of a paid song, sends requests from another website, and
   prepares an account for somebody else's Google login.
+- [`doors.test.js`](backend/tests/doors.test.js) reads from the [list of addresses](docs/API.md)
+  who may use each one, and tries all of them as the wrong person.
 - [`architecture.test.js`](backend/tests/architecture.test.js) holds the structure together: which
   folder may use which one, no circles, one file for Stripe and one for the file store. The
   [front end](frontend/src/architecture.test.js) has the same.

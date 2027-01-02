@@ -15,7 +15,9 @@ The person who merges checks the same points.
 - Server: route, checks, controller, service, model. Rules and questions to the database belong
   into a service.
 - Front end: page, hook in `features/`, request in `api/`. What several parts show belongs into a store.
-- `backend/tests/architecture.test.js` and `frontend/src/architecture.test.js` check this. When one
+- A new address gets a line in `docs/API.md` that says who may use it. `doors.test.js` reads this
+  line and tries the address as the wrong person.
+- `backend/tests/architecture.test.js` and `frontend/src/architecture.test.js` check the layers. When one
   of them fails, move the new code. The lists of old exceptions in them may only get shorter.
 
 ## Commands
