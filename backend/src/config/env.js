@@ -138,5 +138,8 @@ module.exports = Object.freeze({
    ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS,
 
    EMAIL_FROM: process.env.EMAIL_FROM,
-   BREVO_API_KEY: process.env.BREVO_API_KEY
+   BREVO_API_KEY: process.env.BREVO_API_KEY,
+
+   // The commit that runs. Vercel sets it, other servers do not.
+   COMMIT: process.env.VERCEL_GIT_COMMIT_SHA || null
 });

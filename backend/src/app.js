@@ -110,6 +110,7 @@ app.get(['/health', '/api/health'], (req, res) => {
 
    res.status(dbUp ? 200 : 503).json({
       status: dbUp ? 'ok' : 'degraded',
+      commit: env.COMMIT, // scripts/checkLive.js compares it
       db: dbUp ? 'connected' : 'disconnected',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),

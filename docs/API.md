@@ -159,4 +159,4 @@ to be an artist answer 403.
 | Address | Who | What it does |
 |---|---|---|
 | `GET /health` | everybody | For the health check of a server or container |
-| `GET /api/health` | everybody | The same, for the front end and for Vercel |
+| `GET /api/health` | everybody | The same, for the front end and for Vercel. `commit` is the commit that runs |

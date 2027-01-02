@@ -62,6 +62,23 @@ Good to know:
   by each instance.
 - `regions` in `vercel.json` should be the region of the database.
 
+### Is it live?
+
+The green tick of Vercel only says that the front end could be built. So
+`.github/workflows/live.yml` asks the real site: after every merge until the new
+commit runs, and every hour. It wants the page, its script and one song. The
+answer stands on GitHub under Actions, "Live site". Red means that a visitor sees
+it too, so look into the logs at Vercel first. By hand, for any address:
+
+```bash
+node backend/src/scripts/checkLive.js https://saimify-music-platform.vercel.app
+```
+
+- The commit comes from `VERCEL_GIT_COMMIT_SHA`, a system variable of Vercel. In
+  an older project these may have to be switched on under Settings, Environment
+  Variables.
+- GitHub stops the hourly run after 60 days without a commit.
+
 ## Docker (own server)
 
 The repository also includes an API image and a Compose file for the API plus

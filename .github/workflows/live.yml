@@ -1,0 +1,34 @@
+name: Live site
+
+# The green build of Vercel only says that the front end could be built. This asks the real site whether the
+# new commit runs, and whether a visitor gets the page and songs. When it is red, GitHub sends an email.
+on:
+  push:
+    branches:
+      - master
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# After two quick merges only the second one comes to the site.
+concurrency:
+  group: live-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Ask the live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ask for the commit, the page and a song
+        run: node backend/src/scripts/checkLive.js "$SITE" "$COMMIT"
+        env:
+          SITE: https://saimify-music-platform.vercel.app
+          COMMIT: ${{ github.event_name == 'push' && github.sha || '' }}
