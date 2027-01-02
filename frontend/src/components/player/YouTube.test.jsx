@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { apiClient } from '@/api'
 import { SongRow } from '@/components/song'
 import { normalizeTrack } from '@/domain/media'
@@ -271,23 +271,155 @@ describe('a YouTube song in the player', () => {
     expect(page).not.toHaveAttribute('data-stage')
   })
 
-  it('keeps the place of a page that is scrolled when the video comes and goes', async ({ onTestFinished }) => {
-    const style = document.head.appendChild(document.createElement('style'))
-    style.textContent = '.stage.is-open { display: contents }'
-    onTestFinished(() => style.remove())
-    // Like in player.css: the video only has a height when the page knows that there is one.
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
-      return this.matches('[data-stage="video"] .stage-video') ? 220 : 0
+  describe('and the place of the page', () => {
+    const isOpen = () => document.documentElement.dataset.stage === 'video'
+    const FREE = 1000 // how far the page can be scrolled without the player
+    const VIDEO = 220
+    let place
+
+    // jsdom has no layout. Like in a browser the page cannot stand further down than its end, also when it gets shorter.
+    // On a phone the video is above the page and makes it longer, on a laptop it stands beside it.
+    const open = (page, { at = 0, isPhone = true } = {}) => {
+      place = at
+      const go = (next) => { place = Math.min(Math.max(next, 0), FREE + (isPhone && isOpen() ? VIDEO : 0)) }
+      Object.defineProperty(window, 'scrollY', { get: () => { go(place); return place }, configurable: true })
+      vi.spyOn(window, 'scrollTo').mockImplementation((x, next) => go(next))
+      vi.spyOn(window, 'scrollBy').mockImplementation((x, way) => go(window.scrollY + way))
+      // Like in player.css: the video only has a height when the page knows that there is one.
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
+        return this.matches('[data-stage="video"] .stage-video') ? VIDEO : 0
+      })
+      const style = document.head.appendChild(document.createElement('style'))
+      style.textContent = isPhone ? '.stage.is-open { display: contents }' : ''
+      onTestFinished(() => {
+        style.remove()
+        Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
+      })
+      render(<MemoryRouter>{page}<Player /></MemoryRouter>)
+      // On its side a phone has the player beside the page.
+      return { turn: () => act(async () => { style.textContent = ''; window.dispatchEvent(new Event('resize')) }) }
+    }
+    const press = (name) => act(async () => { screen.getByRole('button', { name }).click() })
+    // Where the song stands on the screen: `top` px from the start of the page.
+    const putSong = (top) => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      return new DOMRect(0, this.closest('.song-row') ? top() - window.scrollY : 0, 320, 80)
+    })
+    const list = <main className="main-layout"><SongRow song={video(1)} songs={[video(1)]} /></main>
+
+    it('stays when the video comes and goes', async () => {
+      open(null, { at: 900 })
+
+      await play(video(1))
+      expect(place).toBe(900 + VIDEO)
+
+      await press('Close video')
+      expect(place).toBe(900)
+    })
+
+    it('stays at the end of the page too, which the browser moves itself when it gets shorter', async () => {
+      open(null, { at: FREE })
+      await play(video(1))
+      expect(place).toBe(FREE + VIDEO)
+
+      await play(own)
+      expect(place).toBe(FREE)
+    })
+
+    it('stays when the next song comes on a phone that was turned on its side meanwhile', async () => {
+      vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+      const { turn } = open(null, { at: 300 })
+      await play(video(1))
+      await turn()
+      window.scrollTo(0, 600)
+
+      await play(own)
+      expect(place).toBe(600)
+    })
+
+    it('stays at the top of a phone: the player pushes the songs down', async () => {
+      putSong(() => (isOpen() ? 300 + VIDEO : 300))
+      open(list)
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+      const page = document.querySelector('main')
+      page.animate = vi.fn()
+
+      await press('Play Video 1 by Singer')
+      expect(place).toBe(0)
+      expect(page.animate.mock.calls.map(([[from]]) => from.transform)).toEqual([`translateY(${-VIDEO}px)`])
+    })
+
+    it('stays when the tapped song does, because something above it goes away as the player comes', async () => {
+      putSong(() => 900)
+      open(list, { at: 400 })
+
+      await press('Play Video 1 by Singer')
+      expect(place).toBe(400)
+    })
+
+    it('follows the tapped song on a laptop, where the list gets narrower and longer', async () => {
+      putSong(() => (isOpen() ? 850 : 600))
+      open(list, { isPhone: false })
+
+      await press('Play Video 1 by Singer')
+      expect(place).toBe(250)
+    })
+
+    it('stays at the top of a laptop when the player closes, and the big covers come back above the songs', async () => {
+      putSong(() => (isOpen() ? 450 : 900))
+      open(list, { isPhone: false })
+      await play(video(1))
+
+      await press('Close video')
+      expect(place).toBe(0)
+    })
+
+    it('stays when the tapped song leaves its list, because it is the one that plays now', async () => {
+      const Next = () => (usePlayerStore((state) => state.currentTrack?._id === own._id) ? null : <SongRow song={own} songs={[own]} />)
+      open(<main><Next /></main>, { at: 400 })
+      await play(video(1))
+
+      await press(/^Play Own song/)
+      expect(screen.queryByRole('button', { name: /^Play Own song/ })).toBeNull()
+      expect(place).toBe(400)
+    })
+
+    it('is the top after a tap on a big cover, which is the player now', async () => {
+      const Covers = () => (usePlayerStore((state) => state.isStageOpen) ? null : <button type="button" onClick={() => store().playTrack(video(1))}>Big cover</button>)
+      open(<main><Covers /></main>, { at: 30 })
+
+      await press('Big cover')
+      expect(place).toBe(0)
+
+      // The next song is not a tap on a cover: the page is read where it is.
+      window.scrollTo(0, 400)
+      await play(own)
+      expect(place).toBe(400 - VIDEO)
+    })
+  })
+
+  // Home puts its big covers away when the player opens, so the page gets longer and shorter in the same moment.
+  it('keeps a tapped song where it is, also when more than the player changes above it', async () => {
+    const isOpen = () => document.documentElement.dataset.stage === 'video'
+    let scrolled = 0
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      return new DOMRect(0, this.closest('.song-row') ? (isOpen() ? 500 : 300) - scrolled : 0, 320, 80)
     })
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
     vi.stubGlobal('scrollY', 900)
-    renderPlayer()
+    render(<MemoryRouter><main><SongRow song={video(1)} songs={[video(1)]} /></main><Player /></MemoryRouter>)
 
-    await play(video(1))
-    expect(scrollBy).toHaveBeenLastCalledWith(0, 220)
+    await act(async () => { screen.getByRole('button', { name: 'Play Video 1 by Singer' }).click() })
+    expect(scrollBy.mock.calls).toEqual([[0, 200]])
 
+    // A key of the player goes away itself. Then the songs below it stay.
     await act(async () => { screen.getByRole('button', { name: 'Close video' }).click() })
-    expect(scrollBy).toHaveBeenLastCalledWith(0, -220)
+    expect(scrollBy.mock.calls).toEqual([[0, 200], [0, -200]])
+
+    // Nobody has tapped when the player closes by itself. The song of an old tap is far away by then.
+    await act(async () => { screen.getByRole('button', { name: 'Play Video 1 by Singer' }).click() })
+    scrolled = 150
+    await act(async () => usePlayerStore.getState().closeVideo())
+    expect(scrollBy).toHaveBeenCalledTimes(3)
   })
 
   describe('rules of YouTube', () => {

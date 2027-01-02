@@ -4,6 +4,13 @@ import { GENRES } from '../../domain/genres.js'
 const SMALLEST_KIND = 2
 const DAY_MS = 86_400_000
 
+const SHELF = 10
+const SMALLEST_SHELF = 3 // fewer do not even fill the screen of a phone
+const DECK = 8
+const SMALLEST_DECK = 4
+const DECK_KINDS = 6 // what most people look for stands at the top
+const BEST_KNOWN = 20 // every kind begins with the songs that everybody knows
+
 export const groupByGenre = (songs = []) => {
   const kinds = []
   const placed = new Set()
@@ -19,16 +26,6 @@ export const groupByGenre = (songs = []) => {
   if (rest.length) kinds.push({ name: 'More songs', songs: rest })
 
   return kinds
-}
-
-/**
- * The songs that artists have uploaded come second, with their albums. They can do what a video of
- * YouTube must not: play on in the background. Further back they were outside the screen of a phone.
- */
-export const withOwnSongs = (kinds, songs = [], albums = []) => {
-  if (!songs.length) return kinds
-  const own = { name: 'Background play', note: 'These songs play on when the screen is off or another app is open.', songs, albums }
-  return [...kinds.slice(0, 1), own, ...kinds.slice(1)]
 }
 
 /**
@@ -59,4 +56,46 @@ export const withoutTwins = (songs = []) => {
     seen.add(id)
     return true
   })
+}
+
+/**
+ * Every song stands in one place. What this user has heard is in "Recently played", so it is not in "Most
+ * played", and the big covers are of others again. In their kind all of them come last: none is lost.
+ * free: how many songs of a kind stand nowhere else.
+ */
+export const arrange = (songs = [], history = [], now = Date.now()) => {
+  const taken = new Set()
+  const isFree = ({ _id }) => !taken.has(_id)
+  const take = (list) => {
+    list.forEach(({ _id }) => taken.add(_id))
+    return list
+  }
+
+  const recent = take(withoutTwins(history).slice(0, SHELF))
+  const played = mostPlayed(songs).filter(isFree).slice(0, SHELF)
+  const hot = take(played.length < SMALLEST_SHELF ? [] : played)
+
+  const kinds = groupByGenre(songs)
+  const best = kinds.slice(0, DECK_KINDS).map((kind) => ({ songs: kind.songs.slice(0, BEST_KNOWN) }))
+  const fresh = pickOfTheDay(best.map((kind) => ({ songs: kind.songs.filter(isFree) })), DECK, now)
+  // An app with a few songs has to show some of them twice.
+  const deck = take(fresh.length < SMALLEST_DECK
+    ? withoutTwins([...fresh, ...pickOfTheDay(best, DECK, now)]).slice(0, SMALLEST_DECK)
+    : fresh)
+
+  const freeFirst = (kind) => {
+    const free = kind.songs.filter(isFree)
+    return { ...kind, songs: [...free, ...kind.songs.filter((song) => !isFree(song))], free: free.length }
+  }
+  return { deck, kinds: kinds.map(freeFirst), recent, hot }
+}
+
+/** The albums with their whole songs, and the songs that are on none of them. */
+export const sortUploads = (songs = [], albums = []) => {
+  const songsById = new Map(songs.map((song) => [song._id, song]))
+  const full = albums
+    .map((album) => ({ ...album, songs: (album.musics || []).map(({ _id }) => songsById.get(_id)).filter(Boolean) }))
+    .filter((album) => album.songs.length)
+  const onAlbum = new Set(full.flatMap((album) => album.songs))
+  return { albums: full, singles: songs.filter((song) => !onAlbum.has(song)) }
 }

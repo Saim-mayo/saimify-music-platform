@@ -4,12 +4,23 @@ There are two kinds:
 
 - **Known songs** play in the YouTube player. They come first everywhere.
 - **Free songs** are uploaded files. They show what YouTube does not allow: playing while the
-  screen is off, downloads, albums and songs for a paid plan.
+  screen is off, downloads and albums.
 
 ## Known songs, through YouTube
 
-[`backend/demo/youtube.json`](../backend/demo/youtube.json) lists videos of official channels,
-with their singer and genre. No audio or video is copied. Title and picture come from YouTube.
+[`backend/demo/youtube.json`](../backend/demo/youtube.json) lists uploads of official channels,
+with their singer and genre. No audio or video is copied. Title and picture come from YouTube and
+stay as they are, its rules do not allow to cut or cover them.
+
+Most entries are the audio uploads of the labels, on channels with the name "<singer> - Topic". Their
+picture is the cover of the album and their title is only the name of the song. The picture of a
+music video often has words on it, like "200 million views".
+
+- The order of the list is the order in the app, the best known songs first. The first 20 of a kind
+  take turns as the big cover on Home, so a song whose cover is only a logo stands after them.
+- `was` is the older upload of the same song. The song in the database gets the new one and keeps
+  its likes, its plays and its places in playlists.
+
 From the `backend` folder:
 
 ```bash
@@ -19,26 +30,21 @@ node src/scripts/addYoutubeSongs.js --write  # adds them to the database of MONG
 
 ## Free songs
 
-This is public domain music from the
-[Free Music Archive](https://freemusicarchive.org/), released by its artists
-under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The artist pages were made for
-this demo, the artists themselves have nothing to do with Saimify. The covers
-were drawn for this project.
+Their artists allow everybody to share them, under a Creative Commons licence (CC0, CC BY, CC BY-SA,
+CC BY-ND). The songs are unchanged. The covers are the ones of the albums, only made smaller. The
+artist pages were made for this app, the artists themselves have nothing to do with Saimify. No song
+has a licence with NC ("non commercial"), because the app has plans with a price.
 
-| Artist | Album | Songs |
-|---|---|---|
-| [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/) | After Dark | [Skill Test](https://freemusicarchive.org/music/holiznacc0/after-dark/skill-test/), [Wolf](https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/) |
-| [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/) | Spring Woke Me Up | [Hope On Repeat](https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/hope-on-repeat/), [Toy Box](https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/toy-box/) |
-| [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/) | Nature Spirit | [Kodama](https://freemusicarchive.org/music/holiznacc0/nature-spirit/kodama/), [Kitsune](https://freemusicarchive.org/music/holiznacc0/nature-spirit/kitsune/) |
-| [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/) | Public Domain Lofi | [Bubbles](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/bubbles-lofi-bright-relaxed/), [Doodles](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/doodles-lofi-happy-mp3/), [Calm Currents](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/calm-currents-lofi-relax-calm/), [Tokyo Sunset](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/tokyo-sunset-lofi-peaceful-soft/) |
-| [Komiku](https://freemusicarchive.org/music/Komiku/) | Helice Awesome Dance Adventure !! | [Rosa's Theme](https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/rosas-theme/), [The Test](https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/the-test/), [Cliff Road Fight](https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/cliff-road-fight/), [A calm moment to remember before taking the dangerous road](https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/a-calm-moment-to-remember-before-taking-the-dangerous-road/) |
+[`backend/demo/catalog.json`](../backend/demo/catalog.json) lists every song with its source.
+[`frontend/public/credits.html`](../frontend/public/credits.html) shows the same list with the
+licences, and the app links to it. A test compares the two.
 
-[`backend/demo/catalog.json`](../backend/demo/catalog.json) lists them. To load them into your own database,
-download the songs, name the files after the `slug` in the catalog
-(`bubbles.mp3`) and run this from the `backend` folder:
+To load the songs into your own database, download them and the covers, name the files after
+the `slug` in the catalog (`<song>.mp3`, `<album>.jpg`, and `<song>.jpg` for a song with
+`"cover": true`) and run this from the `backend` folder:
 
 ```bash
-node src/scripts/seedDemoData.js <folder with the mp3 files>
+node src/scripts/seedDemoData.js <folder with the mp3 files and covers>
 ```
 
 Set `DEMO_ARTIST_PASSWORD` first if you want to log in as one of the artists.

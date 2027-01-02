@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { usePlayerStore } from '@/store'
 import { formatDuration, formatRemainingTime } from '@/utils/formatDuration'
+import { guardSlider } from '@/utils/secondTap'
 
 // Seconds for one press. The step of the line is one second, that would be many presses.
 const ARROWS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }
@@ -56,6 +57,7 @@ export default function TimeLine() {
     <div className="time-line">
       <span>{formatDuration(now)}</span>
       <input
+        ref={guardSlider}
         type="range"
         min="0"
         max={length}

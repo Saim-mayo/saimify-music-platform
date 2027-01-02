@@ -15,6 +15,9 @@ const formatDate = (value) => new Date(value).toLocaleDateString('en-US', { mont
 export default function PlayerExtras({ track, onAddToPlaylist }) {
   const isStageOpen = usePlayerStore((state) => state.isStageOpen)
   const isRepeated = usePlayerStore((state) => state.repeatEnabled)
+  const queue = usePlayerStore((state) => state.queue)
+  const currentIndex = usePlayerStore((state) => state.currentIndex)
+  const isShuffled = usePlayerStore((state) => state.shuffleEnabled)
   const isLast = usePlayerStore((state) => (
     state.currentIndex + 1 >= state.queue.length && !state.repeatEnabled && !(state.shuffleEnabled && state.queue.length > 1)
   ))
@@ -23,7 +26,6 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
   const [artistSongs, setArtistSongs] = useState([])
 
   const trackId = track._id
-  const artist = getArtistName(track)
   // All videos belong to one account of Saimify, so "More by" would be wrong.
   const isVideo = track.source === 'youtube'
   const isLocal = isLocalTrack(track)
@@ -44,7 +46,7 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${track.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp3`
+      link.download = `${track.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')}.mp3`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -58,7 +60,10 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
     }
   }
 
-  const otherSongs = artistSongs.filter((song) => song._id !== trackId)
+  // Without the ones that "Up next" shows. They belong to an account, and its name is not always the singer.
+  const coming = isShuffled ? queue : queue.slice(currentIndex + 1)
+  const otherSongs = artistSongs.filter((song) => song._id !== trackId && !coming.some(({ _id }) => _id === song._id))
+  const more = `More by ${otherSongs[0]?.artist?.username || getArtistName(track)}`
 
   return (
     <>
@@ -81,17 +86,17 @@ export default function PlayerExtras({ track, onAddToPlaylist }) {
       {isLast ? <p className="note">Nothing comes after this song.{isLocal ? null : ' “Add to queue” puts one here.'}</p> : null}
 
       {otherSongs.length ? (
-        <section className="song-list" aria-label={`More by ${artist}`}>
-          <h2>More by {artist}</h2>
+        <section className="song-list" aria-label={more}>
+          <h2>{more}</h2>
           <ul>
-            {otherSongs.map((song) => <SongRow key={song._id} song={song} songs={artistSongs} from={{ label: `More by ${artist}`, type: 'artist' }} />)}
+            {otherSongs.map((song) => <SongRow key={song._id} song={song} songs={artistSongs} from={{ label: more, type: 'artist' }} />)}
           </ul>
         </section>
       ) : null}
 
       <dl className="player-facts">
         {track.playCount >= 0 ? <div><dt>Plays</dt><dd>{track.playCount}</dd></div> : null}
-        {track.createdAt && !isVideo ? <div><dt>Release date</dt><dd>{formatDate(track.createdAt)}</dd></div> : null}
+        {track.createdAt && !isVideo ? <div><dt>Added</dt><dd>{formatDate(track.createdAt)}</dd></div> : null}
         {track.label || track.copyright ? <div><dt>Label</dt><dd>{track.label || track.copyright}</dd></div> : null}
       </dl>
     </>

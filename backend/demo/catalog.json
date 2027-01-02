@@ -1,68 +1,166 @@
 {
-  "license": "CC0 1.0 (public domain)",
-  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "licences": {
+    "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "CC BY-ND 3.0": "https://creativecommons.org/licenses/by-nd/3.0/",
+    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
   "artists": [
     {
-      "username": "HoliznaCC0",
-      "email": "holiznacc0@example.com",
-      "bio": "Public domain music (CC0) by HoliznaCC0, from freemusicarchive.org. This demo page was made by Saimify and is not run by the artist.",
-      "source": "https://freemusicarchive.org/music/holiznacc0/",
+      "username": "Tariq Hisny",
+      "email": "tariq-hisny@example.com",
+      "bio": "Free music by Tariq Hisny, CC BY-ND 3.0. Saimify made this page, the artist does not run it.",
+      "source": "https://www.jamendo.com/artist/488849/tariq-hisny",
       "albums": [
         {
-          "title": "After Dark",
-          "slug": "after-dark",
-          "genre": "Hip-Hop",
-          "songs": [
-            { "title": "Skill Test", "slug": "skill-test", "source": "https://freemusicarchive.org/music/holiznacc0/after-dark/skill-test/" },
-            { "title": "Wolf", "slug": "wolf", "source": "https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/" }
-          ]
-        },
-        {
-          "title": "Spring Woke Me Up",
-          "slug": "spring-woke-me-up",
-          "genre": "Other",
-          "songs": [
-            { "title": "Hope On Repeat", "slug": "hope-on-repeat", "source": "https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/hope-on-repeat/" },
-            { "title": "Toy Box", "slug": "toy-box", "source": "https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/toy-box/" }
-          ]
-        },
-        {
-          "title": "Nature Spirit",
-          "slug": "nature-spirit",
+          "title": "Izhaar-e-Ishq",
+          "slug": "izhaar-e-ishq",
+          "year": 2016,
           "genre": "Pop",
+          "licence": "CC BY-ND 3.0",
+          "source": "https://www.jamendo.com/track/1388354/bin-tere",
+          "credit": "Music by Tariq Hisny.",
           "songs": [
-            { "title": "Kodama", "slug": "kodama", "source": "https://freemusicarchive.org/music/holiznacc0/nature-spirit/kodama/" },
-            { "title": "Kitsune", "slug": "kitsune", "premiumOnly": true, "source": "https://freemusicarchive.org/music/holiznacc0/nature-spirit/kitsune/" }
-          ]
-        },
-        {
-          "title": "Public Domain Lofi",
-          "slug": "public-domain-lofi",
-          "genre": "Hip-Hop",
-          "songs": [
-            { "title": "Bubbles", "slug": "bubbles", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/bubbles-lofi-bright-relaxed/" },
-            { "title": "Doodles", "slug": "doodles", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/doodles-lofi-happy-mp3/" },
-            { "title": "Calm Currents", "slug": "calm-currents", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/calm-currents-lofi-relax-calm/" },
-            { "title": "Tokyo Sunset", "slug": "tokyo-sunset", "source": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/tokyo-sunset-lofi-peaceful-soft/" }
+            { "title": "Bin Tere", "slug": "tariq-hisny-bin-tere", "artistName": "Tariq Hisny, Yazin Nizar", "cover": true, "licence": "CC BY-SA 3.0", "source": "https://www.jamendo.com/track/1388354/bin-tere", "credit": "Sung by Yazin Nizar, words by Yashdeep Kaushik" },
+            { "title": "Bin Tere (Female)", "slug": "tariq-hisny-bin-tere-female", "artistName": "Tariq Hisny, Srisha", "cover": true, "source": "https://www.jamendo.com/track/1388357/bin-tere-female", "credit": "Sung by Srisha, words by Yashdeep Kaushik" },
+            { "title": "Sun Jane Jana", "slug": "tariq-hisny-sun-jane-jana", "cover": true, "source": "https://www.jamendo.com/track/1388359/sun-jane-jana", "credit": "Sung by Tariq Hisny, words by Yashdeep Kaushik" },
+            { "title": "Kayon Hai", "slug": "tariq-hisny-kayon-hai", "artistName": "Tariq Hisny, Rish", "cover": true, "source": "https://www.jamendo.com/track/1388403/kayon-hai", "credit": "Sung by Rish, words by Yashdeep Kaushik" }
           ]
         }
       ]
     },
     {
-      "username": "Komiku",
-      "email": "komiku@example.com",
-      "bio": "Public domain music (CC0) by Komiku, from freemusicarchive.org. This demo page was made by Saimify and is not run by the artist.",
-      "source": "https://freemusicarchive.org/music/Komiku/",
+      "username": "Kevin MacLeod",
+      "email": "kevin-macleod@example.com",
+      "bio": "Free music by Kevin MacLeod, CC BY 4.0. Saimify made this page, the artist does not run it.",
+      "source": "https://incompetech.com/",
       "albums": [
         {
-          "title": "Helice Awesome Dance Adventure !!",
-          "slug": "helice-awesome-dance-adventure",
-          "genre": "Electronic",
+          "title": "25 Years (Volume 2)",
+          "slug": "25-years-volume-2",
+          "year": 2024,
+          "genre": "Other",
+          "licence": "CC BY 4.0",
+          "source": "https://incompetech.com/music/royalty-free/licenses/",
+          "credit": "Music by Kevin MacLeod (incompetech.com).",
           "songs": [
-            { "title": "Rosa's Theme", "slug": "rosas-theme", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/rosas-theme/" },
-            { "title": "The Test", "slug": "the-test", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/the-test/" },
-            { "title": "Cliff Road Fight", "slug": "cliff-road-fight", "premiumOnly": true, "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/cliff-road-fight/" },
-            { "title": "A calm moment to remember before taking the dangerous road", "slug": "a-calm-moment-to-remember", "source": "https://freemusicarchive.org/music/Komiku/Helice_Awesome_Dance_Adventure_/a-calm-moment-to-remember-before-taking-the-dangerous-road/" }
+            { "title": "Monkeys Spinning Monkeys", "slug": "kevin-macleod-monkeys-spinning-monkeys", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011" },
+            { "title": "Sneaky Snitch", "slug": "kevin-macleod-sneaky-snitch", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100772" },
+            { "title": "Carefree", "slug": "kevin-macleod-carefree", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" },
+            { "title": "Fluffing a Duck", "slug": "kevin-macleod-fluffing-a-duck", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100768" },
+            { "title": "Local Forecast - Elevator", "slug": "kevin-macleod-local-forecast-elevator", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012" },
+            { "title": "Hyperfun", "slug": "kevin-macleod-hyperfun", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400038" },
+            { "title": "Scheming Weasel (faster version)", "slug": "kevin-macleod-scheming-weasel-faster-version", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100085" },
+            { "title": "The Builder", "slug": "kevin-macleod-the-builder", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400016" }
+          ]
+        }
+      ]
+    },
+    {
+      "username": "Josh Woodward",
+      "email": "josh-woodward@example.com",
+      "bio": "Free music by Josh Woodward, CC BY 4.0. Saimify made this page, the artist does not run it.",
+      "source": "https://www.joshwoodward.com/",
+      "albums": [
+        {
+          "title": "Ashes",
+          "slug": "ashes",
+          "year": 2010,
+          "genre": "Indie",
+          "licence": "CC BY 4.0",
+          "source": "https://www.joshwoodward.com/faq",
+          "credit": "Music by Josh Woodward. Free download: https://www.joshwoodward.com/",
+          "songs": [
+            { "title": "Already There", "slug": "josh-woodward-already-there", "source": "https://www.joshwoodward.com/song/AlreadyThere" },
+            { "title": "Let It In", "slug": "josh-woodward-let-it-in", "source": "https://www.joshwoodward.com/song/LetItIn" },
+            { "title": "Motionless Land", "slug": "josh-woodward-motionless-land", "source": "https://www.joshwoodward.com/song/MotionlessLand" }
+          ]
+        },
+        {
+          "title": "The Simple Life",
+          "slug": "the-simple-life",
+          "year": 2008,
+          "genre": "Folk",
+          "licence": "CC BY 4.0",
+          "source": "https://www.joshwoodward.com/faq",
+          "credit": "Music by Josh Woodward. Free download: https://www.joshwoodward.com/",
+          "songs": [
+            { "title": "I'm Letting Go", "slug": "josh-woodward-im-letting-go", "source": "https://www.joshwoodward.com/song/ImLettingGo" },
+            { "title": "Don't Close Your Eyes", "slug": "josh-woodward-dont-close-your-eyes", "source": "https://www.joshwoodward.com/song/DontCloseYourEyes" },
+            { "title": "Memorized", "slug": "josh-woodward-memorized", "source": "https://www.joshwoodward.com/song/Memorized" },
+            { "title": "Morning Blue", "slug": "josh-woodward-morning-blue", "source": "https://www.joshwoodward.com/song/MorningBlue" }
+          ]
+        }
+      ]
+    },
+    {
+      "username": "Musopen",
+      "email": "musopen@example.com",
+      "bio": "Free music by Musopen, CC0 1.0. Saimify made this page, the artist does not run it.",
+      "source": "https://musopen.org/",
+      "albums": [
+        {
+          "title": "The Complete Works of Chopin",
+          "slug": "the-complete-works-of-chopin",
+          "year": 2015,
+          "genre": "Classical",
+          "licence": "CC0 1.0",
+          "source": "https://archive.org/details/musopen-chopin",
+          "credit": "Music by Frédéric Chopin, recorded for Musopen (musopen.org).",
+          "songs": [
+            { "title": "Nocturne Op. 9 No. 2", "slug": "musopen-nocturne-op-9-no-2", "artistName": "Frédéric Chopin, Aya Higuchi", "source": "https://archive.org/details/musopen-chopin" },
+            { "title": "Nocturne in C sharp minor", "slug": "musopen-nocturne-in-c-sharp-minor", "artistName": "Frédéric Chopin, Diana Hughes", "source": "https://archive.org/details/musopen-chopin" },
+            { "title": "Fantaisie-Impromptu", "slug": "musopen-fantaisie-impromptu", "artistName": "Frédéric Chopin, Frank Levy", "source": "https://archive.org/details/musopen-chopin" },
+            { "title": "Waltz in A minor", "slug": "musopen-waltz-in-a-minor", "artistName": "Frédéric Chopin, Aya Higuchi", "source": "https://archive.org/details/musopen-chopin" },
+            { "title": "Waltz Op. 64 No. 2", "slug": "musopen-waltz-op-64-no-2", "artistName": "Frédéric Chopin, Olga Gurevich", "source": "https://archive.org/details/musopen-chopin" },
+            { "title": "Minute Waltz", "slug": "musopen-minute-waltz", "artistName": "Frédéric Chopin, Olga Gurevich", "source": "https://archive.org/details/musopen-chopin" }
+          ]
+        }
+      ]
+    },
+    {
+      "username": "John Harrison",
+      "email": "john-harrison@example.com",
+      "bio": "Free music by John Harrison, CC BY-SA 4.0. Saimify made this page, the artist does not run it.",
+      "source": "https://johnharrison.cc/",
+      "albums": [
+        {
+          "title": "The Four Seasons",
+          "slug": "the-four-seasons",
+          "year": 2000,
+          "genre": "Classical",
+          "licence": "CC BY-SA 4.0",
+          "source": "https://johnharrison.cc/the-four-seasons/",
+          "credit": "Music by Antonio Vivaldi. Live, unedited performance, Wiedemann Recital Hall, Wichita State University. John Harrison, violin. Robert Turizziani, conductor. The Wichita State University Chamber Players.",
+          "songs": [
+            { "title": "Spring: Allegro", "slug": "john-harrison-spring-allegro", "artistName": "Antonio Vivaldi, John Harrison", "source": "https://freemusicarchive.org/music/John_Harrison_with_the_Wichita_State_University_Chamber_Players/The_Four_Seasons_Vivaldi/01_-_Vivaldi_Spring_mvt_1_Allegro_-_John_Harrison_violin/" },
+            { "title": "Summer: Presto", "slug": "john-harrison-summer-presto", "artistName": "Antonio Vivaldi, John Harrison", "source": "https://freemusicarchive.org/music/John_Harrison_with_the_Wichita_State_University_Chamber_Players/The_Four_Seasons_Vivaldi/06_-_Vivaldi_Summer_mvt_3_Presto_-_John_Harrison_violin/" },
+            { "title": "Autumn: Allegro", "slug": "john-harrison-autumn-allegro", "artistName": "Antonio Vivaldi, John Harrison", "source": "https://freemusicarchive.org/music/John_Harrison_with_the_Wichita_State_University_Chamber_Players/The_Four_Seasons_Vivaldi/07_-_Vivaldi_Autumn_mvt_1_Allegro_-_John_Harrison_violin/" },
+            { "title": "Winter: Allegro non molto", "slug": "john-harrison-winter-allegro-non-molto", "artistName": "Antonio Vivaldi, John Harrison", "source": "https://freemusicarchive.org/music/John_Harrison_with_the_Wichita_State_University_Chamber_Players/The_Four_Seasons_Vivaldi/10_-_Vivaldi_Winter_mvt_1_Allegro_non_molto_-_John_Harrison_violin/" },
+            { "title": "Winter: Largo", "slug": "john-harrison-winter-largo", "artistName": "Antonio Vivaldi, John Harrison", "source": "https://freemusicarchive.org/music/John_Harrison_with_the_Wichita_State_University_Chamber_Players/The_Four_Seasons_Vivaldi/11_-_Vivaldi_Winter_mvt_2_Largo_-_John_Harrison_violin/" }
+          ]
+        }
+      ]
+    },
+    {
+      "username": "Kimiko Ishizaka",
+      "email": "kimiko-ishizaka@example.com",
+      "bio": "Free music by Kimiko Ishizaka, CC0 1.0. Saimify made this page, the artist does not run it.",
+      "source": "https://kimikoishizaka.bandcamp.com/",
+      "albums": [
+        {
+          "title": "Open Goldberg Variations",
+          "slug": "open-goldberg-variations",
+          "year": 2012,
+          "genre": "Classical",
+          "licence": "CC0 1.0",
+          "source": "https://kimikoishizaka.bandcamp.com/album/j-s-bach-open-goldberg-variations-bwv-988-piano",
+          "credit": "Music by J. S. Bach. Kimiko Ishizaka, piano. Cover photo by Philippe Ramakers, design by Jeffrey McGuire.",
+          "songs": [
+            { "title": "Goldberg Aria", "slug": "kimiko-ishizaka-goldberg-aria", "artistName": "J. S. Bach, Kimiko Ishizaka", "source": "https://freemusicarchive.org/music/Kimiko_Ishizaka/The_Open_Goldberg_Variations/KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_01_-_Aria__44k-24b/" },
+            { "title": "Goldberg Variation 1", "slug": "kimiko-ishizaka-goldberg-variation-1", "artistName": "J. S. Bach, Kimiko Ishizaka", "source": "https://freemusicarchive.org/music/Kimiko_Ishizaka/The_Open_Goldberg_Variations/KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_02_-_Variatio_1_a_1_Clav__44k-24b/" },
+            { "title": "Goldberg Variation 13", "slug": "kimiko-ishizaka-goldberg-variation-13", "artistName": "J. S. Bach, Kimiko Ishizaka", "source": "https://freemusicarchive.org/music/Kimiko_Ishizaka/The_Open_Goldberg_Variations/KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_14_-_Variatio_13_a_2_Clav__44k-24b/" }
           ]
         }
       ]

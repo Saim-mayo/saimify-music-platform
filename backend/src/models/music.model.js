@@ -165,6 +165,9 @@ const Music = mongoose.model('Music', musicSchema);
 // What a list of songs needs to show and play one.
 Music.CARD_FIELDS = 'title artist artistName source youtubeId coverUrl';
 
+// The long lists of Home and of the search: also what they sort by, and what the player tells about a song.
+Music.LIST_FIELDS = `${Music.CARD_FIELDS} genre playCount premiumOnly allowDownload createdAt`;
+
 // For a sort: first the songs everybody knows, which play through YouTube, and
 // of these the ones that are played most. 'youtube' comes before 'upload' and
 // before no source at all, as old songs have it.

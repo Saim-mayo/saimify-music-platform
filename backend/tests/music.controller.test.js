@@ -193,6 +193,27 @@ describe('music.controller', () => {
       ]);
    });
 
+   it('names the singer of each song, also when the account has another name', async () => {
+      const artist = { _id: 'a1', username: ' Musopen ' };
+      mockMusicModelFind.mockReturnValue({
+         populate: jest.fn().mockReturnThis(),
+         sort: jest.fn().mockReturnThis(),
+         limit: jest.fn().mockReturnThis(),
+         lean: jest.fn().mockResolvedValue([
+            { _id: 's1', title: 'Minute Waltz', artistName: 'Chopin,  Olga Gurevich', artist },
+            { _id: 's2', title: 'Nocturne', artistName: '', artist }
+         ])
+      });
+      const res = createResponse();
+
+      await controller.getSongsByArtist({ params: { artistId: 'a1' } }, res, jest.fn());
+
+      expect(res.body.songs.map((song) => [song.title, song.artistName, song.artist.username])).toEqual([
+         ['Minute Waltz', 'Chopin, Olga Gurevich', 'Musopen'],
+         ['Nocturne', 'Musopen', 'Musopen']
+      ]);
+   });
+
    it('sends the player to a signed link that nobody may cache', async () => {
       const res = createResponse();
 

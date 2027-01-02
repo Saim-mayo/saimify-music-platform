@@ -5,7 +5,7 @@ import { AxiosError } from 'axios'
 import { apiClient } from '@/api'
 import { runtime } from '@/config/runtime'
 import { GENRES } from '@/domain/genres'
-import { useHomeStore, usePlayerStore } from '@/store'
+import { useAuthStore, useHomeStore, usePlayerStore } from '@/store'
 import Search from './Search'
 
 vi.mock('@/api/wakeServer', () => ({ waitForServer: async () => {} }))
@@ -57,6 +57,28 @@ describe('Search', () => {
     usePlayerStore.setState({ playTrack })
     useHomeStore.setState(useHomeStore.getInitialState(), true)
     apiClient.defaults.adapter = adapter
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  // The field stays at the top of the screen, so other words are typed in the middle of a long list.
+  it.each([
+    ['other words', '/search?q=tera', () => type('mann')],
+    ['the cross', '/search?q=tera', () => press('Clear search')],
+    ['words from before', '/search', () => press('tera')],
+    ['a kind', '/search', () => press('Punjabi')],
+  ])('begins at its top after %s', async (name, path, change) => {
+    window.localStorage.setItem('recentSearches', JSON.stringify(['tera']))
+    answers[ALL] = { songs: [{ ...song('Lahore'), genre: 'Punjabi' }] }
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    open(path)
+    await wait(1000)
+    vi.stubGlobal('scrollY', 900)
+    expect(scrollTo).not.toHaveBeenCalled() // somebody who comes back stands where he was
+
+    await change()
+
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0)
   })
 
   it('searches songs and artists when somebody stops typing, not with every letter', async () => {
@@ -191,6 +213,74 @@ describe('Search', () => {
       expect(field()).toHaveFocus()
       expect(screen.getByRole('status').textContent).toBe('/search')
       expect(screen.getByRole('region', { name: 'Kinds of songs' })).toBeInTheDocument()
+    })
+  })
+
+  describe('for somebody who comes back from another page', () => {
+    const visitAndLeave = async () => {
+      const { unmount } = open('/search?q=tera')
+      await wait(0)
+      unmount()
+    }
+
+    it('are there at once and in their old order, so the page stands where it was', async () => {
+      await visitAndLeave()
+      // The second one was played meanwhile, so on the server it is the first one now. It has a better name too.
+      answers[SONGS] = { results: [{ ...song('Tera Ghata'), title: 'Tera Ghata (Live)' }, song('Tera Hua')] }
+
+      open('/search?q=tera')
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+
+      await wait(0)
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata (Live)'])
+    })
+
+    it('stay there without the internet', async () => {
+      await visitAndLeave()
+      answers[SONGS] = { status: 500, message: 'Something went wrong' }
+
+      open('/search?q=tera')
+      await wait(0)
+
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    })
+
+    it('are there also when they came at the second try', async () => {
+      const list = answers[SONGS]
+      answers[SONGS] = { status: 500, message: 'Something went wrong' }
+      const { unmount } = open('/search?q=second+try')
+      await wait(0)
+      answers[SONGS] = list
+      await press('Retry')
+      unmount()
+
+      open('/search?q=second+try')
+
+      expect(found()).toEqual(['Tera Hua', 'Tera Ghata'])
+    })
+
+    it('get a new song a moment later', async () => {
+      await visitAndLeave()
+      answers[SONGS] = { results: [song('Tera Yaar'), song('Tera Hua'), song('Tera Ghata')] }
+
+      open('/search?q=tera')
+      await wait(0)
+
+      expect(found()).toEqual(['Tera Yaar', 'Tera Hua', 'Tera Ghata'])
+    })
+
+    it('do not stand there for other words, or for another user', async () => {
+      await visitAndLeave()
+      const other = open('/search?q=sajna')
+      expect(screen.queryByText('Tera Hua')).toBeNull()
+      other.unmount()
+
+      await visitAndLeave()
+      act(() => useAuthStore.setState({ user: { _id: 'zoe' } }))
+      open('/search?q=tera')
+      expect(screen.queryByText('Tera Hua')).toBeNull()
+      act(() => useAuthStore.setState({ user: null }))
     })
   })
 

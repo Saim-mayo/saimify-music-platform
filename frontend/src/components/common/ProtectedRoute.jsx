@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import DemoReminder from './DemoReminder'
@@ -5,7 +6,7 @@ import LoadingSpinner from './LoadingSpinner'
 
 export default function ProtectedRoute({ children }) {
   const location = useLocation()
-  const { isAuthenticated, initialized, serverError, loading, fetchMe } = useAuthStore()
+  const { user, isAuthenticated, initialized, serverError, loading, fetchMe } = useAuthStore()
 
   if (!initialized || (serverError && loading)) {
     return <LoadingSpinner label="Loading your session…" />
@@ -25,6 +26,7 @@ export default function ProtectedRoute({ children }) {
     return <Navigate to="/welcome" replace state={{ from: location }} />
   }
 
+  // Somebody else can log in in another tab. The page begins again then: what it shows belongs to one user.
   // The reminder stands beside a page: an address that only leads to another one would take it along.
-  return <>{children}<DemoReminder /></>
+  return <Fragment key={user?._id}>{children}<DemoReminder /></Fragment>
 }

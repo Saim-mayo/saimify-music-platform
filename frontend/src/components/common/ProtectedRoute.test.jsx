@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError } from 'axios'
 import { apiClient } from '@/api'
+import useHomeData from '@/features/home/useHomeData'
 import { useAuthStore } from '@/store'
 import ProtectedRoute from './ProtectedRoute'
 
@@ -58,5 +59,37 @@ describe('ProtectedRoute', () => {
     status = 401
     await openHome()
     expect(screen.getByText('Welcome page')).toBeInTheDocument()
+  })
+
+  // Somebody logs in in another tab. This one gets the new user when it renews the login, and its page belongs to the old one.
+  it('opens the page again when the user is another one, and only then', async () => {
+    const asked = vi.fn()
+    apiClient.defaults.adapter = async (config) => {
+      const { username } = useAuthStore.getState().user
+      if (config.params?.source === 'youtube') asked(username)
+      return { data: { songs: [{ _id: username, title: `Song for ${username}` }] }, status: 200, headers: {}, config }
+    }
+    const Page = () => useHomeData().shown.songs.map(({ title }) => title).join()
+    const login = (user) => act(async () => {
+      useAuthStore.setState({ user, isAuthenticated: true, initialized: true })
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    await login({ _id: '1', username: 'sam' })
+    render(
+      <MemoryRouter initialEntries={['/home']}>
+        <Routes>
+          <Route path="/home" element={<ProtectedRoute><Page /></ProtectedRoute>} />
+          <Route path="/welcome" element="Welcome page" />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await login({ _id: '1', username: 'sam', avatar: 'new.jpg' })
+    expect(screen.getByText('Song for sam')).toBeInTheDocument()
+    expect(asked.mock.calls).toEqual([['sam']])
+
+    await login({ _id: '2', username: 'zoe' })
+
+    expect(screen.getByText('Song for zoe')).toBeInTheDocument()
   })
 })

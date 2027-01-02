@@ -4,6 +4,7 @@ const mockMusicFindOne = jest.fn();
 const mockMusicFindByIdAndUpdate = jest.fn();
 const mockMusicFind = jest.fn();
 const mockMusicCountDocuments = jest.fn();
+const mockMusicDistinct = jest.fn(async () => ['artist-id']);
 const mockMusicCreate = jest.fn();
 const mockAlbumFind = jest.fn();
 const mockAlbumCountDocuments = jest.fn();
@@ -16,6 +17,7 @@ const mockUploadFile = jest.fn();
 const mockAlbumFindOne = jest.fn();
 
 const buildQuery = () => ({
+   select: jest.fn().mockReturnThis(),
    populate: jest.fn().mockReturnThis(),
    sort: jest.fn().mockReturnThis(),
    skip: jest.fn().mockReturnThis(),
@@ -28,6 +30,7 @@ jest.mock('../src/models/music.model', () => ({
    findByIdAndUpdate: mockMusicFindByIdAndUpdate,
    find: mockMusicFind,
    countDocuments: mockMusicCountDocuments,
+   distinct: mockMusicDistinct,
    create: mockMusicCreate
 }));
 
@@ -223,6 +226,7 @@ describe('music.service', () => {
 
       const artists = await searchArtistsService('art');
       expect(mockUserFind).toHaveBeenCalledWith(expect.objectContaining({
+         _id: { $in: ['artist-id'] },
          username: { $regex: 'art', $options: 'i' },
          role: 'artist'
       }));
@@ -357,6 +361,12 @@ describe('music.service', () => {
       });
       expect(pageQuery.skip).toHaveBeenCalledWith(0);
       expect(pageQuery.limit).toHaveBeenCalledWith(20);
+
+      // Nobody can ask for a page before the first one, or for everything at once.
+      const strange = await getAllSongsService({ page: '-3', limit: '999999' });
+      expect(strange.pagination.currentPage).toBe(1);
+      expect(pageQuery.skip).toHaveBeenLastCalledWith(0);
+      expect(pageQuery.limit).toHaveBeenLastCalledWith(1000);
 
       const emptyPageDefaults = await getAllSongsService({});
       expect(emptyPageDefaults.pagination).toEqual({

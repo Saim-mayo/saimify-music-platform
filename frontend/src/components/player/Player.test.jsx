@@ -135,11 +135,12 @@ describe('Player', () => {
       expect(audio.currentTime).toBe(95)
     })
 
-    it('stops with a message when it fails again at the same place', async () => {
+    it.each([['at once', false], ['after a moment of sound', true]])('stops with a message when it fails again at the same place %s', async (name, hasSound) => {
       const audio = await renderPlaying()
 
       await failAt(audio, 95)
       await vi.waitFor(() => expect(isPlaying()).toBe(true))
+      if (hasSound) act(() => turn(audio, 'playing'))
       await failAt(audio, 95)
 
       expect(toasts).toEqual(['This song cannot be played right now.'])
@@ -262,6 +263,30 @@ describe('Player', () => {
       expect(player().currentTrack.title).toBe('Third song')
       expect(audio.src).toContain(nextSong._id)
       expect(counted).toEqual([song._id, nextSong._id])
+    })
+
+    it('goes on with the one after it, when a song of the queue was taken out of the app', async ({ onTestFinished }) => {
+      const messages = []
+      const onToast = ({ detail }) => messages.push(detail.message)
+      window.addEventListener('toast', onToast)
+      onTestFinished(() => window.removeEventListener('toast', onToast))
+      const answer = apiClient.defaults.adapter
+      const goneToo = { _id: '688219d7e7af17ff2a2ee960', title: 'Last song' }
+      apiClient.defaults.adapter = async (config) => {
+        if ([otherSong, goneToo].some(({ _id }) => config.url.endsWith(`/can-stream/${_id}`))) throw new AxiosError('failed', 'ERR', config, null, { status: 404, data: { message: 'Song not found' } })
+        return answer(config)
+      }
+
+      const audio = await renderPlaying([song, otherSong, nextSong, goneToo])
+      await reachEnd(audio)
+      await vi.waitFor(() => expect(audio.src).toContain(nextSong._id))
+      expect(player().isPlaying).toBe(true)
+      expect(messages).toEqual(['"Second song" is not in Saimify any more.'])
+
+      // Nothing comes after it: then the music is over.
+      await reachEnd(audio)
+      await vi.waitFor(() => expect(messages).toHaveLength(2))
+      expect(player().isPlaying).toBe(false)
     })
   })
 
@@ -583,6 +608,36 @@ describe('Player', () => {
       expect(button('Download')).toBeNull()
     })
 
+    it('names the account of the other songs, and leaves out those that come next anyway', async () => {
+      const piece = (n) => ({ _id: `piece-${n}`, title: `Piece ${n}`, artistName: `Pianist ${n}`, artist: { _id: 'musopen', username: 'Musopen' }, createdAt: '2027-01-01T12:00:00Z' })
+      const pieces = [1, 2, 3].map(piece)
+      apiClient.defaults.adapter = async (config) => ({ data: config.url === '/music/artist/musopen/songs' ? { songs: pieces } : {}, status: 200, headers: {}, config })
+      usePlayerStore.setState({ currentTrack: pieces[0], queue: pieces.slice(0, 2) })
+      show()
+
+      const more = await screen.findByRole('region', { name: 'More by Musopen' })
+      expect(within(more).getAllByRole('listitem').map((row) => row.querySelector('strong').textContent)).toEqual(['Piece 3'])
+      // It is the day of the upload. Nobody here knows when the song was released.
+      expect(screen.getByText('January 1, 2027').previousSibling).toHaveTextContent('Added')
+    })
+
+    it('keeps the other songs of the account after a tap on one of them', async () => {
+      const pieces = [1, 2, 3].map((n) => ({ _id: `piece-${n}`, title: `Piece ${n}`, artist: { _id: 'musopen', username: 'Musopen' } }))
+      apiClient.defaults.adapter = async (config) => ({ data: config.url === '/music/artist/musopen/songs' ? { songs: pieces } : {}, status: 200, headers: {}, config })
+      usePlayerStore.setState({ currentTrack: pieces[0], queue: [pieces[0]] })
+      show()
+      const titles = (name) => [...(screen.queryByRole('region', { name })?.querySelectorAll('li strong') || [])].map((title) => title.textContent)
+      await screen.findByRole('region', { name: 'More by Musopen' })
+
+      await act(async () => { fireEvent.click(button('Play Piece 3 by Musopen')) })
+      expect(usePlayerStore.getState().currentTrack.title).toBe('Piece 3')
+      expect(titles('More by Musopen')).toEqual(['Piece 1', 'Piece 2'])
+
+      // Shuffle picks from all of them, so all of them come next.
+      await act(async () => { usePlayerStore.setState({ shuffleEnabled: true }) })
+      expect(titles('More by Musopen')).toEqual([])
+    })
+
     it('has no hint to "Add to queue" for a file of the device, whose menu does not have it', async () => {
       usePlayerStore.setState({ currentTrack: ownSong, queue: [ownSong] })
       show()
@@ -592,6 +647,24 @@ describe('Player', () => {
       await act(async () => { usePlayerStore.setState({ currentTrack: { _id: 'local:1', source: 'local', title: 'one' } }) })
 
       expect(note()).toBe('Nothing comes after this song.')
+    })
+
+    it('gives the file the name of the song, in the letters of the song', async ({ onTestFinished }) => {
+      const names = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() { names.push(this.download) })
+      vi.stubGlobal('fetch', async () => new Response('the sound'))
+      Object.assign(window.URL, { createObjectURL: () => 'blob:song', revokeObjectURL() {} })
+      onTestFinished(() => { delete window.URL.createObjectURL; delete window.URL.revokeObjectURL })
+      const first = { ...song, source: 'upload' }
+      usePlayerStore.setState({ currentTrack: first, queue: [first] })
+      show()
+
+      for (const title of ['Tum Hi Ho', 'دل دل پاکستان']) {
+        act(() => usePlayerStore.setState({ currentTrack: { ...first, title } }))
+        await act(async () => { fireEvent.click(button('Download')) })
+      }
+
+      await vi.waitFor(() => expect(names).toEqual(['tum-hi-ho.mp3', 'دل-دل-پاکستان.mp3']))
     })
 
     it('says why a song cannot be downloaded', async () => {
@@ -614,10 +687,11 @@ describe('Player', () => {
   // Play and next must stay in reach while the page moves up under the title.
   it('puts pause and next beside the title when the keys have scrolled away', async ({ onTestFinished }) => {
     let scrollKeys
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(tell) { scrollKeys = (visible) => act(() => tell([{ intersectionRatio: visible }])) }
-      observe() {}
-      disconnect() {}
+    vi.stubGlobal('IntersectionObserver', class extends IntersectionObserver {
+      constructor(tell) {
+        super()
+        scrollKeys = (visible) => act(() => tell([{ intersectionRatio: visible }]))
+      }
     })
     const style = document.head.appendChild(document.createElement('style'))
     style.textContent = '.stage-title { position: sticky }'

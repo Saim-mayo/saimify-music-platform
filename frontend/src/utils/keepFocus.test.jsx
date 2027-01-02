@@ -92,6 +92,39 @@ describe('keepFocus', () => {
     expect(button('Remove Kesariya')).toHaveFocus()
   })
 
+  describe('with the player', () => {
+    const PauseKey = () => <section className="stage"><button type="button" className="key--play">Pause</button></section>
+
+    // What stands in the place of the covers would play another song, or take one out of the queue.
+    it('goes to its key when a big cover has opened it and is gone', async () => {
+      function Home() {
+        const [isOpen, setIsOpen] = useState(false)
+        return (
+          <>
+            {isOpen ? <PauseKey /> : null}
+            <main>
+              {isOpen ? null : <button type="button" onClick={() => setIsOpen(true)}>Play Pasoori</button>}
+              <button type="button">Remove Kesariya</button>
+            </main>
+          </>
+        )
+      }
+      render(<Home />)
+
+      await press('Play Pasoori')
+
+      expect(button('Pause')).toHaveFocus()
+    })
+
+    it('stays in the list when it was open before', async () => {
+      render(<><PauseKey /><Songs names={['Tum Hi Ho', 'Pasoori', 'Kesariya']} /></>)
+
+      await press('Remove Pasoori')
+
+      expect(button('Remove Kesariya')).toHaveFocus()
+    })
+  })
+
   it('goes to the song before when the last one is taken out', async () => {
     render(<Songs names={['Tum Hi Ho', 'Pasoori']} />)
 

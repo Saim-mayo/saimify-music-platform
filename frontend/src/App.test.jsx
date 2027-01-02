@@ -47,6 +47,16 @@ describe('App', () => {
     expect(inOrder).toEqual(parts)
   })
 
+  it('shows a way out when the player breaks, and not an empty page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await open('/library')
+
+    act(() => usePlayerStore.setState({ currentTrack: { _id: 'broken', title: { not: 'a text' } }, isStageOpen: true }))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
+  })
+
   it('names the page in the tab of the browser', async () => {
     await open('/library')
     expect(document.title).toBe('Your library - Saimify')

@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { addToQueue, apiClient, clearQueue, getCurrentQueue, getFullQueue, recordPlay, replaceQueue, toggleRepeat as updateRepeat, toggleShuffle as updateShuffle } from '@/api'
+import { expectSecondTap } from '@/utils/secondTap'
 import { dispatchErrorToast } from '@/utils/toast'
 import { isSameStreamUrl } from './audioUrlUtils'
-import { isYouTubeUrl } from './youtubeMedia'
+import { isYouTubeUrl, NO_PLAYER } from './youtubeMedia'
 import { isLocalTrack, normalizeTrack } from '@/domain/media'
 
 // false from the moment a song is loaded, or has ended, until its sound starts.
@@ -13,8 +14,13 @@ let isPlayCounted = true
 // A locked phone, another app or another tab.
 const isAway = () => Boolean(globalThis.document?.hidden)
 
+// The ids of the songs that could not be played. "Next" and "previous" pass them: so the way back leads further than to
+// such a song, and the way through a queue of them ends. Whoever chooses such a song or a new list, or goes on after the
+// music was over, tries them again.
+const broken = new Set()
+
 // A video only plays where it is seen (rule of YouTube). While nobody looks, the queue goes on with songs of our own.
-const mayPlayNow = (track) => !isAway() || !isYouTubeUrl(track?.streamUrl)
+const mayPlayNow = (track) => !broken.has(track?._id) && (!isAway() || !isYouTubeUrl(track?.streamUrl))
 
 // Seconds before the end of a song. First the next one is loaded. Then, while nobody looks, it starts over the
 // last notes: a locked phone ends the music when there is silence between two songs.
@@ -32,7 +38,7 @@ const findNextPlace = ({ queue, currentIndex, repeatEnabled, shuffleEnabled, wan
   const playable = coming.filter((place) => mayPlayNow(queue[place]))
 
   // A queue of one song that repeats: it starts again.
-  if (!playable.length) return repeatEnabled ? currentIndex : undefined
+  if (!playable.length) return repeatEnabled && mayPlayNow(queue[currentIndex]) ? currentIndex : undefined
   if (!shuffleEnabled) return playable[0]
   // What somebody has put into the queue comes before the draw.
   const [wantedPlace] = wanted.flatMap((id) => playable.filter((place) => queue[place]._id === id))
@@ -67,18 +73,22 @@ const saveQueue = ({ queue, currentIndex }, isLastOneGone = false) => {
   inOrder(() => (ids.length ? replaceQueue({ queue: ids, currentIndex: place }) : clearQueue())).catch(() => {})
 }
 
-// Songs in a row that could not be played. Without an end, a queue of dead
-// videos with repeat would go round for ever.
-let failedInARow = 0
+const whyBroken = (track) => (isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
+
+// Nothing comes any more. On a locked phone that can also be a video, which waits until somebody looks: then the queue
+// is not over.
+const stop = ({ queue, currentIndex }) => ({ isPlaying: false, isOver: !isAway() || !queue[currentIndex + 1] })
 
 /** A video can be removed or closed for other sites, and not every device knows every kind of file. The next one plays. */
-const skipBroken = async (track) => {
-  const { queue, skipNext } = usePlayerStore.getState()
-  dispatchErrorToast(null, isLocalTrack(track) ? `This device cannot play "${track.title}".` : `YouTube cannot play "${track.title}" here.`)
-  failedInARow += 1
-  if (failedInARow < queue.length) await skipNext()
+const skipBroken = async (track, message = whyBroken(track)) => {
+  dispatchErrorToast(null, message)
+  broken.add(track._id)
+  await usePlayerStore.getState().skipNext()
   // Not its place in the list: somebody can have chosen the first song of another list meanwhile.
-  if (usePlayerStore.getState().currentTrack?._id === track._id) usePlayerStore.setState({ isPlaying: false })
+  if (usePlayerStore.getState().currentTrack?._id !== track._id) return
+  // Nothing is left. When no song of the queue plays, the keys would be dead: they try all of them again.
+  usePlayerStore.setState(stop)
+  if (usePlayerStore.getState().queue.every(({ _id }) => broken.has(_id))) broken.clear()
 }
 
 // localSongsStore.js reads the files again, with new addresses. It knows the player already, so it hands this over.
@@ -164,7 +174,10 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
     try {
       await apiClient.get(`/music/can-stream/${encodeURIComponent(String(track._id))}`)
     } catch (error) {
-      if (isStillChosen()) dispatchErrorToast(error)
+      if (!isStillChosen()) return false
+      // Taken out of the app while it stood in a queue. The songs after it are still there.
+      if (error?.response?.status === 404) await skipBroken(track, `"${track.title}" is not in Saimify any more.`)
+      else dispatchErrorToast(error)
       return false
     }
   }
@@ -193,8 +206,10 @@ const authorizeAndLoadAudio = async (audio, track, shouldPlay, isStillChosen, st
   } catch (error) {
     // Another load() or a pause() came before the sound. Whoever did that has already said what is true now.
     if (error?.name === 'AbortError') return true
-    // Some browsers say it here first, others with the event "error".
-    return isLocalTrack(track) && error?.name === 'NotSupportedError' && isStillChosen() ? renewOrSkip(track) : false
+    if (error?.name !== 'NotSupportedError' || !isStillChosen()) return false
+    // The file does not play. Safari says it here first, others with the event "error". For a song of the server the
+    // event is enough, see failed(): with "paused" from here it would think that nobody listens.
+    return isLocalTrack(track) ? renewOrSkip(track) : true
   }
 }
 
@@ -222,14 +237,15 @@ const without = (ids, songId) => ids.filter((id) => id !== songId)
 // Plays another place of the queue. The list is already here, so nobody has to
 // ask the server what comes next. It only gets to know the new place.
 const playFromQueue = async (set, get, index) => {
-  const { queue, currentIndex, wanted } = get()
+  const { queue, currentIndex, wanted, isOver } = get()
   if (index === currentIndex) {
     get().seekTo(0)
     return
   }
 
+  if (isOver) broken.clear()
   stopSeeking(get)
-  set({ currentTrack: queue[index], currentIndex: index, wanted: without(wanted, queue[index]._id), progress: 0, duration: 0, isPlaying: true, isStageOpen: true, error: '' })
+  set({ currentTrack: queue[index], currentIndex: index, wanted: without(wanted, queue[index]._id), progress: 0, duration: 0, isPlaying: true, isOver: false, isStageOpen: true, error: '' })
   saveQueue(get())
   await ensureCurrentTrackLoaded(set, get, true)
 }
@@ -241,6 +257,8 @@ export const usePlayerStore = create((set, get) => ({
   // The ids of the songs that somebody has put into the queue. They play before the rest of the list, in this order.
   wanted: [],
   isPlaying: false,
+  // true when the last song has ended, or could not be played, and nobody has started one since.
+  isOver: false,
   progress: 0,
   duration: 0,
   // true from the moment a song is started until the player is closed. A song that is
@@ -323,8 +341,9 @@ export const usePlayerStore = create((set, get) => ({
     }
 
     const soundStarted = () => {
-      failedInARow = 0
       const { currentTrack: track } = get()
+      // Another song plays. When the one that has failed comes again, its link gets a new try.
+      if (!lastFailure.startsWith(track?._id)) lastFailure = ''
       if (isPlayCounted || !track || !isSameStreamUrl(audioElement.src, track.streamUrl)) return
 
       isPlayCounted = true
@@ -363,7 +382,7 @@ export const usePlayerStore = create((set, get) => ({
         }
         // "Paused" only when nothing comes any more. Said for a moment between two songs, it could cost
         // us the lock screen: a phone puts a paused player away.
-        set(findNextPlace(get()) === undefined ? { progress: 0, isPlaying: false } : { progress: 0 })
+        set(findNextPlace(get()) === undefined ? { progress: 0, ...stop(get()) } : { progress: 0 })
         skipNext().catch(() => {})
       } catch {
         // ignore
@@ -381,7 +400,11 @@ export const usePlayerStore = create((set, get) => ({
       if (!track || !isPlaying) return
 
       if (isYouTubeUrl(track.streamUrl)) {
-        skipBroken(track).catch(() => {})
+        if (audioElement.error?.code === NO_PLAYER) {
+          // Not the fault of this video, and the next one would stay silent too.
+          set({ isPlaying: false })
+          dispatchErrorToast(null, 'YouTube cannot be reached. Check your internet, or whether this network blocks YouTube.')
+        } else skipBroken(track).catch(() => {})
         return
       }
       if (isLocalTrack(track)) {
@@ -422,6 +445,7 @@ export const usePlayerStore = create((set, get) => ({
   resetPlayback() {
     const audio = get().audioElement
     stopSeeking(get)
+    broken.clear()
     try {
       audio?.pause()
       if (audio) {
@@ -476,8 +500,9 @@ export const usePlayerStore = create((set, get) => ({
     const audio = get().audioElement
     // It plays already, from another list. It goes on, only what comes after it is new.
     const goesOn = Boolean(audio) && !audio.paused && isSameStreamUrl(audio.src, selectedTrack.streamUrl)
-    // A new choice: songs that failed before do not count any more.
-    failedInARow = 0
+    expectSecondTap()
+    // A new choice: what failed before does not count any more.
+    broken.clear()
     renewedAt = 0
     if (!goesOn) stopSeeking(get)
     const { queue, wanted } = get()
@@ -487,6 +512,7 @@ export const usePlayerStore = create((set, get) => ({
       currentIndex: safeIndex,
       wanted: tracks === queue ? without(wanted, selectedTrack._id) : [], // a tap in the queue keeps them, a new list does not
       ...(goesOn ? { isPlaying: true } : { isPlaying: false, progress: 0, duration: 0 }),
+      isOver: false,
       isStageOpen: true,
       error: '',
       playbackContext,
@@ -545,7 +571,8 @@ export const usePlayerStore = create((set, get) => ({
     // Explicitly set isPlaying to true immediately to ensure UI updates
     // The 'play' event listener will also update this, but we set it here
     // to avoid timing issues where the button shows wrong state briefly
-    set({ isPlaying: true, isStageOpen: true })
+    if (get().isOver) broken.clear()
+    set({ isPlaying: true, isOver: false, isStageOpen: true })
 
     ensureCurrentTrackLoaded(set, get, true, get().progress)
       .then((authorized) => {
@@ -744,6 +771,7 @@ export const usePlayerStore = create((set, get) => ({
 
     try {
       const response = await inOrder(() => addToQueue({ songId }))
+      broken.delete(songId)
       const saved = (response?.queue || []).map(normalizeTrack).filter(Boolean)
       // Read after the answer: the list can be another one since the question was sent.
       const { queue, currentTrack, currentIndex, wanted } = get()

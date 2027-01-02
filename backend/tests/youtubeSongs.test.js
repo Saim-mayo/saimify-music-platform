@@ -41,7 +41,8 @@ describe('the list of videos', () => {
          expect(song.artistName).toBeTruthy();
          expect(MUSIC_GENRES).toContain(song.genre);
       }
-      expect(new Set(list.map((song) => song.youtubeId)).size).toBe(list.length);
+      const ids = list.flatMap((song) => [song.youtubeId, song.was]).filter(Boolean);
+      expect(new Set(ids).size).toBe(ids.length);
    });
 });
 
@@ -114,6 +115,24 @@ describe('a YouTube song', () => {
       expect(res.body.songs.songs.map(({ title }) => title).sort()).toEqual(titles);
       expect(res.body.songs.pagination.totalItems).toBe(titles.length);
    });
+
+   test('stands in a list with all that Home sorts by and the player shows, and nothing about files', async () => {
+      const coverUrl = 'https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg';
+      const { artist } = await videoSong({ artistName: 'A singer', genre: 'Pop', playCount: 3, coverUrl });
+      await upload(artist, { title: 'Upload', genre: 'Pop' });
+
+      const all = await request(app).get('/api/music/all-songs').expect(200);
+      const found = await request(app).get('/api/music/search/songs').query({ q: 'Pop', genre: 'Pop' }).expect(200);
+
+      for (const songs of [all.body.songs.songs, found.body.results]) {
+         expect(songs).toHaveLength(2);
+         expect(songs.find(({ source }) => source === 'youtube')).toMatchObject({
+            title: 'A video', youtubeId: 'abcdefghijk', artistName: 'A singer', genre: 'Pop', playCount: 3, coverUrl,
+            premiumOnly: false, allowDownload: false, createdAt: expect.any(String), artist: { username: expect.any(String) }
+         });
+         for (const song of songs) for (const field of ['fileId', 'filePath', 'fileUrl']) expect(song).not.toHaveProperty(field);
+      }
+   });
 });
 
 describe('the search', () => {
@@ -135,6 +154,14 @@ describe('the search', () => {
       await upload(artist, { title: 'Tajdar (upload)', playCount: 900 });
 
       expect(await search({ q })).toEqual(titles);
+   });
+
+   test('shows every song of a kind, and the first fifty that fit to words', async () => {
+      const { user } = await createAuthedUser({ role: 'artist' });
+      await Music.insertMany(Array.from({ length: 60 }, (_, i) => ({ artist: user._id, fileId: 'f', filePath: '/f.mp3', status: 'active', title: `Song ${i}`, genre: 'Pop' })));
+
+      expect(await search({ q: 'Pop', genre: 'Pop' })).toHaveLength(60);
+      expect(await search({ q: 'song' })).toHaveLength(50);
    });
 
    test('gives all songs of a kind, first the known ones and of these the most played one', async () => {
@@ -167,6 +194,37 @@ describe('adding the songs', () => {
       expect(song.coverUrl).toBe(`https://i.ytimg.com/vi/${two[0].youtubeId}/mqdefault.jpg`);
    });
 
+   test('gives a song its new video, and it stays the same song', async () => {
+      await addSongs();
+      const before = await Music.findOneAndUpdate({ youtubeId: two[0].youtubeId }, { playCount: 7 });
+
+      const result = await addSongs({ songs: [{ ...two[0], youtubeId: 'newer_video', was: two[0].youtubeId }, two[1]] });
+
+      expect(result).toMatchObject({ added: 0, updated: 2 });
+      expect(await Music.countDocuments()).toBe(2);
+      expect(await Music.findById(before._id)).toMatchObject({
+         youtubeId: 'newer_video',
+         title: 'Title of newer_video',
+         coverUrl: 'https://i.ytimg.com/vi/newer_video/mqdefault.jpg',
+         playCount: 7
+      });
+   });
+
+   test('the app shows the songs in the order of the list, also after a new order', async () => {
+      const songs = Array.from({ length: 25 }, (_, i) => ({ youtubeId: `video_${String(i).padStart(5, '0')}`, artistName: 'Singer', genre: 'Pop' }));
+      const shown = async () => {
+         const res = await request(app).get('/api/music/all-songs?source=youtube&limit=100').expect(200);
+         return res.body.songs.songs.map(({ youtubeId }) => youtubeId);
+      };
+      const idsOf = (list) => list.map(({ youtubeId }) => youtubeId);
+
+      await addSongs({ songs });
+      expect(await shown()).toEqual(idsOf(songs));
+      const turned = songs.toReversed();
+      await addSongs({ songs: turned });
+      expect(await shown()).toEqual(idsOf(turned));
+   });
+
    test('leaves out a video that YouTube does not give to other sites', async () => {
       const result = await addSongs({ lookUp: async (id) => (id === two[0].youtubeId ? null : { title: 'Fine' }) });
 
@@ -179,6 +237,44 @@ describe('adding the songs', () => {
 
       expect(lines[0]).toMatch(/no answer from YouTube \(timeout\)/);
       expect(await Music.countDocuments()).toBe(0);
+   });
+
+   test.each([
+      [429, 'no answer from YouTube (status 429), run the script again'],
+      [503, 'no answer from YouTube (status 503), run the script again'],
+      [401, 'YouTube does not give it to other sites']
+   ])('knows a busy YouTube from a video that is closed: %s', async (status, reason) => {
+      const ask = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status });
+      const lines = [];
+
+      await addSongs({ songs: [two[0]], lookUp: undefined, log: (line) => lines.push(line) });
+      ask.mockRestore();
+
+      expect(lines).toEqual([`SKIPPED ${two[0].youtubeId}: ${reason}`]);
+   });
+
+   test('a known song keeps its place in the list when YouTube does not answer for it', async () => {
+      const songs = Array.from({ length: 4 }, (_, i) => ({ youtubeId: `video_0000${i}`, artistName: 'Singer', genre: 'Pop' }));
+      await addSongs({ songs });
+      const newer = [{ ...songs[0], youtubeId: 'newer_video', was: songs[0].youtubeId }, ...songs.slice(1)];
+
+      const isBusy = (id) => id === 'newer_video' || id === songs[2].youtubeId;
+      await addSongs({ songs: newer, lookUp: async (id) => { if (isBusy(id)) throw new Error('busy'); return lookUp(id); } });
+
+      const res = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
+      expect(res.body.songs.songs.map(({ youtubeId }) => youtubeId)).toEqual(songs.map(({ youtubeId }) => youtubeId));
+   });
+
+   test('a song whose video was closed goes behind the others, but not when its older upload still plays', async () => {
+      const songs = Array.from({ length: 4 }, (_, i) => ({ youtubeId: `video_0000${i}`, artistName: 'Singer', genre: 'Pop' }));
+      await addSongs({ songs });
+      const newer = songs.map((song, i) => (i === 1 ? { ...song, youtubeId: 'newer_video', was: song.youtubeId } : song));
+
+      const isClosed = (id) => id === songs[0].youtubeId || id === 'newer_video';
+      await addSongs({ songs: newer, lookUp: async (id) => (isClosed(id) ? null : lookUp(id)) });
+
+      const res = await request(app).get('/api/music/all-songs?source=youtube').expect(200);
+      expect(res.body.songs.songs.map(({ youtubeId }) => youtubeId)).toEqual([1, 2, 3, 0].map((i) => songs[i].youtubeId));
    });
 
    test('does not bring back a song an admin removed', async () => {

@@ -43,6 +43,12 @@ export default function Search() {
     return () => window.removeEventListener(SEARCH_FOCUS_EVENT, focus)
   }, [])
 
+  // Other words have another list, and it begins at its top. The field stays on the screen, also far down in a long list.
+  const searchFor = (words) => {
+    setText(words)
+    if (window.scrollY > 0) window.scrollTo(0, 0)
+  }
+
   // Only words that led to something, not every half word on the way.
   const remember = (words) => {
     if (!words) return
@@ -56,7 +62,7 @@ export default function Search() {
   }
 
   const clear = () => {
-    setText('')
+    searchFor('')
     input.current.focus()
   }
 
@@ -82,7 +88,7 @@ export default function Search() {
           ref={input}
           type="search"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => searchFor(event.target.value)}
           placeholder="Songs and artists"
           aria-label="Search songs and artists"
           enterKeyHint="search"
@@ -98,13 +104,13 @@ export default function Search() {
         <>
           {recent.length ? (
             <section className="recent" aria-label="Recent searches">
-              {recent.map((words) => <button type="button" className="chip" key={words} onClick={() => setText(words)} title={words}>{words}</button>)}
+              {recent.map((words) => <button type="button" className="chip" key={words} onClick={() => searchFor(words)} title={words}>{words}</button>)}
               <button type="button" className="chip chip--quiet" onClick={() => setRecent([])}>Clear</button>
             </section>
           ) : null}
           <section className="genres" aria-label="Kinds of songs" aria-busy={!genres}>
             {genres ? genres.map(({ name, hue }) => (
-              <button type="button" className="genre" key={name} style={{ '--h': hue }} onClick={() => setText(name)}>{name}</button>
+              <button type="button" className="genre" key={name} style={{ '--h': hue }} onClick={() => searchFor(name)}>{name}</button>
             )) : GENRES.slice(0, 8).map(({ name }) => <span className="ghost ghost-genre" key={name} />)}
           </section>
         </>

@@ -1,5 +1,6 @@
 import { Icon, PlayPause } from '@/components/ui'
 import { usePlayerStore } from '@/store'
+import { guardSlider } from '@/utils/secondTap'
 import MiniWindowButton from './MiniWindowButton'
 
 /** The keys of the player. A phone shows five of them, the others wait in the queue sheet. */
@@ -32,6 +33,7 @@ export default function PlayerKeys() {
       <div className="loudness">
         {key(isMuted ? 'Unmute' : 'Mute', <Icon name={isMuted || volume === 0 ? 'mute' : 'volume'} size={22} />, toggleMute)}
         <input
+          ref={guardSlider}
           type="range"
           min="0"
           max="1"

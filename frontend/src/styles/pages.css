@@ -39,11 +39,10 @@
 /* A bigger screen has the room for all of them. */
 @media (min-width: 600px) {
   .song-strip { grid: auto-flow / repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 32px; overflow: visible; }
-  .song-strip > .kinds-all { grid-row: auto; place-content: center start; min-height: 64px; margin: 0; }
   .home-next ul { grid-auto-columns: 340px; }
 }
 @media (min-width: 1025px) {
-  .song-strip > li { margin: 0 -8px; }
+  .song-strip > .song-row { margin: 0 -8px; }
   .content-shell .song-strip .song-row > .key.like { display: none; } /* the title needs the room, the heart is in the menu */
 }
 
@@ -66,7 +65,7 @@
 .deck-track button:active { scale: 0.98; }
 .deck-track .song-cover { width: 100%; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), 0 16px 36px -10px oklch(50% var(--song-c) var(--song-h) / 0.7); }
 .deck-track .youtube-sign { display: block; margin: 7px 0 0 2px; } /* under every cover, never on it */
-.deck-name { display: flex; align-items: center; gap: 4px; min-height: 60px; }
+.deck-name { display: flex; align-items: center; gap: 4px; min-height: 78px; margin-bottom: -10px; } /* as high as a name with two lines: nothing moves while a finger pushes the covers */
 .deck-name .stage-name[data-size='large'] strong { font: var(--type-hero); letter-spacing: -0.025em; }
 .deck-name .stage-name[data-size='medium'] strong { font: var(--type-title); }
 .deck-name .stage-name[data-size='small'] strong { font: var(--type-head); letter-spacing: -0.01em; }
@@ -76,28 +75,30 @@
 .kinds-head { display: flex; align-items: center; gap: 8px; margin: -1px calc(var(--side) * -1) 3px; padding: 5px var(--side); scroll-padding-inline: var(--side); overflow-x: auto; scrollbar-width: none; }
 .kinds-head::-webkit-scrollbar { display: none; }
 .kinds-songs { animation: come 260ms var(--motion-ease) backwards; }
-.kinds-songs > .note { padding: 4px 0 6px; }
-.kinds-songs > .shelf { margin-top: 12px; }
-.kinds-all { display: grid; grid-row: 1 / -1; place-content: center; } /* after the last column, as high as the others */
+.kinds-all { display: grid; place-content: center start; min-height: 64px; }
 
 .home-next h2 { padding-top: 0; }
 .home-next ul { --rows: 1; }
 
-.album-tile { width: 132px; color: inherit; text-decoration: none; }
-.album-cover { display: grid; width: 132px; height: 132px; margin-bottom: 8px; border-radius: 12px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); font: var(--type-head); transition: scale 160ms var(--motion-ease); }
+/* The cover plays the album, its name opens it. The key stands beside the name: on a cover it would hide words. */
+.album-tile { width: clamp(136px, 38vw, 160px); }
+.album-tile button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; transition: scale 160ms var(--motion-ease); }
+.album-tile button:active { scale: 0.97; }
+.album-cover { display: grid; width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; object-fit: contain; background: var(--card); box-shadow: 0 0 0 1px var(--line); font: var(--type-head); }
 .album-cover span { font-size: inherit; }
-.album-tile:active .album-cover { scale: 0.97; }
-.album-tile strong, .album-tile small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.album-tile strong { font: var(--type-song); }
-.album-tile small { font: var(--type-note); color: var(--muted); }
+.album-play { position: absolute; right: 0; bottom: -46px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--on-brand); background: var(--brand); }
+.album-play .play-pause { width: 17px; height: 17px; }
+.album-tile a { display: block; min-height: 52px; padding: 8px 44px 0 0; color: inherit; text-decoration: none; }
 
 .demo-notice { padding: 0; border: 0; background: none; font: var(--type-note); text-align: center; }
 
-/* places that wait for their songs */
+/* Places that wait for their songs. The distances are the ones of the cover, the name and the kinds. */
 .ghost { display: block; border-radius: 12px; background: var(--card); animation: wait 1.2s ease-in-out infinite alternate; }
 @keyframes wait { from { opacity: 0.5; } }
-.ghost-deck { width: min(80vw, 330px); aspect-ratio: 16 / 9; margin: 4px auto 26px; border-radius: 16px; }
-.ghost-name { height: 44px; margin: 8px 0 26px; }
+.home-ghost { display: flow-root; }
+.ghost-deck { width: min(80vw, 330px); aspect-ratio: 16 / 9; margin: 4px auto 0; border-radius: 16px; translate: calc(var(--side) * -1); }
+.ghost-name { height: 62px; margin: 55px 0 21px; }
+.ghost-kinds { height: 44px; }
 .ghost-row { height: 71px; margin-top: 10px; }
 .ghost-genre { height: 60px; border-radius: 14px; }
 
@@ -107,19 +108,21 @@
   .deck, .home-ghost { --w: clamp(300px, 34vw, 520px); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 32px; }
   .deck-track { grid-area: 1 / 2; gap: 16px; margin: 0 calc(var(--side) * -1) -18px -28px; padding: 4px calc(100% + var(--side) - var(--w)) 44px 32px; scroll-padding-inline: 32px; }
   .deck-track button { scroll-snap-align: start; }
-  .deck-name { grid-area: 1 / 1; flex-wrap: wrap; align-content: center; gap: 4px 8px; padding-bottom: 22px; }
+  .deck-name { grid-area: 1 / 1; flex-wrap: wrap; align-content: center; gap: 4px 8px; margin: 0; padding-bottom: 22px; }
   .deck-name .stage-name { flex: 1 0 100%; gap: 8px; padding-bottom: 14px; }
   .deck-name .stage-name strong { -webkit-line-clamp: 4; }
   .deck-name .key--play { order: -1; margin: 0; }
   .deck-name .stage-name { order: -2; }
   .deck-turn { background: var(--field); }
   .deck-name .like { margin-right: auto; }
-  .ghost-deck { grid-area: 1 / 2; width: var(--w); margin: 4px 0 26px; }
-  .ghost-name { grid-area: 1 / 1; align-self: center; height: 120px; margin: 0; }
-  .ghost-row { grid-column: 1 / -1; }
+  .ghost-deck { grid-area: 1 / 2; width: var(--w); margin: 4px 0 0 4px; translate: none; }
+  .ghost-name { grid-area: 1 / 1; align-self: center; height: 150px; margin: 24px 0 0; }
+  .ghost-kinds, .home-ghost .ghost-row { grid-column: 1 / -1; }
+  .ghost-deck ~ .ghost-kinds { margin-top: 69px; }
 }
 @media (min-width: 1025px) {
   .home > * + * { margin-top: 26px; }
+  .ghost-deck ~ .ghost-kinds { margin-top: 77px; }
   .kinds-head { flex-wrap: wrap; } /* a mouse cannot push the row aside */
   .kinds-head .chip { padding-inline: 14px; } /* fifteen kinds fit into one row of a small laptop */
   .deck-name .stage-name[data-size='medium'] strong { font: var(--type-hero); letter-spacing: -0.025em; }
@@ -132,7 +135,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .chip:hover:not([aria-pressed='true']) { background: var(--overlay-light-18); }
-  .album-tile:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+  .album-tile a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 }
 
 /* ---- Search ---- */
@@ -185,6 +188,10 @@
 
 .results { transition: opacity 200ms ease; }
 .results[aria-busy='true']:has(.song-row) { opacity: 0.55; }
+/* A kind can have 170 songs, and only those on the screen are drawn. An older phone needed a second for all of them, after every tap.
+   All rows have one height, so the Back button finds the same place again: the cover, or with big letters two lines of the title and the singer. */
+.results .song-row { --row: max(81px, 59.6rem / 14 + 12px); content-visibility: auto; min-height: var(--row); contain-intrinsic-height: auto var(--row); }
+.results .song-row :focus-visible { outline-offset: -2px; } /* such a row cuts what is outside of it */
 .artists { gap: 14px; }
 .artists button { flex: none; display: grid; justify-items: center; gap: 6px; width: 72px; padding: 0; border: 0; color: inherit; background: none; font: var(--type-note); cursor: pointer; }
 .artists button span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -192,6 +199,9 @@
 .artists .avatar { width: 64px; height: 64px; font: var(--type-head); transition: scale 160ms var(--motion-ease); }
 .artists button:active .avatar { scale: 0.95; }
 
+@media (min-width: 600px) {
+  .results .song-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
+}
 @media (min-width: 1025px) {
   .search { --over-search: 60px; }
   .search-field { top: 12px; max-width: 560px; }
@@ -199,6 +209,7 @@
   .genres { grid-template-columns: repeat(auto-fill, minmax(calc(160rem / 14), 1fr)); gap: 12px; }
   .genre { min-height: 84px; font: var(--type-head); }
   .ghost-genre { height: 84px; }
+  .results .song-row { --row: max(83px, 59.6rem / 14 + 14px); }
 }
 @media (hover: hover) and (pointer: fine) {
   .genre:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }

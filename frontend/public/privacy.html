@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy policy | Saimify</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Dark or light, like the app.
+      document.documentElement.style.colorScheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+    </script>
     <style>
       :root { color-scheme: light dark; }
       body {
@@ -13,6 +17,7 @@
         padding: 2.5rem 1.25rem 4rem;
         font: 1rem/1.6 system-ui, sans-serif;
       }
+      a { color: inherit; }
       h1 { line-height: 1.2; }
       h2 { margin-top: 2rem; font-size: 1.2rem; }
       li { margin-bottom: 0.4rem; }
@@ -60,7 +65,7 @@
         <li>Brevo: account emails</li>
         <li>Stripe: test payments</li>
         <li>Google: login, if you choose it</li>
-        <li>YouTube (Google): some songs play in the YouTube player inside the app. When the row of popular songs is shown, the player is loaded from YouTube. From then on, and when you play a song, YouTube gets your IP address and what you watch, and may set its own cookies. See the <a href="https://policies.google.com/privacy">Google privacy policy</a> and the <a href="https://www.youtube.com/t/terms">YouTube terms of service</a>. Pictures of these songs are loaded from YouTube.</li>
+        <li>YouTube (Google): some songs play in the YouTube player inside the app. When a list with such songs is shown, for example on Home, in the search or in a playlist, the player is loaded from YouTube. From then on, and when you play a song, YouTube gets your IP address and what you watch, and may set its own cookies. See the <a href="https://policies.google.com/privacy">Google privacy policy</a> and the <a href="https://www.youtube.com/t/terms">YouTube terms of service</a>. Pictures of these songs are loaded from YouTube.</li>
       </ul>
       <p>These services process data on their own servers, which may be outside your country.</p>
 
