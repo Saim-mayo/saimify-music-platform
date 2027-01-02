@@ -162,6 +162,20 @@ describe('GET /api/likes/user', () => {
       await Music.updateOne({ _id: hidden._id }, { visibility: 'public' });
       expect(await titles()).toEqual(['Hidden', 'Own', 'Open']);
    });
+
+   // Two indexes fit this question, and MongoDB may take the one that is sorted by song.
+   it('sends the oldest like first, whatever index the database takes', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const [a, b, c] = [await createSong(user._id, { title: 'A' }), await createSong(user._id, { title: 'B' }), await createSong(user._id, { title: 'C' })];
+      await Like.createIndexes();
+      await Like.collection.dropIndex('user_1');
+      for (const song of [c, a, b]) await Like.create({ user: user._id, song: song._id });
+
+      const res = await request(app).get('/api/likes/user').set('Cookie', [cookie]);
+      await Like.createIndexes();
+
+      expect(res.body.songs.map(({ title }) => title)).toEqual(['C', 'A', 'B']);
+   });
 });
 
 describe('GET /api/likes/likes/:songId', () => {

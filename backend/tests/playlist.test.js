@@ -147,6 +147,25 @@ describe('POST /api/playlists/add-song', () => {
    });
 });
 
+describe('the same song added twice at the same moment', () => {
+   it('stands in the playlist once', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const song = await createSong(user._id);
+
+      for (const title of ['First', 'Second', 'Third']) {
+         const playlist = await Playlist.create({ title, user: user._id });
+         const add = () => request(app)
+            .post('/api/playlists/add-song')
+            .set('Cookie', [cookie])
+            .send({ playlistId: playlist._id.toString(), songId: song._id.toString() });
+         await Promise.all([add(), add()]);
+
+         const { songs } = await Playlist.findById(playlist._id).lean();
+         expect(songs.map(String)).toEqual([song._id.toString()]);
+      }
+   });
+});
+
 describe('POST /api/playlists/remove-song', () => {
    it('rejects removing a song that is not in the playlist', async () => {
       const { cookie, user } = await createAuthedUser();
@@ -172,6 +191,24 @@ describe('POST /api/playlists/remove-song', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.playlist.songs).toHaveLength(0);
+   });
+
+   it('takes out two songs that are removed at the same moment', async () => {
+      const { cookie, user } = await createAuthedUser();
+      const songs = await Promise.all(['A', 'B', 'C'].map((title) => createSong(user._id, { title })));
+      const remove = (playlist, song) => request(app)
+         .post('/api/playlists/remove-song')
+         .set('Cookie', [cookie])
+         .send({ playlistId: playlist._id.toString(), songId: song._id.toString() });
+
+      for (const title of ['First', 'Second', 'Third']) {
+         const playlist = await Playlist.create({ title, user: user._id, songs: songs.map(({ _id }) => _id) });
+         const answers = await Promise.all([remove(playlist, songs[0]), remove(playlist, songs[1])]);
+
+         expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+         const { songs: left } = await Playlist.findById(playlist._id).lean();
+         expect(left.map(String)).toEqual([songs[2]._id.toString()]);
+      }
    });
 
    it("returns 403 when removing from another user's playlist", async () => {
