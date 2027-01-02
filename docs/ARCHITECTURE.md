@@ -4,8 +4,14 @@ This page is about the server. The front end has its own page:
 [`frontend/ARCHITECTURE.md`](../frontend/ARCHITECTURE.md).
 
 A request goes through a route and its checks (login, input, plan) to a controller,
-and from there to a service with the rules. The admin and payment controllers are older
-and still read some models themselves.
+and from there to a service with the rules. Only a service talks to the database. Five older
+controllers still read some models themselves. `architecture.test.js` has the list, and the
+list may only get shorter.
+
+The folders in `backend/src` have an order: `constants`, `config`, `models`, `utils`,
+`services`, `validators`, `middlewares`, `controllers`, `routes`. A file uses the folders
+before its own, never one after it. Only `config/stripe.js` knows Stripe, and only
+`services/storage.service.js` knows ImageKit. The same test checks all of this.
 
 Below are the problems that needed more than one line of code: what went wrong, what the
 app does now, and which test holds it in place. The paths start in `backend/src` or

@@ -27,6 +27,10 @@ together. The server has its own page: [docs/ARCHITECTURE.md](../docs/ARCHITECTU
 `import { Sheet } from '@/components/ui'`. Files in the same folder import each other directly,
 otherwise the imports go round in a circle.
 
+The folders have an order: `config`, `domain`, `api`, `utils`, `store`, `hooks`, `features`,
+`components`, `pages`. A file imports from the folders before its own, never from one after it.
+`src/architecture.test.js` checks this, and that only `store/` and `features/` send requests.
+
 ## Data flow
 
 ```text
